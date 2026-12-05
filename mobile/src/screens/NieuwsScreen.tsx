@@ -7,6 +7,9 @@
  * Is the backend certain which incident a story is about, then that incident
  * stands under it as the same row as in Nearby, and a tap opens it.
  *
+ * Without Premium the newest three stories show; a card under them says how
+ * many more there are and opens Premium (keuze Chris 05-12).
+ *
  * Layout: the first story with a picture is large, the rest compact (text
  * left, small picture right), so three to four fit on a phone.
  *
@@ -25,12 +28,13 @@ import { afstandKm } from '../afstand';
 import { useInstellingen } from '../instellingen';
 import { bepaalPlekSnel } from '../locatie';
 import {
-  bronnenTekst, kiesLijst, metaRegel, staatNaam,
+  bronnenTekst, kiesLijst, leesbaar, metaRegel, slotTitel, staatNaam,
   type Nieuws, type NieuwsDeel, type NieuwsIncident, type NieuwsItem,
 } from '../nieuws';
 import { T, F, type Palet } from '../theme';
 import { useThema, useStijlen, useKaartStijl } from '../thema';
 import { useInhoudMaat } from '../inhoudMaat';
+import { usePremium } from '../premiumPoort';
 import { Drukbaar } from '../components/Drukbaar';
 import { Icoon } from '../components/Icoon';
 import { MeldingRij } from '../components/MeldingRij';
@@ -142,6 +146,7 @@ export default function NieuwsScreen() {
   const navigation = useNavigation<Nav>();
   const { inst } = useInstellingen();
   const { marge, kolom } = useInhoudMaat();
+  const { premium, vraag } = usePremium();
 
   const [nieuws, setNieuws] = useState<Nieuws | null>(null);
   const [deel, setDeel] = useState<NieuwsDeel>('staat');
@@ -204,10 +209,13 @@ export default function NieuwsScreen() {
     navigation.navigate('Detail', { melding: m });
   }, [navigation]);
 
-  const { items, uitleg } = useMemo(
-    () => (nieuws ? kiesLijst(nieuws, deel) : { items: [], uitleg: null }),
-    [nieuws, deel],
-  );
+  // Without Premium: the newest three of this list; the rest is counted on
+  // the Premium card under them (keuze Chris 05-12).
+  const { items, uitleg, opSlot } = useMemo(() => {
+    if (!nieuws) return { items: [], uitleg: null, opSlot: 0 };
+    const keuze = kiesLijst(nieuws, deel);
+    return { uitleg: keuze.uitleg, ...leesbaar(keuze.items, premium) };
+  }, [nieuws, deel, premium]);
   // The lead: the newest story that has a picture, if it is near the top.
   const grootId = useMemo(() => items.slice(0, 3).find((n) => n.image)?.id ?? null, [items]);
   const staat = staatNaam(nieuws?.region)?.replace(/^the /, '') ?? null;
@@ -282,7 +290,26 @@ export default function NieuwsScreen() {
           </View>
         )}
         ListFooterComponent={items.length && nieuws ? (
-          <Text style={styles.voet}>{bronnenTekst(nieuws.sources)}</Text>
+          <>
+            {opSlot > 0 ? (
+              <Drukbaar
+                style={[kaartStijl, styles.slot]}
+                label={`${slotTitel(opSlot)}. The newest three stories are free.`}
+                hint="Shows what Premium adds"
+                onPress={() => vraag('nieuws')}
+              >
+                <View style={styles.slotKop}>
+                  <Icoon naam="slot" grootte={16} kleur={C.textSecondary} />
+                  <Text style={styles.slotTitel}>{slotTitel(opSlot)}</Text>
+                </View>
+                <Text style={styles.slotTekst}>
+                  The newest three stories are free. Premium shows all emergency news, and has no ads.
+                </Text>
+                <Text style={styles.slotKnop}>See Premium</Text>
+              </Drukbaar>
+            ) : null}
+            <Text style={styles.voet}>{bronnenTekst(nieuws.sources)}</Text>
+          </>
         ) : null}
         refreshControl={(
           <RefreshControl
@@ -335,6 +362,13 @@ const maak_styles = (C: Palet) => StyleSheet.create({
   incidentRegel: { paddingHorizontal: 12, paddingVertical: 10 },
   incidentTitel: { ...T.klein, fontWeight: F.weightSemibold, color: C.textPrimary },
   incidentStand: { ...T.klein, color: C.textSecondary, marginTop: 1 },
+
+  slot: { padding: 16, marginBottom: 10 },
+  slotKop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  slotTitel: { ...T.kop, color: C.textPrimary, flexShrink: 1 },
+  slotTekst: { ...T.body, color: C.textSecondary, marginTop: 6 },
+  // Text button with a touch area of at least 44 through the card itself.
+  slotKnop: { ...T.kop, color: C.accentTekst, marginTop: 12 },
 
   laden: { marginTop: 40 },
   leeg: { padding: 24, alignItems: 'center', marginTop: 4 },

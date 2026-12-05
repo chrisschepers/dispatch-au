@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   leesNieuws, kiesLijst, geleden, metaRegel, bronnenTekst, nieuwsPad, staatNaam, staatKort,
+  leesbaar, slotTitel, GRATIS_BERICHTEN,
 } from '../src/nieuws.ts';
 
 const item = (over = {}) => ({
@@ -104,4 +105,16 @@ test('the sources in one sentence', () => {
 test('the request carries the position rounded to one decimal, or none', () => {
   assert.equal(nieuwsPad(null), '/v1/news');
   assert.equal(nieuwsPad({ lat: -33.86882, lon: 151.20929 }), '/v1/news?lat=-33.9&lon=151.2');
+});
+
+test('without Premium the newest three stories, with Premium all of them', () => {
+  const lijst = ['a', 'b', 'c', 'd', 'e'];
+  assert.equal(GRATIS_BERICHTEN, 3);
+  assert.deepEqual(leesbaar(lijst, false), { items: ['a', 'b', 'c'], opSlot: 2 });
+  assert.deepEqual(leesbaar(lijst, true), { items: lijst, opSlot: 0 });
+  // Three or fewer: nothing is locked, so no Premium card either.
+  assert.deepEqual(leesbaar(['a', 'b', 'c'], false), { items: ['a', 'b', 'c'], opSlot: 0 });
+  assert.deepEqual(leesbaar([], false), { items: [], opSlot: 0 });
+  assert.equal(slotTitel(1), '1 more story with Premium');
+  assert.equal(slotTitel(12), '12 more stories with Premium');
 });
