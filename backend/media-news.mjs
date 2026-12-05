@@ -446,6 +446,61 @@ export function pickIncident(item, rows) {
 const idOf = (url) => createHash('sha1').update(url.split('?')[0]).digest('hex').slice(0, 16);
 const titleKey = (t) => normName(t).split(' ').slice(0, 9).join(' ');
 
+// --- one story, many sites -------------------------------------------------
+
+// Words that every crash or fire headline shares; they say nothing about
+// which story it is.
+const COMMON = new Set(
+  ('a an the and or of in on at to for from by with after before over into near as is are was were be been has have ' +
+    'his her their its this that who what how why when where up out off amid says said new two three one ' +
+    'man men woman women person people boy girl teen child dies died dead death killed kill kills injured hurt ' +
+    'police crash fire car home house road highway emergency warning missing found rescue rescued').split(' '),
+);
+const stem = (w) => w.replace(/(?:ing|ed|es|s)$/, '');
+const storyWords = (title) =>
+  new Set(
+    normName(title)
+      .split(' ')
+      .filter((w) => w.length > 2 && !COMMON.has(w))
+      .map(stem)
+      .filter((w) => w.length > 2 && !COMMON.has(w)),
+  );
+
+/**
+ * Are two news items the same story from different sites? Same kind and
+ * state within two days, and either linked to the same incident or sharing
+ * most of their telling words (audit 05-12-2026: six cards for one bus
+ * driver killed by a rock).
+ */
+export function sameStory(a, b) {
+  if (a.kind !== b.kind || a.region !== b.region) return false;
+  if (Math.abs(Date.parse(a.published) - Date.parse(b.published)) > 2 * 86_400_000) return false;
+  if (a.incident && b.incident) return a.incident === b.incident;
+  const x = storyWords(a.title);
+  const y = storyWords(b.title);
+  let shared = 0;
+  for (const w of x) if (y.has(w)) shared++;
+  return shared >= 3 && shared / Math.min(x.size, y.size) >= 0.5;
+}
+
+/**
+ * Newest first in, newest first out, one card per story: the newest
+ * telling, with the incident and image of an older one when it has none.
+ */
+export function oneCardPerStory(items, same = sameStory) {
+  const kept = [];
+  for (const it of items) {
+    const home = kept.find((k) => k.all.some((o) => same(o, it)));
+    if (!home) kept.push({ card: { ...it }, all: [it] });
+    else {
+      home.all.push(it);
+      home.card.incident ??= it.incident ?? null;
+      home.card.image ??= it.image ?? null;
+    }
+  }
+  return kept.map(({ card, all }) => (all.length > 1 ? { ...card, alsoIn: all.length - 1 } : card));
+}
+
 export const mediaNewsOn = (env = process.env) =>
   !/^(off|false|0)$/i.test(env.MEDIA_NEWS ?? '');
 
@@ -627,7 +682,9 @@ export class MediaNews {
           : null,
     }));
     const body = {
-      items,
+      items: oneCardPerStory(items, (a, b) =>
+        sameStory({ ...a, incident: a.incident?.id }, { ...b, incident: b.incident?.id }),
+      ),
       sources: [...new Set(this.feeds.map((f) => f.source))],
       updated: new Date(now).toISOString(),
     };

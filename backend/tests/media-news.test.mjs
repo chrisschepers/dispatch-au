@@ -6,6 +6,8 @@ import { PlaceIndex } from '../places.mjs';
 import {
   MediaNews,
   classify,
+  oneCardPerStory,
+  sameStory,
   locate,
   parseRss,
   pickIncident,
@@ -400,4 +402,31 @@ void test('/v1/news gives the items and, with a position, the state', async () =
     await new Promise((r) => off.close(r));
     store.close();
   }
+});
+
+void test('one card per story from many sites (audit 05-12-2026)', () => {
+  const at = (h) => new Date(Date.UTC(2026, 11, 5, h)).toISOString();
+  const it = (id, title, h, extra = {}) => ({ id, title, kind: 'crash', region: 'vic', published: at(h), image: null, incident: null, ...extra });
+  const items = [
+    it('a', 'Police release CCTV of truck after school bus driver killed by rock smashing through windscreen', 9),
+    it('b', 'Police look for truck after rock kills bus driver', 8, { image: 'b.jpg' }),
+    it('c', 'School bus driver killed after rock smashes through windscreen in Donnybrook', 6, { incident: 'vic:1' }),
+    it('d', 'Cyclist seriously injured in Geelong', 7),
+    it('e', 'Man dies in crash on Hume Highway', 5),
+    it('f', 'Man dies in crash on Hume Highway', 5, { region: 'nsw' }),
+  ];
+  const out = oneCardPerStory(items);
+  assert.deepEqual(out.map((x) => x.id), ['a', 'd', 'e', 'f']);
+  assert.equal(out[0].alsoIn, 2);
+  assert.equal(out[0].image, 'b.jpg');
+  assert.equal(out[0].incident, 'vic:1');
+  // Generic words alone are no story.
+  assert.equal(sameStory(it('x', 'Man killed in highway crash', 1), it('y', 'Woman killed in highway crash', 2)), false);
+  // Two incidents: two stories, however alike the words.
+  assert.equal(
+    sameStory(it('x', 'Rock kills bus driver Donnybrook', 1, { incident: 'vic:1' }), it('y', 'Rock kills bus driver Donnybrook', 2, { incident: 'vic:2' })),
+    false,
+  );
+  // More than two days apart: a new story.
+  assert.equal(sameStory(it('x', 'Rock kills bus driver Donnybrook', 1), it('y', 'Rock kills bus driver Donnybrook', 60)), false);
 });
