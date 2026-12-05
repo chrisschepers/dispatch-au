@@ -31,6 +31,13 @@ export interface PremiumFunctie {
  * strongest reason.
  */
 export const PREMIUM_FUNCTIES: PremiumFunctie[] = [
+  // Bovenaan sinds 05-12 (wens Chris: "mooi verkoopargument"): live zien
+  // waar de helikopters en blusvliegtuigen van de hulpdiensten nu zijn.
+  {
+    sleutel: 'vliegtuigen', icoon: 'blusvliegtuig',
+    titel: 'Live rescue helicopters and water bombers',
+    tekst: 'See where rescue and police helicopters, water bombers and the Flying Doctor are right now, live on the map. Plus rescue boats, which aircraft work a fire, and an alert when a large air tanker takes off.',
+  },
   {
     sleutel: 'reclame', icoon: 'geenReclame',
     titel: 'No ads',
@@ -45,11 +52,6 @@ export const PREMIUM_FUNCTIES: PremiumFunctie[] = [
     sleutel: 'plekken', icoon: 'plaats',
     titel: `Watch ${MAX_EXTRA_PLEKKEN} extra places`,
     tekst: 'Home, the beach house, your parents, the farm. In any state, which the official apps cannot do.',
-  },
-  {
-    sleutel: 'vliegtuigen', icoon: 'blusvliegtuig',
-    titel: 'Aircraft and rescue boats on the map',
-    tekst: 'Water bombers, rescue helicopters, the Flying Doctor and rescue boats live on the map. See which aircraft work a fire, their flights of the past week, and get an alert when a large air tanker takes off.',
   },
   {
     sleutel: 'wegen', icoon: 'weg',

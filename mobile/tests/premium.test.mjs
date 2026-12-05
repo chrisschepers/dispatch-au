@@ -64,8 +64,9 @@ test('the paywall puts the reason someone came for on top', () => {
   assert.equal(functiesVoor('plekken')[0].sleutel, 'plekken');
   assert.equal(functiesVoor('plekken').length, PREMIUM_FUNCTIES.length);
   // No ads first (20-11), then the strongest reason.
-  assert.equal(functiesVoor(undefined)[0].sleutel, 'reclame');
-  assert.equal(functiesVoor(undefined)[1].sleutel, 'incidenten');
+  // Sinds 05-12 staan de live helikopters bovenaan (verkoopargument).
+  assert.equal(functiesVoor(undefined)[0].sleutel, 'vliegtuigen');
+  assert.equal(functiesVoor(undefined)[1].sleutel, 'reclame');
   assert.equal(titelVoor('reclame', true), 'Remove ads with Premium');
   assert.match(titelVoor('plekken', true), /extra places is part of Premium/);
   assert.equal(titelVoor('intro', true), 'Try Premium free');
