@@ -15,12 +15,12 @@ export const MAX_EXTRA_PLEKKEN = 5;
 
 export interface Plek { naam: string; lat: number; lon: number }
 
-export type PremiumReden = 'intro' | 'reclame' | 'incidenten' | 'plekken' | 'straal' | 'landelijk' | 'vliegtuigen' | 'geluid' | 'verlopen';
+export type PremiumReden = 'intro' | 'reclame' | 'incidenten' | 'plekken' | 'straal' | 'landelijk' | 'vliegtuigen' | 'wegen' | 'geluid' | 'verlopen';
 
 export interface PremiumFunctie {
   sleutel: Exclude<PremiumReden, 'intro' | 'verlopen'>;
   /** Naam in iconen.ts. */
-  icoon: 'geenReclame' | 'meldingen' | 'plaats' | 'blusvliegtuig' | 'perDienst' | 'noodwaarschuwing';
+  icoon: 'geenReclame' | 'meldingen' | 'plaats' | 'blusvliegtuig' | 'weg' | 'perDienst' | 'noodwaarschuwing';
   titel: string;
   tekst: string;
 }
@@ -50,6 +50,11 @@ export const PREMIUM_FUNCTIES: PremiumFunctie[] = [
     sleutel: 'vliegtuigen', icoon: 'blusvliegtuig',
     titel: 'Aircraft and rescue boats on the map',
     tekst: 'Water bombers, rescue helicopters, the Flying Doctor and rescue boats live on the map. See which aircraft work a fire, their flights of the past week, and get an alert when a large air tanker takes off.',
+  },
+  {
+    sleutel: 'wegen', icoon: 'weg',
+    titel: 'Road closures on the map',
+    tekst: 'Roads closed by fire, flood and crashes on the map, and the traffic impact of a crash near you. Roads closed at a warning stay free.',
   },
   {
     sleutel: 'straal', icoon: 'perDienst',

@@ -144,13 +144,15 @@ export interface KaartKeuze extends KaartFilter {
   lucht: Record<LuchtGroep, boolean>;
   /** Vaartuigen per soort (13-11); een keuze van voor die tijd krijgt de standaard. */
   water: Record<VaartSoort, boolean>;
+  /** Afgesloten wegen (05-12, Premium); standaard aan. */
+  wegen: boolean;
 }
 
 /** Een nieuwe installatie: alles wat nu loopt, alle diensten, de gewone kaart. */
 export function standaardKeuze(alleDiensten: readonly string[]): KaartKeuze {
   return {
     periode: 0, diensten: [...alleDiensten], niveau: 'alle', kaartType: 'standard',
-    lucht: { ...STANDAARD_LUCHT }, water: { ...STANDAARD_WATER },
+    lucht: { ...STANDAARD_LUCHT }, water: { ...STANDAARD_WATER }, wegen: true,
   };
 }
 
@@ -186,5 +188,6 @@ export function schoneKeuze(raw: unknown, alleDiensten: readonly string[]): Kaar
     kaartType: r.kaartType === 'hybrid' ? 'hybrid' : 'standard',
     lucht,
     water,
+    wegen: typeof r.wegen === 'boolean' ? r.wegen : basis.wegen,
   };
 }
