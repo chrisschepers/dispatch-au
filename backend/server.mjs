@@ -1,71 +1,72 @@
-import http from 'node:http';
-import { gzipSync, brotliCompressSync, constants as zlib } from 'node:zlib';
-import { mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { fetchSource, sources } from './feeds.mjs';
+import http from "node:http";
+import { gzipSync, brotliCompressSync, constants as zlib } from "node:zlib";
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
+import { pathToFileURL } from "node:url";
+import { fetchSource, sources } from "./feeds.mjs";
 import {
   allSources,
   optionalSources,
   activeSources,
-} from './source-config.mjs';
-import { skippedByRegion } from './skipped.mjs';
-import { appConfig } from './app-config.mjs';
-import { IncidentStore } from './store.mjs';
-import { PushService, apnsConfigured, fcmConfigured } from './push.mjs';
-import { renderSite, STATES } from './site.mjs';
-import { AircraftService, trackingOn } from './aircraft.mjs';
-import { VesselService } from './vessels.mjs';
-import { Articles } from './articles.mjs';
-import { mapData } from './site-map.mjs';
-import { places } from './places.mjs';
-import { Dashboard } from './dashboard.mjs';
-import { DASHBOARD_CSP, DASHBOARD_HTML } from './dashboard-page.mjs';
-import { FireDangerService, fireDangerOn, TICK_MS } from './fire-danger.mjs';
-import { MediaNews, mediaNewsOn, REFRESH_MS } from './media-news.mjs';
+} from "./source-config.mjs";
+import { skippedByRegion } from "./skipped.mjs";
+import { appConfig } from "./app-config.mjs";
+import { IncidentStore } from "./store.mjs";
+import { PushService, apnsConfigured, fcmConfigured } from "./push.mjs";
+import { renderSite, STATES } from "./site.mjs";
+import { AircraftService, trackingOn } from "./aircraft.mjs";
+import { VesselService } from "./vessels.mjs";
+import { Articles } from "./articles.mjs";
+import { mapData } from "./site-map.mjs";
+import { places } from "./places.mjs";
+import { Dashboard } from "./dashboard.mjs";
+import { DASHBOARD_CSP, DASHBOARD_HTML } from "./dashboard-page.mjs";
+import { FireDangerService, fireDangerOn, TICK_MS } from "./fire-danger.mjs";
+import { MediaNews, mediaNewsOn, REFRESH_MS } from "./media-news.mjs";
+import { RoadService, roadSourcesOn, ROADS_TICK_MS } from "./roads.mjs";
 
 // Device routes for push alerts (docs/PUSH-API.md). Small JSON bodies only.
 function readJson(req, limit = 8192) {
   return new Promise((resolve, reject) => {
     let size = 0;
     const parts = [];
-    req.on('data', (c) => {
+    req.on("data", (c) => {
       size += c.length;
       if (size > limit) {
-        reject(new RangeError('Body too large'));
+        reject(new RangeError("Body too large"));
         req.destroy();
         return;
       }
       parts.push(c);
     });
-    req.on('end', () => {
+    req.on("end", () => {
       try {
         resolve(
-          parts.length ? JSON.parse(Buffer.concat(parts).toString('utf8')) : {},
+          parts.length ? JSON.parse(Buffer.concat(parts).toString("utf8")) : {},
         );
       } catch {
-        reject(new SyntaxError('Invalid JSON'));
+        reject(new SyntaxError("Invalid JSON"));
       }
     });
-    req.on('error', reject);
+    req.on("error", reject);
   });
 }
 
 async function deviceRoute(req, url, push, send) {
-  if (url.pathname === '/v1/devices/register' && req.method === 'POST') {
+  if (url.pathname === "/v1/devices/register" && req.method === "POST") {
     const body = await readJson(req);
     return send(200, { data: push.register(body) });
   }
   const m = url.pathname.match(/^\/v1\/devices\/([0-9a-f-]{36})\/filter$/);
-  if (m && req.method === 'PATCH') {
-    if (!push.authorised(m[1], req.headers['x-install-token']))
-      return send(401, { error: 'Unknown device' });
+  if (m && req.method === "PATCH") {
+    if (!push.authorised(m[1], req.headers["x-install-token"]))
+      return send(401, { error: "Unknown device" });
     const body = await readJson(req);
     return push.setFilter(m[1], body)
       ? send(200, { ok: true })
-      : send(404, { error: 'Unknown device' });
+      : send(404, { error: "Unknown device" });
   }
-  return send(404, { error: 'Not found' });
+  return send(404, { error: "Not found" });
 }
 
 /**
@@ -74,14 +75,14 @@ async function deviceRoute(req, url, push, send) {
  */
 export function chooseEncoding(header) {
   const accepted = new Map();
-  for (const part of String(header || '').split(',')) {
-    const [name, ...params] = part.trim().toLowerCase().split(';');
+  for (const part of String(header || "").split(",")) {
+    const [name, ...params] = part.trim().toLowerCase().split(";");
     if (!name) continue;
-    const q = params.map((p) => p.trim()).find((p) => p.startsWith('q='));
+    const q = params.map((p) => p.trim()).find((p) => p.startsWith("q="));
     accepted.set(name, q ? Number(q.slice(2)) : 1);
   }
-  const ok = (n) => (accepted.get(n) ?? accepted.get('*') ?? 0) > 0;
-  return ok('br') ? 'br' : ok('gzip') ? 'gzip' : null;
+  const ok = (n) => (accepted.get(n) ?? accepted.get("*") ?? 0) > 0;
+  return ok("br") ? "br" : ok("gzip") ? "gzip" : null;
 }
 
 const encoders = {
@@ -98,12 +99,12 @@ const encoders = {
  * keeps the compressed bytes per encoding for the same body.
  */
 function encode(req, res, body, memo = null) {
-  res.setHeader('Vary', 'Accept-Encoding');
+  res.setHeader("Vary", "Accept-Encoding");
   const buf = Buffer.isBuffer(body) ? body : Buffer.from(String(body));
   const enc =
-    buf.length >= 1024 ? chooseEncoding(req.headers['accept-encoding']) : null;
-  if (enc) res.setHeader('Content-Encoding', enc);
-  if (req.method === 'HEAD') return undefined;
+    buf.length >= 1024 ? chooseEncoding(req.headers["accept-encoding"]) : null;
+  if (enc) res.setHeader("Content-Encoding", enc);
+  if (req.method === "HEAD") return undefined;
   if (!enc) return buf;
   if (!memo) return encoders[enc](buf);
   memo[enc] ??= encoders[enc](buf);
@@ -127,65 +128,66 @@ export function createServer(
   dashboard = null,
   fireDanger = null,
   mediaNews = null,
+  roads = null,
 ) {
   const news = articles ?? new Articles(store.db);
   const pageCache = new Map();
   const feedCache = new Map();
   return http.createServer((req, res) => {
-    res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Access-Control-Allow-Origin", "*");
     const send = (status, body) => {
       // Encode first: it sets headers, which must happen before writeHead.
       const out = encode(req, res, JSON.stringify(body));
       res.writeHead(status);
       res.end(out);
     };
-    if (req.method === 'OPTIONS') {
+    if (req.method === "OPTIONS") {
       res.setHeader(
-        'Access-Control-Allow-Methods',
-        'GET, HEAD, POST, PATCH, OPTIONS',
+        "Access-Control-Allow-Methods",
+        "GET, HEAD, POST, PATCH, OPTIONS",
       );
       res.setHeader(
-        'Access-Control-Allow-Headers',
-        'Content-Type, x-install-token',
+        "Access-Control-Allow-Headers",
+        "Content-Type, x-install-token",
       );
       res.writeHead(204);
       return res.end();
     }
-    const url = new URL(req.url, 'http://localhost');
-    if (push && url.pathname.startsWith('/v1/devices')) {
-      res.setHeader('Cache-Control', 'no-store');
+    const url = new URL(req.url, "http://localhost");
+    if (push && url.pathname.startsWith("/v1/devices")) {
+      res.setHeader("Cache-Control", "no-store");
       deviceRoute(req, url, push, send).catch((error) => {
         send(
           error instanceof RangeError || error instanceof SyntaxError
             ? 400
             : 500,
-          { error: 'Invalid request' },
+          { error: "Invalid request" },
         );
       });
       return;
     }
-    if (!['GET', 'HEAD'].includes(req.method))
-      return send(405, { error: 'Method not allowed' });
+    if (!["GET", "HEAD"].includes(req.method))
+      return send(405, { error: "Method not allowed" });
     try {
-      if (url.pathname === '/health') return send(200, { ok: true });
+      if (url.pathname === "/health") return send(200, { ok: true });
       // Owner dashboard (dashboard.mjs): a page without data, and the counts.
       // Open, without a key; neither is for other websites to read.
       if (
-        url.pathname === '/dashboard' ||
-        url.pathname === '/v1/stats' ||
-        url.pathname === '/v1/admin/stats'
+        url.pathname === "/dashboard" ||
+        url.pathname === "/v1/stats" ||
+        url.pathname === "/v1/admin/stats"
       ) {
-        if (!dashboard) return send(404, { error: 'Not found' });
-        res.removeHeader('Access-Control-Allow-Origin');
-        res.setHeader('Cache-Control', 'no-store');
-        res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-        res.setHeader('Referrer-Policy', 'no-referrer');
-        if (url.pathname === '/dashboard') {
-          res.setHeader('Content-Type', 'text/html; charset=utf-8');
-          res.setHeader('Content-Security-Policy', DASHBOARD_CSP);
-          res.setHeader('X-Frame-Options', 'DENY');
+        if (!dashboard) return send(404, { error: "Not found" });
+        res.removeHeader("Access-Control-Allow-Origin");
+        res.setHeader("Cache-Control", "no-store");
+        res.setHeader("X-Robots-Tag", "noindex, nofollow");
+        res.setHeader("Referrer-Policy", "no-referrer");
+        if (url.pathname === "/dashboard") {
+          res.setHeader("Content-Type", "text/html; charset=utf-8");
+          res.setHeader("Content-Security-Policy", DASHBOARD_CSP);
+          res.setHeader("X-Frame-Options", "DENY");
           const out = encode(req, res, DASHBOARD_HTML);
           res.writeHead(200);
           return res.end(out);
@@ -193,14 +195,14 @@ export function createServer(
         const stats = dashboard.stats();
         return stats
           ? send(200, stats)
-          : send(503, { error: 'Statistics unavailable' });
+          : send(503, { error: "Statistics unavailable" });
       }
       // Firefighting, rescue, police and medical aircraft (aircraft.mjs).
       // Every call counts as someone looking at the layer, so never cached.
-      if (url.pathname === '/v1/aircraft') {
-        res.setHeader('Cache-Control', 'no-store');
+      if (url.pathname === "/v1/aircraft") {
+        res.setHeader("Cache-Control", "no-store");
         if (!aircraft)
-          return send(503, { error: 'Aircraft layer unavailable' });
+          return send(503, { error: "Aircraft layer unavailable" });
         return send(200, aircraft.request());
       }
       // Flights of one aircraft, and the firefighting aircraft working on an
@@ -210,76 +212,76 @@ export function createServer(
       );
       if (air) {
         if (!aircraft)
-          return send(503, { error: 'Aircraft layer unavailable' });
-        res.setHeader('Cache-Control', 'public, max-age=30');
+          return send(503, { error: "Aircraft layer unavailable" });
+        res.setHeader("Cache-Control", "public, max-age=30");
         if (air[2]) {
           let id;
           try {
             id = decodeURIComponent(air[2]);
           } catch {
-            return send(400, { error: 'Invalid incident' });
+            return send(400, { error: "Invalid incident" });
           }
           return send(200, aircraft.incidentAircraft(id));
         }
         const flights = aircraft.flightsOf(air[1]);
         return flights
           ? send(200, flights)
-          : send(404, { error: 'Unknown aircraft' });
+          : send(404, { error: "Unknown aircraft" });
       }
       // Rescue, police and fire vessels (vessels.mjs). The list counts as
       // someone looking at the layer, so it is never cached.
-      if (url.pathname.startsWith('/v1/vessels')) {
-        if (!vessels) return send(503, { error: 'Vessel layer unavailable' });
-        if (url.pathname === '/v1/vessels') {
-          res.setHeader('Cache-Control', 'no-store');
+      if (url.pathname.startsWith("/v1/vessels")) {
+        if (!vessels) return send(503, { error: "Vessel layer unavailable" });
+        if (url.pathname === "/v1/vessels") {
+          res.setHeader("Cache-Control", "no-store");
           return send(200, vessels.request());
         }
         const m = url.pathname.match(/^\/v1\/vessels\/(\d{9})\/trips$/);
         const trips = m && vessels.tripsOf(Number(m[1]));
-        if (!trips) return send(404, { error: 'Not found' });
-        res.setHeader('Cache-Control', 'public, max-age=30');
+        if (!trips) return send(404, { error: "Not found" });
+        res.setHeader("Cache-Control", "public, max-age=30");
         return send(200, trips);
       }
       // Fire Danger Ratings and Total Fire Bans per district (fire-danger.mjs),
       // only with FIRE_DANGER_ENABLED on. With lat and lon: the district that
       // point lies in; without: every district.
-      if (url.pathname === '/v1/fire-danger') {
-        if (!fireDanger) return send(503, { error: 'Fire danger unavailable' });
-        res.setHeader('Cache-Control', 'public, max-age=300');
+      if (url.pathname === "/v1/fire-danger") {
+        if (!fireDanger) return send(503, { error: "Fire danger unavailable" });
+        res.setHeader("Cache-Control", "public, max-age=300");
         const q = url.searchParams;
-        if (!q.has('lat') && !q.has('lon')) return send(200, fireDanger.all());
-        const lat = Number(q.get('lat') || NaN);
-        const lon = Number(q.get('lon') || NaN);
+        if (!q.has("lat") && !q.has("lon")) return send(200, fireDanger.all());
+        const lat = Number(q.get("lat") || NaN);
+        const lon = Number(q.get("lon") || NaN);
         if (
           !Number.isFinite(lat) ||
           !Number.isFinite(lon) ||
           Math.abs(lat) > 90 ||
           Math.abs(lon) > 180
         )
-          return send(400, { error: 'Invalid lat or lon' });
+          return send(400, { error: "Invalid lat or lon" });
         return send(200, fireDanger.at(lat, lon));
       }
-      if (url.pathname === '/v1/config') {
-        res.setHeader('Cache-Control', 'public, max-age=300');
+      if (url.pathname === "/v1/config") {
+        res.setHeader("Cache-Control", "public, max-age=300");
         return send(200, appConfig());
       }
       // Emergency news from news sites for the app's News tab
       // (media-news.mjs). With lat and lon the answer also names the state
       // the user is in, so the app can show that state first.
-      if (url.pathname === '/v1/news') {
+      if (url.pathname === "/v1/news") {
         const body = mediaNews
           ? mediaNews.list()
           : { items: [], sources: [], updated: new Date().toISOString() };
-        const lat = Number(url.searchParams.get('lat'));
-        const lon = Number(url.searchParams.get('lon'));
+        const lat = Number(url.searchParams.get("lat"));
+        const lon = Number(url.searchParams.get("lon"));
         const here =
-          url.searchParams.has('lat') &&
-          url.searchParams.has('lon') &&
+          url.searchParams.has("lat") &&
+          url.searchParams.has("lon") &&
           Number.isFinite(lat) &&
           Number.isFinite(lon) &&
           Math.abs(lat) <= 90 &&
           Math.abs(lon) <= 180;
-        res.setHeader('Cache-Control', 'public, max-age=60');
+        res.setHeader("Cache-Control", "public, max-age=60");
         return send(
           200,
           here
@@ -291,26 +293,60 @@ export function createServer(
             : body,
         );
       }
+      // Roads closed by fire, flood or a crash (roads.mjs), from the state
+      // road agencies; only for the states whose key is set. /v1/roads gives
+      // all (or one state's, ?region=) for the map; /v1/roads/near the ones
+      // that belong to an incident: ?lat&lon&kind=fire|flood|storm|crash.
+      if (url.pathname === "/v1/roads" || url.pathname === "/v1/roads/near") {
+        res.setHeader("Cache-Control", "public, max-age=60");
+        if (!roads)
+          return send(200, { roads: [], updated: new Date().toISOString() });
+        if (url.pathname === "/v1/roads") {
+          const region = url.searchParams.get("region");
+          if (region && !/^[a-z]{2,3}$/.test(region))
+            return send(400, { error: "Invalid region" });
+          return send(200, {
+            roads: roads.all(region),
+            updated: new Date().toISOString(),
+          });
+        }
+        const lat = Number(url.searchParams.get("lat") ?? NaN);
+        const lon = Number(url.searchParams.get("lon") ?? NaN);
+        const kind = url.searchParams.get("kind");
+        if (
+          !Number.isFinite(lat) ||
+          !Number.isFinite(lon) ||
+          Math.abs(lat) > 90 ||
+          Math.abs(lon) > 180
+        )
+          return send(400, { error: "Invalid lat or lon" });
+        if (!["fire", "flood", "storm", "crash"].includes(kind))
+          return send(400, { error: "Invalid kind" });
+        return send(200, {
+          roads: roads.near({ lat, lon, kind }),
+          updated: new Date().toISOString(),
+        });
+      }
       // The website's map (site-map.mjs): active and recently ended incidents.
-      if (url.pathname === '/v1/map') {
-        const hours = Number(url.searchParams.get('hours') || 24);
+      if (url.pathname === "/v1/map") {
+        const hours = Number(url.searchParams.get("hours") || 24);
         if (![24, 72].includes(hours))
-          return send(400, { error: 'Invalid time window' });
-        res.setHeader('Cache-Control', 'public, max-age=30');
+          return send(400, { error: "Invalid time window" });
+        res.setHeader("Cache-Control", "public, max-age=30");
         return send(200, mapData(store, news, hours));
       }
       // One address per page: no trailing slash, lower case, no double
       // slashes. The last also keeps a path that normalises to "//host"
       // ("/a/..//evil.com/") from becoming a redirect to another site.
-      if (!url.pathname.startsWith('/v1/') && url.pathname !== '/') {
+      if (!url.pathname.startsWith("/v1/") && url.pathname !== "/") {
         const clean =
           url.pathname
-            .replace(/\/{2,}/g, '/')
-            .replace(/\/+$/, '')
-            .toLowerCase() || '/';
+            .replace(/\/{2,}/g, "/")
+            .replace(/\/+$/, "")
+            .toLowerCase() || "/";
         if (clean !== url.pathname) {
-          res.setHeader('Location', clean + url.search);
-          res.setHeader('Cache-Control', 'public, max-age=3600');
+          res.setHeader("Location", clean + url.search);
+          res.setHeader("Cache-Control", "public, max-age=3600");
           res.writeHead(301);
           return res.end();
         }
@@ -326,20 +362,20 @@ export function createServer(
           if (pageCache.size > 800)
             pageCache.delete(pageCache.keys().next().value);
         }
-        res.setHeader('Content-Type', site.type);
-        res.setHeader('Cache-Control', site.cache);
+        res.setHeader("Content-Type", site.type);
+        res.setHeader("Cache-Control", site.cache);
         const text = /^(text|application\/(xml|json))/.test(site.type);
         // Compressed bytes are kept with the cached page.
         site.encoded ??= {};
         const body = text
           ? encode(req, res, site.body, site.encoded)
-          : req.method === 'HEAD'
+          : req.method === "HEAD"
             ? undefined
             : site.body;
         res.writeHead(site.status);
         return res.end(body);
       }
-      if (url.pathname === '/v1/status' || url.pathname === '/health/ready') {
+      if (url.pathname === "/v1/status" || url.pathname === "/health/ready") {
         const checkedAt = new Date().toISOString();
         const health = Object.keys(sources).map((r) => ({
           ...store.health(r, Date.parse(checkedAt)),
@@ -351,8 +387,8 @@ export function createServer(
         // health of the ones that are. They never decide `ok`: a road feed
         // that is down must not make the service look down.
         const on = store.optional ?? [];
-        res.setHeader('Cache-Control', 'no-store');
-        return send(url.pathname === '/health/ready' && !ok ? 503 : 200, {
+        res.setHeader("Cache-Control", "no-store");
+        return send(url.pathname === "/health/ready" && !ok ? 503 : 200, {
           ok,
           checkedAt,
           sources: health,
@@ -377,26 +413,27 @@ export function createServer(
             enabled: !!fireDanger,
             sources: fireDanger ? fireDanger.status() : [],
           },
+          roads: { enabled: !!roads, sources: roads ? roads.status() : [] },
         });
       }
-      if (url.pathname !== '/v1/feed') return send(404, { error: 'Not found' });
-      const region = url.searchParams.get('region') || 'vic';
-      const hours = Number(url.searchParams.get('hours') || 24);
+      if (url.pathname !== "/v1/feed") return send(404, { error: "Not found" });
+      const region = url.searchParams.get("region") || "vic";
+      const hours = Number(url.searchParams.get("hours") || 24);
       if (
-        (region !== 'au' &&
+        (region !== "au" &&
           !Object.hasOwn(sources, region) &&
           !store.extraRegions?.includes(region)) ||
         ![24, 72, 168].includes(hours)
       )
-        return send(400, { error: 'Invalid region or time window' });
+        return send(400, { error: "Invalid region or time window" });
       // `extra=wa`: new states in the national feed, for apps that know
       // them. Unknown or switched-off names are ignored, never an error.
-      const asked = (url.searchParams.get('extra') || '').split(',');
+      const asked = (url.searchParams.get("extra") || "").split(",");
       const extra =
-        region === 'au'
+        region === "au"
           ? (store.extraRegions ?? []).filter((r) => asked.includes(r))
           : [];
-      const key = `${region}|${hours}|${extra.join(',')}`;
+      const key = `${region}|${hours}|${extra.join(",")}`;
       let hit = feedCache.get(key);
       if (
         !hit ||
@@ -406,7 +443,7 @@ export function createServer(
         const result = store.feed(region, hours, Date.now(), { extra });
         if (!result)
           return send(503, {
-            error: 'Waiting for the first valid source update',
+            error: "Waiting for the first valid source update",
           });
         hit = {
           version: store.version,
@@ -416,18 +453,18 @@ export function createServer(
         };
         feedCache.set(key, hit);
       }
-      res.setHeader('Cache-Control', 'public, max-age=15');
+      res.setHeader("Cache-Control", "public, max-age=15");
       const out = encode(req, res, hit.json, hit.encoded);
       res.writeHead(200);
       return res.end(out);
     } catch {
-      return send(500, { error: 'Feed temporarily unavailable' });
+      return send(500, { error: "Feed temporarily unavailable" });
     }
   });
 }
 
 async function main() {
-  const path = process.env.DATABASE_PATH || './data/incidents.sqlite';
+  const path = process.env.DATABASE_PATH || "./data/incidents.sqlite";
   mkdirSync(dirname(path), { recursive: true });
   const store = new IncidentStore(path);
   const push = new PushService(store.db);
@@ -439,15 +476,15 @@ async function main() {
       const created = articles.refresh({
         placeName: (region, slug) =>
           (slug ? places().get(region, slug)?.name : null) ?? null,
-        tz: (region) => STATES[region]?.tz ?? 'Australia/Sydney',
+        tz: (region) => STATES[region]?.tz ?? "Australia/Sydney",
         started: store.history?.started() ?? null,
       });
       if (created)
-        console.log(JSON.stringify({ articles: 'created', n: created }));
+        console.log(JSON.stringify({ articles: "created", n: created }));
     } catch (error) {
       console.warn(
         JSON.stringify({
-          articles: 'failed',
+          articles: "failed",
           error: String(error).slice(0, 160),
         }),
       );
@@ -458,13 +495,13 @@ async function main() {
   const aircraft = new AircraftService({
     db: store.db,
     activeFires: () =>
-      (store.feed('au', 24)?.incidents ?? []).filter((i) => i.listed),
+      (store.feed("au", 24)?.incidents ?? []).filter((i) => i.listed),
     // Flights, fire links and take-offs (flights.mjs); AIRCRAFT_TRACKING=off
     // goes back to polling only while someone looks.
     tracking: trackingOn(),
     // Large air tanker on its way: only sent with AIR_TANKER_PUSH on.
     onEvent: (event) =>
-      event.type === 'air-tanker' ? push.airTanker(event) : null,
+      event.type === "air-tanker" ? push.airTanker(event) : null,
   });
   // Rescue and police vessels; also polls slowly when nobody looks, for trips.
   const vessels = new VesselService({ db: store.db });
@@ -479,7 +516,7 @@ async function main() {
     } catch (error) {
       console.warn(
         JSON.stringify({
-          dashboard: 'snapshot failed',
+          dashboard: "snapshot failed",
           error: String(error).slice(0, 160),
         }),
       );
@@ -508,7 +545,10 @@ async function main() {
     } catch (error) {
       // Without the history tables there is nothing to put under the news.
       console.warn(
-        JSON.stringify({ news: 'unavailable', error: String(error).slice(0, 160) }),
+        JSON.stringify({
+          news: "unavailable",
+          error: String(error).slice(0, 160),
+        }),
       );
     }
   }
@@ -517,16 +557,26 @@ async function main() {
       try {
         const r = await mediaNews.refresh();
         if (r.added || r.linked || r.failed.length)
-          console.log(JSON.stringify({ news: 'read', ...r }));
+          console.log(JSON.stringify({ news: "read", ...r }));
       } catch (error) {
         console.warn(
-          JSON.stringify({ news: 'failed', error: String(error).slice(0, 160) }),
+          JSON.stringify({
+            news: "failed",
+            error: String(error).slice(0, 160),
+          }),
         );
       }
     };
     // A little after start, so the incident feeds go first.
     setTimeout(() => void round(), 20_000).unref();
     setInterval(() => void round(), REFRESH_MS).unref();
+  }
+  // Roads closed by fire, flood or a crash (roads.mjs): only the states
+  // whose road key is set; read every five minutes.
+  const roads = roadSourcesOn().length ? new RoadService() : null;
+  if (roads) {
+    setTimeout(() => void roads.refresh(), 30_000).unref();
+    setInterval(() => void roads.refresh(), ROADS_TICK_MS).unref();
   }
   const server = createServer(
     store,
@@ -537,6 +587,7 @@ async function main() {
     dashboard,
     fireDanger,
     mediaNews,
+    roads,
   );
   // Keeps the rhythm while someone has the layer open (every 10 s with
   // adsb.fi first). A tick that is not due returns at once.
@@ -566,7 +617,7 @@ async function main() {
             console.warn(
               JSON.stringify({
                 region,
-                push: 'failed',
+                push: "failed",
                 error: String(error).slice(0, 160),
               }),
             );
@@ -588,7 +639,7 @@ async function main() {
         const reason =
           error instanceof Error
             ? error.message.slice(0, 160)
-            : 'Source unavailable';
+            : "Source unavailable";
         store.fail(region, reason);
         console.warn(
           JSON.stringify({
@@ -608,7 +659,7 @@ async function main() {
       }
     }
   };
-  server.listen(Number(process.env.PORT || 8080), '0.0.0.0');
+  server.listen(Number(process.env.PORT || 8080), "0.0.0.0");
   for (const region of activeSources()) void collect(region);
   const stop = () => {
     stopping = true;
@@ -619,8 +670,8 @@ async function main() {
     });
     setTimeout(() => process.exit(0), 20000).unref();
   };
-  process.on('SIGTERM', stop);
-  process.on('SIGINT', stop);
+  process.on("SIGTERM", stop);
+  process.on("SIGINT", stop);
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
   void main();
