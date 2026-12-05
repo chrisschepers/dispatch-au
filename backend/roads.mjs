@@ -38,10 +38,46 @@ const iso = (v) => {
 /** 'fire', 'flood', 'crash' or 'other', from whatever words the agency used. */
 export function causeOf(text) {
   const t = String(text ?? "");
+  // "Road closed … due to vehicle fire": the reason the agency gives wins
+  // over the type field (05-12 live: a car fire at Inverleigh came out as a
+  // flood).
+  const due = /\bdue to ([^.;]+)/i.exec(t)?.[1];
+  if (due) {
+    const c = causeOfWords(due);
+    if (c !== "other") return c;
+  }
+  return causeOfWords(t);
+}
+
+function causeOfWords(t) {
+  // A burning car is a road incident, not a bushfire.
+  if (/\b(?:vehicle|car|truck|bus|caravan) fire\b/i.test(t)) return "crash";
   if (/flood|water over|inundat|washed out|wash ?out/i.test(t)) return "flood";
-  if (/fire|smoke|burn/i.test(t)) return "fire";
+  // "Fire access track closed" is about the track, not a fire.
+  const words = t.replace(
+    /fire (?:access )?(?:track|trail)s?|fire ?breaks?/gi,
+    " ",
+  );
+  if (/fire|smoke|burn/i.test(words)) return "fire";
   if (/crash|collision|accident|rollover|mva/i.test(t)) return "crash";
   return "other";
+}
+
+const LONG_MS = 14 * 86_400_000;
+const LONG_WORDS =
+  /indefinitely|until further notice|(?:flood|bridge|road|storm|fire) damage|landslip|washed away|long[- ]term/i;
+
+/**
+ * Closed for weeks already, or for good (damage, landslip): still a closed
+ * road on the map, but not news under a warning of today (05-12 live: 115 of
+ * 167 Victorian flood closures were older than a month).
+ */
+export function isLongTerm(r, now = Date.now()) {
+  const started = Date.parse(r.started ?? "");
+  return (
+    (Number.isFinite(started) && now - started > LONG_MS) ||
+    LONG_WORDS.test(r.title ?? "")
+  );
 }
 
 /** 'road' (closed), 'lanes' (some lanes closed or blocked) or null. */
@@ -104,8 +140,12 @@ function item(region, source, id, g, fields) {
 }
 
 /** Keep it: something is closed or blocked, or it is a fire or a flood. */
+const PLANNED =
+  /\bplanned\b|special event|sporting|golf|festival|concert|parade|road ?works|maintenance|construction|market/i;
 const worth = (x) =>
-  !!x && (x.closure || x.cause === "fire" || x.cause === "flood");
+  !!x &&
+  !(x.cause === "other" && PLANNED.test(x.title ?? "")) &&
+  !!(x.closure || x.cause === "fire" || x.cause === "flood");
 
 /**
  * Live Traffic NSW hazards (incident, fire or flood layer; one schema).
@@ -304,12 +344,12 @@ const REACH = { fire: 25, flood: 25, crash: 1 };
  * by fire around a fire (25 km), by flood around a flood or storm (25 km),
  * and the crash itself on the road (1 km). Nearest first, at most 10.
  */
-export function roadsNear(roads, { lat, lon, kind }) {
+export function roadsNear(roads, { lat, lon, kind }, now = Date.now()) {
   const cause = kind === "storm" ? "flood" : kind;
   const reach = REACH[cause];
   if (!reach) return [];
   return roads
-    .filter((r) => r.cause === cause)
+    .filter((r) => r.cause === cause && !(r.longTerm ?? isLongTerm(r, now)))
     .map((r) => {
       const pts = r.line ?? [[r.lat, r.lon]];
       const km = Math.min(...pts.map((p) => distanceKm([lat, lon], p)));
@@ -368,13 +408,15 @@ export class RoadService {
     for (const s of this.state.values()) {
       if (!s.fetchedAt || this.now() - Date.parse(s.fetchedAt) > STALE_MS)
         continue;
-      for (const r of s.roads) if (!region || r.region === region) out.push(r);
+      for (const r of s.roads)
+        if (!region || r.region === region)
+          out.push({ ...r, longTerm: isLongTerm(r, this.now()) });
     }
     return out;
   }
 
   near(q) {
-    return roadsNear(this.all(), q);
+    return roadsNear(this.all(), q, this.now());
   }
 
   status() {
