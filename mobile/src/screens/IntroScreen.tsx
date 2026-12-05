@@ -1,6 +1,6 @@
 /**
  * Startscherm (wens Chris 27-09, naar het voorbeeld van Alarmeringen P2000):
- * zes stappen, elk met een telefoontje dat laat zien wat je krijgt. Na de
+ * zeven stappen, elk met een telefoontje dat laat zien wat je krijgt. Na de
  * laatste stap volgt de proefperiode (BetaalmuurScreen), in dezelfde opmaak.
  *
  * Volgorde met een reden:
@@ -26,7 +26,7 @@ import { registreerVoorPushMetInstellingen } from '../push';
 import { PUSH_BESCHIKBAAR } from '../pushBeschikbaar';
 import { IntroSchil } from '../components/intro/IntroSchil';
 import {
-  SchermLijst, SchermStraal, SchermVergrendel, SchermDiensten, SchermDetail,
+  SchermLijst, SchermStraal, SchermVergrendel, SchermDiensten, SchermDetail, SchermNieuws,
 } from '../components/intro/Schermpjes';
 
 interface Props { klaar: () => void }
@@ -78,6 +78,13 @@ const ALLE_STAPPEN: Stap[] = [
     tekst: 'Map, Look Around, directions, the agency, warning level and timeline.',
     knop: 'Continue',
     scherm: <SchermDetail />,
+    overslaanbaar: true,
+  },
+  {
+    titel: 'Emergency news',
+    tekst: 'Fires, floods, storms and rescues from Australian news sites, with the incident from the map underneath when it matches. A tap opens the story at the source.',
+    knop: 'Continue',
+    scherm: <SchermNieuws />,
     overslaanbaar: true,
   },
   {

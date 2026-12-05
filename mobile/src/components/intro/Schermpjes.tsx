@@ -57,20 +57,22 @@ const niets = () => {};
 
 // ── Losse onderdelen ────────────────────────────────────────────────────────
 
-type TabNaam = 'buurt' | 'kaart' | 'zoeken' | 'instellingen';
+type TabNaam = 'buurt' | 'nieuws' | 'kaart' | 'zoeken' | 'instellingen';
 
 /** Label en iconen per tab, met dezelfde namen uit iconen.ts als navigatie.tsx. */
 const TABS: Record<TabNaam, { label: string; icoon: IcoonNaam; gekozen: IcoonNaam }> = {
   buurt: { label: 'Nearby', icoon: 'tabBuurt', gekozen: 'tabBuurtActief' },
+  nieuws: { label: 'News', icoon: 'tabNieuws', gekozen: 'tabNieuwsActief' },
   kaart: { label: 'Map', icoon: 'tabKaart', gekozen: 'tabKaartActief' },
   zoeken: { label: 'Search', icoon: 'zoeken', gekozen: 'zoeken' },
   instellingen: { label: 'Settings', icoon: 'tabInstellingen', gekozen: 'tabInstellingenActief' },
 };
 
-/** De volgorde van de echte balk: zoeken op iOS achteraan, op Android geen zoektab. */
+/** De volgorde van de echte balk (navigatie.tsx): News tussen Nearby en Map
+ *  (05-12), zoeken op iOS achteraan, op Android geen zoektab. */
 const VOLGORDE: TabNaam[] = isIOS
-  ? ['buurt', 'kaart', 'instellingen', 'zoeken']
-  : ['buurt', 'kaart', 'instellingen'];
+  ? ['buurt', 'nieuws', 'kaart', 'instellingen', 'zoeken']
+  : ['buurt', 'nieuws', 'kaart', 'instellingen'];
 
 /** systemGray: de niet-gekozen tabs onder iOS 26, net als in navigatie.tsx. */
 const SYSTEEMGRIJS = '#8e8e93';
@@ -92,12 +94,12 @@ function TabKnop({ naam, aan, kleur, grootte, stijl, labelStijl }: {
 /**
  * De tabbalk van het systeem, zoals dit toestel hem in de app krijgt, met
  * één tab gekozen.
- * - iOS 26: een zwevende glazen pil met drie tabs en zoeken als los rondje
+ * - iOS 26: een zwevende glazen pil met vier tabs en zoeken als los rondje
  *   ernaast. Gekozen in het accent op een neutraal vlakje, de rest in de
  *   tekstkleur.
- * - Ouder iOS: de volle balk onderin met vier tabs, zoeken achteraan. Gekozen
+ * - Ouder iOS: de volle balk onderin met vijf tabs, zoeken achteraan. Gekozen
  *   in het accent, de rest systeemgrijs.
- * - Android: de M3-navigatiebalk op het kaartvlak met drie tabs, zonder
+ * - Android: de M3-navigatiebalk op het kaartvlak met vier tabs, zonder
  *   zoeken. Achter het gekozen icoon een indicator van 64×32.
  */
 function TabBalk({ actief }: { actief: Exclude<TabNaam, 'zoeken'> }) {
@@ -486,6 +488,84 @@ export function SchermDetail() {
   );
 }
 
+/**
+ * Het News-tabblad (05-12), nagebouwd zoals NieuwsScreen: titel, de keuze
+ * staat of heel Australië, bovenaan een groot bericht met beeld en het
+ * incident uit onze feed eronder, daaronder compacte berichten.
+ *
+ * Bewust verzonnen koppen met een algemene bron ("Local news"), en een
+ * getekend beeld in plaats van een persfoto: een voorbeeld mag geen echte
+ * kop of foto van een nieuwssite tonen alsof die van ons is.
+ */
+const NIEUWS_VOORBEELDEN = [
+  { bron: 'Regional radio', kop: 'Firefighters hold bushfire near Kilmore as winds ease', tijd: 'Kilmore, VIC · 12 min ago' },
+  { bron: 'State news', kop: 'Storm warning for central Victoria as heat breaks', tijd: 'Victoria · 1 h ago' },
+  { bron: 'Local news', kop: 'Driver freed after crash on the Hume Freeway', tijd: 'Wallan, VIC · 2 h ago' },
+];
+
+/** Getekend beeld: rook boven een heuvel, in plaats van een persfoto. */
+function NieuwsBeeld({ h }: { h: number }) {
+  return (
+    <Svg width="100%" height={h} viewBox="0 0 296 150" preserveAspectRatio="none">
+      <Defs>
+        <LinearGradient id="lucht" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#e9b27a" />
+          <Stop offset="1" stopColor="#f6dcc0" />
+        </LinearGradient>
+      </Defs>
+      <Rect x={0} y={0} width={296} height={150} fill="url(#lucht)" />
+      <Rect x={150} y={18} width={70} height={60} rx={30} fill="#a7a1a0" opacity={0.75} />
+      <Rect x={120} y={40} width={80} height={50} rx={25} fill="#bdb6b3" opacity={0.8} />
+      <Rect x={0} y={92} width={296} height={58} fill="#8a9a5b" />
+      <Rect x={0} y={110} width={296} height={40} fill="#6f7f45" />
+      <Rect x={160} y={86} width={34} height={8} rx={4} fill="#e2541a" />
+    </Svg>
+  );
+}
+
+export function SchermNieuws() {
+  const [groot, ...rest] = NIEUWS_VOORBEELDEN;
+  return (
+    <View style={s.scherm}>
+      <View style={s.nieuwsKop}>
+        <Text style={s.nieuwsTitel}>News</Text>
+        <Text style={s.nieuwsOnder}>Fires, floods, storms, crashes and rescues, from Australian news sites.</Text>
+        <View style={s.segment}>
+          <View style={[s.segmentKnop, s.segmentAan]}><Text style={[s.segmentTekst, s.segmentTekstAan]}>Victoria</Text></View>
+          <View style={s.segmentKnop}><Text style={s.segmentTekst}>All Australia</Text></View>
+        </View>
+      </View>
+      <View style={s.lijst}>
+        <View style={s.nieuwsKaart}>
+          <NieuwsBeeld h={128} />
+          <View style={s.nieuwsTekst}>
+            <View style={s.bronRij}>
+              <Text style={s.bron}>{groot!.bron}</Text>
+              <Icoon naam="extern" grootte={10} kleur={C.textMuted} />
+            </View>
+            <Text style={s.nieuwsKopGroot} numberOfLines={2}>{groot!.kop}</Text>
+            <Text style={s.nieuwsMeta}>{groot!.tijd}</Text>
+          </View>
+          <View style={s.nieuwsIncident}>
+            <MeldingRij m={VOORBEELDEN[0]!} km={AFSTANDEN[0] ?? null} ingebed onPress={niets} />
+          </View>
+        </View>
+        {rest.map((n) => (
+          <View key={n.kop} style={[s.nieuwsKaart, s.nieuwsRij]}>
+            <View style={s.bronRij}>
+              <Text style={s.bron}>{n.bron}</Text>
+              <Icoon naam="extern" grootte={10} kleur={C.textMuted} />
+            </View>
+            <Text style={s.nieuwsKopKlein} numberOfLines={2}>{n.kop}</Text>
+            <Text style={s.nieuwsMeta}>{n.tijd}</Text>
+          </View>
+        ))}
+      </View>
+      <TabBalk actief="nieuws" />
+    </View>
+  );
+}
+
 /** Trial preview on the paywall: what you get today, during and after. */
 export function SchermProef({ prijsZin, proefTekst }: { prijsZin: string | null; proefTekst: string }) {
   const stappen: Array<{ icoon: IcoonNaam; kleur: string; kop: string; tekst: string }> = [
@@ -559,6 +639,25 @@ const s = StyleSheet.create({
     : { fontSize: 11.5, fontWeight: F.weightMedium, letterSpacing: 0.1, color: C.textPrimary },
   sectie: { ...T.sectie, fontSize: 11, color: C.textSecondary, marginTop: 14, marginBottom: 6, marginLeft: 18 },
   lijst: { paddingHorizontal: 12 },
+
+  // News (SchermNieuws), op de schaal van dit voorbeeld; NieuwsScreen is de maat.
+  nieuwsKop: { paddingHorizontal: 14, paddingTop: 52 },
+  nieuwsTitel: { ...T.display, fontSize: 26, lineHeight: 31, color: C.textPrimary },
+  nieuwsOnder: { ...T.klein, fontSize: 11, lineHeight: 14, color: C.textSecondary, marginTop: 2, marginBottom: 8 },
+  segment: { flexDirection: 'row', backgroundColor: C.chipBg, borderRadius: 9, padding: 2, marginBottom: 8 },
+  segmentKnop: { flex: 1, height: 28, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
+  segmentAan: { backgroundColor: C.card },
+  segmentTekst: { fontSize: 11.5, fontWeight: F.weightMedium, color: C.textSecondary },
+  segmentTekstAan: { color: C.textPrimary, fontWeight: F.weightSemibold },
+  nieuwsKaart: { backgroundColor: C.card, borderRadius: 14, overflow: 'hidden', marginBottom: 8 },
+  nieuwsRij: { padding: 10 },
+  nieuwsTekst: { padding: 10 },
+  bronRij: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  bron: { fontSize: 10.5, fontWeight: F.weightSemibold, color: C.textSecondary },
+  nieuwsKopGroot: { fontSize: 15, lineHeight: 19, fontWeight: F.weightBold, color: C.textPrimary, marginTop: 3 },
+  nieuwsKopKlein: { fontSize: 13, lineHeight: 16.5, fontWeight: F.weightSemibold, color: C.textPrimary, marginTop: 2 },
+  nieuwsMeta: { fontSize: 10.5, color: C.textSecondary, marginTop: 4 },
+  nieuwsIncident: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.separator },
 
   // iOS 26: pil en zoekrondje zweven boven de lijst, als glas.
   tabOmhulsel: {
