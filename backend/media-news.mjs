@@ -111,7 +111,7 @@ function imageOf(item) {
   const add = (node) => {
     for (const n of list(node)) {
       const url = n?.['@_url'];
-      if (typeof url !== 'string' || !/^https:\/\//.test(url)) continue;
+      if (typeof url !== 'string' || !url.startsWith('https://')) continue;
       const type = String(n['@_type'] ?? '');
       const medium = String(n['@_medium'] ?? '');
       if (type && !type.startsWith('image/')) continue;
@@ -151,7 +151,7 @@ export function parseRss(xml) {
     const title = plain(str(item.title), 220);
     const link = str(item.link).trim();
     const time = Date.parse(str(item.pubDate));
-    if (!title || !/^https:\/\//.test(link) || !Number.isFinite(time)) continue;
+    if (!title || !link.startsWith('https://') || !Number.isFinite(time)) continue;
     out.push({
       title,
       url: link.slice(0, 600),
