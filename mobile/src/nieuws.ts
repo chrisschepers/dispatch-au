@@ -7,6 +7,9 @@
  * text and its picture. A tap opens the article at the source; we never
  * show the article itself.
  *
+ * Premium (05-12, keuze Chris): the newest three stories are free, the rest
+ * of the list is part of Premium (leesbaar).
+ *
  * Free of react-native so the tests can run it (tests/nieuws.test.mjs).
  */
 
@@ -131,6 +134,24 @@ export function kiesLijst(
     items: nieuws.items,
     uitleg: `No emergency news from ${staatNaam(nieuws.region)} in the last three weeks. This is the latest from all of Australia.`,
   };
+}
+
+/** Without Premium the list shows this many stories (05-12, keuze Chris). */
+export const GRATIS_BERICHTEN = 3;
+
+/**
+ * What someone may read: everything with Premium, otherwise the newest
+ * GRATIS_BERICHTEN of the list they are looking at. `opSlot` is how many
+ * more there are behind Premium.
+ */
+export function leesbaar<T>(items: readonly T[], premium: boolean): { items: T[]; opSlot: number } {
+  if (premium || items.length <= GRATIS_BERICHTEN) return { items: [...items], opSlot: 0 };
+  return { items: items.slice(0, GRATIS_BERICHTEN), opSlot: items.length - GRATIS_BERICHTEN };
+}
+
+/** "12 more stories with Premium" / "1 more story with Premium". */
+export function slotTitel(opSlot: number): string {
+  return `${opSlot} more ${opSlot === 1 ? 'story' : 'stories'} with Premium`;
 }
 
 /** "just now", "12 min ago", "3 h ago", "yesterday", "4 days ago". */
