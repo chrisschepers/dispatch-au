@@ -15,12 +15,12 @@ export const MAX_EXTRA_PLEKKEN = 5;
 
 export interface Plek { naam: string; lat: number; lon: number }
 
-export type PremiumReden = 'intro' | 'reclame' | 'incidenten' | 'plekken' | 'straal' | 'landelijk' | 'vliegtuigen' | 'nieuws' | 'geluid' | 'verlopen';
+export type PremiumReden = 'intro' | 'reclame' | 'incidenten' | 'plekken' | 'straal' | 'landelijk' | 'vliegtuigen' | 'geluid' | 'verlopen';
 
 export interface PremiumFunctie {
   sleutel: Exclude<PremiumReden, 'intro' | 'verlopen'>;
   /** Naam in iconen.ts. */
-  icoon: 'geenReclame' | 'meldingen' | 'plaats' | 'blusvliegtuig' | 'tabNieuws' | 'perDienst' | 'noodwaarschuwing';
+  icoon: 'geenReclame' | 'meldingen' | 'plaats' | 'blusvliegtuig' | 'perDienst' | 'noodwaarschuwing';
   titel: string;
   tekst: string;
 }
@@ -50,13 +50,6 @@ export const PREMIUM_FUNCTIES: PremiumFunctie[] = [
     sleutel: 'vliegtuigen', icoon: 'blusvliegtuig',
     titel: 'Aircraft and rescue boats on the map',
     tekst: 'Water bombers, rescue helicopters, the Flying Doctor and rescue boats live on the map. See which aircraft work a fire, their flights of the past week, and get an alert when a large air tanker takes off.',
-  },
-  {
-    // News tab (05-12, keuze Chris: "nieuws mag pro feature worden", the
-    // first three stories stay free; nieuws.ts, GRATIS_BERICHTEN).
-    sleutel: 'nieuws', icoon: 'tabNieuws',
-    titel: 'All emergency news',
-    tekst: 'Every story on fires, floods, storms, crashes and rescues from Australian news sites, in your state and across Australia.',
   },
   {
     sleutel: 'straal', icoon: 'perDienst',
