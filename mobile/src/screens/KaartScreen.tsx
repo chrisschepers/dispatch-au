@@ -37,6 +37,8 @@ import { VliegtuigMarker } from '../components/VliegtuigMarker';
 import { useVaartBeeld } from '../vaartuigen';
 import { inWaterLagen, beschikbareWaterLagen, type Vaartuig } from '../vaartuigData';
 import { VaartuigMarker } from '../components/VaartuigMarker';
+import { useWegen } from '../wegen';
+import { WegMarker } from '../components/WegMarker';
 
 import { T, F, SCHADUW, isIOS, type Palet } from '../theme';
 import { useThema, useStijlen, useMinderBeweging } from '../thema';
@@ -490,6 +492,20 @@ function KaartMetMeldingen() {
     [navigation],
   );
 
+  // Afgesloten wegen (05-12, Premium): alleen ophalen met de laag aan en de
+  // kaart in beeld (wegen.ts). Zelfde korte herteken-puls als de andere lagen.
+  const wegenAan = premium && keuze.wegen;
+  const alleWegen = useWegen(wegenAan && inBeeld);
+  const wegen = wegenAan && alleWegen ? alleWegen : [];
+  const wegSleutel = wegen.map((w) => `${w.id}:${w.dicht}:${w.lang ? 'l' : ''}`).join('|');
+  const [wegHerteken, setWegHerteken] = useState(true);
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    setWegHerteken(true);
+    const t = setTimeout(() => setWegHerteken(false), 1200);
+    return () => clearTimeout(t);
+  }, [wegSleutel]);
+
   // Nooit meer een leeg scherm terwijl we op een plek wachten: weten we nog
   // niets, dan opent de kaart op heel Australië en zoomt hij in zodra de plek
   // binnen is (het effect gaat via animateToRegion, want initialRegion geldt
@@ -626,6 +642,13 @@ function KaartMetMeldingen() {
             </Marker>
           );
         })}
+        {wegen.map((w) => (
+          <WegMarker
+            key={`weg-${w.id}`}
+            w={w}
+            tracksViewChanges={Platform.OS === 'android' ? wegHerteken : false}
+          />
+        ))}
         {vaartuigen.map((v) => (
           <VaartuigMarker
             key={`water-${v.mmsi}`}
@@ -663,7 +686,7 @@ function KaartMetMeldingen() {
           </ZwevendVlak>
         ) : null}
         <View style={styles.knoppenRechts} pointerEvents="box-none">
-          <LagenKnop aan={luchtAan || waterAan || keuze.kaartType === 'hybrid'} onPress={() => navigation.navigate('KaartLagen')} />
+          <LagenKnop aan={luchtAan || waterAan || wegenAan || keuze.kaartType === 'hybrid'} onPress={() => navigation.navigate('KaartLagen')} />
           <MijnPlekKnop aan={!!mijnPlek} onPress={naarMij} />
         </View>
       </KnoppenLaag>

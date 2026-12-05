@@ -45,6 +45,8 @@ import { brandToestelStand, grootLabel, type BrandToestel } from '../vluchtData'
 import { rolTekst } from '../vliegtuigData';
 import { ToestelRondje } from '../components/VliegtuigMarker';
 import { usePremium } from '../premiumPoort';
+import { haalWegenBij } from '../wegen';
+import { wegSoortVoor, wegNaam, wegZin, uniekeWegen, WEG_BRON, WEG_ICOON, WEG_KLEUR, type Weg } from '../wegData';
 
 /** De site van de app; staat onder elk gedeeld incident. */
 const APP_SITE = 'https://emergenciesnearme.online';
@@ -170,6 +172,27 @@ export default function DetailScreen() {
     const timer = setInterval(haal, 60_000);
     return () => { levend = false; clearInterval(timer); };
   }, [begin.id, isBrand, navigation]);
+
+  // Afgesloten wegen bij deze melding (05-12): bij een bos- of grasbrand en
+  // een overstroming of storm de wegen in de buurt, bij een crash de weg
+  // zelf. Elke vijf minuten opnieuw zolang het scherm open is.
+  const [wegen, setWegen] = useState<Weg[]>([]);
+  const wegSoort = wegSoortVoor(begin);
+  const wegLat = begin.lat, wegLon = begin.lon ?? begin.lng;
+  useEffect(() => {
+    if (!wegSoort || wegLat == null || wegLon == null) return;
+    let levend = true;
+    const haal = () => {
+      if (!navigation.isFocused()) return;
+      haalWegenBij(wegLat, wegLon, wegSoort).then((w) => { if (levend) setWegen(w); }).catch(() => {});
+    };
+    haal();
+    const timer = setInterval(haal, 5 * 60_000);
+    return () => { levend = false; clearInterval(timer); };
+  }, [wegSoort, wegLat, wegLon, navigation]);
+  // Een weg die dicht is bij een waarschuwing is veiligheidsinformatie en
+  // blijft gratis; de hinder bij een crash is Premium (keuze 05-12).
+  const wegenOpSlot = wegSoort === 'crash' && !premium;
 
   // Delen hoort in de kop: het is een bijactie, geen hoofdknop (audit 20-08).
   // iOS: een echte UIBarButtonItem met het deelsymbool van het systeem, in de
@@ -486,6 +509,40 @@ export default function DetailScreen() {
         </View>
       )}
 
+      {wegen.length > 0 && (
+        <View style={[kaartStijl, styles.blok]}>
+          <Text style={styles.blokKop} accessibilityRole="header">
+            {wegSoort === 'crash' ? 'Traffic impact' : 'Roads closed nearby'}
+          </Text>
+          {wegenOpSlot ? (
+            <Drukbaar style={styles.rij} markeer onPress={() => vraag('wegen')} hint="Shows what Premium adds">
+              <Icoon naam="slot" grootte={18} kleur={C.textSecondary} style={styles.rijIcoon} />
+              <Text style={[styles.rijSub, { flex: 1 }]}>
+                Lanes or roads are closed at this crash. See which, and the delays, with Premium.
+              </Text>
+            </Drukbaar>
+          ) : uniekeWegen(wegen).slice(0, 5).map((w, i) => (
+            <View
+              key={w.id}
+              style={[styles.rij, i > 0 && styles.scheiding]}
+              accessible
+              accessibilityLabel={`${wegNaam(w)}. ${wegZin(w)}${w.km != null && w.km >= 1 ? `, ${w.km} kilometres away` : ''}`}
+            >
+              <View style={[styles.wegVak, { backgroundColor: WEG_KLEUR[w.oorzaak] }]}>
+                <MaterialCommunityIcons name={WEG_ICOON[w.oorzaak]} size={14} color="#fff" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.rijTitel}>{wegNaam(w)}</Text>
+                <Text style={styles.rijSub}>{wegZin(w)}</Text>
+                {w.advies[0] ? <Text style={styles.rijSub}>{w.advies[0]}</Text> : null}
+              </View>
+              {w.km != null && w.km >= 1 ? <Text style={styles.nummer}>{w.km} km</Text> : null}
+            </View>
+          ))}
+          <Text style={[styles.rijSub, { marginTop: 8 }]}>{WEG_BRON}</Text>
+        </View>
+      )}
+
       {/* Verloop: wie werd wanneer opgeroepen, in gewone zinnen. De backend
           maakt de zinnen (services/verloop.ts); hier staat alleen de vorm.
           Eén regel is geen verloop, dus dan tonen we het blok niet: dat is
@@ -607,6 +664,10 @@ const maak_styles = (C: Palet) => StyleSheet.create({
   opschalingTekst: { ...T.rij, color: C.accentTekst, flex: 1 },
   buitenGebied: { ...T.klein, color: C.textSecondary, paddingHorizontal: 20, marginTop: 6 },
   rijIcoon: { width: 24 },
+  wegVak: {
+    width: 24, height: 24, borderRadius: 6, borderCurve: 'continuous',
+    alignItems: 'center', justifyContent: 'center',
+  },
   rij: { flexDirection: 'row', alignItems: 'center', paddingVertical: 9, gap: 10 },
   scheiding: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.separator },
   rijTitel: { ...T.body, color: C.textPrimary },

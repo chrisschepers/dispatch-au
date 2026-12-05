@@ -90,6 +90,7 @@ export const ICONEN = {
   toestand: { ios: 'info.circle', android: 'information-outline' },
   lengte: { ios: 'ruler', android: 'ruler' },
   blusvliegtuig: { ios: 'airplane.departure', android: 'airplane-takeoff' },
+  weg: { ios: 'car.fill', android: 'road-variant' },
 } as const satisfies Record<string, { ios: SFSymbol; android: MciNaam }>;
 
 export type IcoonNaam = keyof typeof ICONEN;

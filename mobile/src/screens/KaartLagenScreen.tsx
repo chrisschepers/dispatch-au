@@ -14,6 +14,8 @@
  * Sinds 25-11 (keuze Chris) zijn alle lagen in de lucht en op het water
  * Premium: zonder Premium staan ze half doorzichtig met een slotje en opent
  * een tik de betaalmuur. De ondergrond blijft gratis.
+ *
+ * Sinds 05-12 ook "On the road": afgesloten wegen (wegen.ts), Premium.
  */
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -35,6 +37,8 @@ import { Schakelaar } from '../components/Schakelaar';
 import { Drukbaar } from '../components/Drukbaar';
 import { tikSchakel } from '../trilling';
 import { usePremium } from '../premiumPoort';
+import { useWegen } from '../wegen';
+import { WEG_BRON } from '../wegData';
 import { Icoon } from '../components/Icoon';
 
 type Nav = NativeStackNavigationProp<StapelParams, 'KaartLagen'>;
@@ -48,10 +52,12 @@ export default function KaartLagenScreen() {
   const opSlot = !premium;
   // Zonder Premium staat elke laag uit, ook een die tijdens de proef aan stond;
   // de keuze zelf blijft bewaard voor als iemand (weer) Premium neemt.
-  const wissel = (zet: (v: boolean) => void) => (v: boolean) => {
-    if (!premium) { vraag('vliegtuigen'); return; }
+  const wissel = (zet: (v: boolean) => void, reden: 'vliegtuigen' | 'wegen' = 'vliegtuigen') => (v: boolean) => {
+    if (!premium) { vraag(reden); return; }
     zet(v);
   };
+  // Wegen: ook hier ophalen, voor het aantal; zonder antwoord geen kopje.
+  const wegen = useWegen(true);
   // Ook hier ophalen: het aantal per laag, en welke lagen er zijn.
   const beeld = useLuchtBeeld(true);
   const groepen = beschikbareGroepen(beeld?.rollen ?? null);
@@ -132,6 +138,30 @@ export default function KaartLagenScreen() {
           <Text style={styles.voet}>
             {ietsWater && water?.bron ? `${water.bron} ` : ''}Vessels that send AIS; a boat can switch it off, and a
             boat at its berth often has.
+          </Text>
+        </>
+      ) : null}
+
+      {wegen && wegen.length > 0 ? (
+        <>
+          <BladKop>On the road</BladKop>
+          <View style={kaartStijl}>
+            <LaagRij
+              groep={{
+                label: 'Road closures',
+                sub: 'Roads closed by fire, flood or a crash',
+                kleur: '#C2410C',
+                icoon: 'road-variant',
+              }}
+              telling={wegen.filter((w) => !w.lang).length}
+              aan={premium && keuze.wegen}
+              scheiding={false}
+              opSlot={opSlot}
+              onWissel={wissel((v) => zetKaartKeuze({ wegen: v }), 'wegen')}
+            />
+          </View>
+          <Text style={styles.voet}>
+            New South Wales and Victoria, updated every five minutes. Roads closed for weeks are shown faded. {WEG_BRON}
           </Text>
         </>
       ) : null}
