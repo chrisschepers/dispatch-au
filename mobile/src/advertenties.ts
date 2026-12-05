@@ -1,8 +1,9 @@
 /**
  * Ads in the free version (20-11-2026, keuze Chris: "die advertenties zijn er
  * voornamelijk om de betaaloptie aantrekkelijk te maken"). Premium has none.
- * Where they may go is in reclameRegels.ts; the block itself in
- * components/Reclame.tsx.
+ * Where they may go is in reclameRegels.ts; the blocks in
+ * components/Reclame.tsx (under an incident), components/VasteBanner.tsx
+ * (fixed at the bottom of Nearby) and tussendoor.ts (full screen).
  *
  * - Google AdMob, same account as Alarmeringen P2000.
  * - Personalised where allowed (20-11, keuze Chris: "gepersonaliseerd dus
@@ -26,7 +27,11 @@ import { magPersonaliseren } from './reclameRegels';
 
 type Ads = typeof import('react-native-google-mobile-ads');
 
-/** Ad units per place in the app (AdMob → Emergencies Near Me → Ad units). */
+/**
+ * Ad units per place in the app (AdMob → Emergencies Near Me → Ad units).
+ * 'lijst' (AdMob: lijst-banner) is since 05-12 the fixed banner at the bottom
+ * of Nearby instead of a card between the incidents.
+ */
 const EENHEDEN = {
   lijst: {
     ios: 'ca-app-pub-8756987324755075/7301634778',
@@ -53,6 +58,19 @@ export function laadAds(): Ads | null {
     ads = null;
   }
   return ads;
+}
+
+/** Full-screen ad (interstitial), 05-12-2026: AdMob tussendoor-ios / -android. */
+const TUSSENDOOR = {
+  ios: 'ca-app-pub-8756987324755075/2943610417',
+  android: 'ca-app-pub-8756987324755075/2353242613',
+} as const;
+
+export function tussendoorEenheid(): string | null {
+  const m = laadAds();
+  if (!m) return null;
+  if (__DEV__) return m.TestIds.INTERSTITIAL;
+  return Platform.OS === 'ios' ? TUSSENDOOR.ios : TUSSENDOOR.android;
 }
 
 export function eenheidVoor(plek: ReclamePlek): string | null {

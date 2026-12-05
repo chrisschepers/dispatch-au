@@ -24,6 +24,7 @@ import { PremiumPoort, usePremium } from './src/premiumPoort';
 import { AbonnementProvider, useAbonnement } from './src/abonnement';
 import { navRef, luisterNaarMeldingTikken } from './src/meldingOpenen';
 import { telOpening } from './src/recensie';
+import { TussendoorKlaarzetten } from './src/tussendoor';
 import { TabNavigatie } from './src/navigatie';
 import { Navigatiebalk } from './src/components/Navigatiebalk';
 
@@ -244,6 +245,9 @@ function Binnenkant() {
   return (
     <PremiumPoort>
       <PremiumAanbod />
+      {/* Free version: one full-screen ad ready for going back from an
+          incident (tussendoor.ts); nothing for Premium. */}
+      <TussendoorKlaarzetten />
       <NavigationContainer theme={navThema} ref={navRef}>
         {/* Eén navigatietaal (audit 20-08): elk subscherm dezelfde native kop
             als Detail, in plaats van losse chevron-knopjes per scherm. */}
