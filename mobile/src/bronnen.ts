@@ -104,9 +104,12 @@ export function extraBronnen(credits: Credit[] | undefined): Array<Omit<Bron, 'r
     if (vast.has(c.name) || gezien.has(c.name)) continue;
     gezien.add(c.name);
     const staat = STAAT[c.sourceFeed.split('-')[0] as BronRegio] ?? 'Australia';
+    // A whole state of its own (wa, tas): the full credit the licence asks
+    // for, kept in the app (the TFS disclaimer is longer than a feed credit).
+    const eigen = (VERMELDING as Record<string, string>)[c.sourceFeed];
     uit.push({
       sleutel: c.sourceFeed, naam: c.name, staat, url: c.adviceUrl, domein: domeinVan(c.adviceUrl),
-      vermelding: c.attribution, licentieUrl: c.licenseUrl,
+      vermelding: eigen ?? c.attribution, licentieUrl: c.licenseUrl,
     });
   }
   return uit;

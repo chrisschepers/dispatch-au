@@ -188,15 +188,8 @@ export function plaatsOnnauwkeurig(m: Melding): boolean {
   return !!p && p !== 'street' && p !== 'hecto' && p !== 'none';
 }
 
-/** Feeds often shout suburbs in capitals ("STRATFORD"); show them in title case. */
-export function nettePlaats(tekst: string | null | undefined): string | null {
-  if (!tekst) return null;
-  const t = tekst.trim();
-  if (!t) return null;
-  const alleHoofd = t === t.toUpperCase() && /[A-Z]{3,}/.test(t);
-  if (!alleHoofd) return t;
-  return t.toLowerCase().replace(/\b([a-z])/g, (x) => x.toUpperCase());
-}
+import { nettePlaats } from './plaatsnaam';
+export { nettePlaats };
 
 /** "12 resources assigned" — Australian feeds publish a count, not vehicles. */
 export function eenhedenTekst(aantalPerDienst: Record<string, number>): string | null {
