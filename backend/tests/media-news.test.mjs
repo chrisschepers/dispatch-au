@@ -24,6 +24,7 @@ const index = new PlaceIndex([
   ['wa', 'Rottnest Island', 'rottnest-island', 'Cockburn', '6161', -32.0, 115.52],
   ['vic', 'Richmond', 'richmond', 'Yarra', '3121', -37.82, 145.0],
   ['nsw', 'Richmond', 'richmond', 'Hawkesbury', '2753', -33.6, 150.75],
+  ['nsw', 'Yass', 'yass', 'Yass Valley', '2582', -34.84, 148.91],
 ]);
 
 const FEED = `<?xml version="1.0" encoding="UTF-8"?>
@@ -143,6 +144,23 @@ void test('a place is found where a place stands, and never from an ordinary wor
   assert.equal(name('Crash in Richmond closes road', null), null);
   assert.equal(name('Crash in Richmond closes road', 'vic'), 'Richmond');
   assert.equal(name('Fire in Triabunna', null), 'Triabunna');
+});
+
+void test('a neighbouring state and the islands (05-12-2026)', () => {
+  const where = (title, summary, feed) => locate({ title, summary }, feed, index);
+  // ABC Canberra about Yass in NSW: the place and its state.
+  const yass = where('Man dies after truck rollover near Yass', '', 'act');
+  assert.equal(yass.place?.name, 'Yass');
+  assert.equal(yass.region, 'nsw');
+  // A state named in the text is not overruled by a neighbour.
+  assert.equal(where('Crash near Yass, Victoria police say', '', 'act').place, null);
+  // Islands that GeoNames has no locality for.
+  const fi = where('Black Hawk helicopter joins Flinders Island bushfire containment effort', '', 'tas');
+  assert.equal(fi.place?.name, 'Flinders Island');
+  assert.equal(fi.region, 'tas');
+  assert.equal(where('Drier weather sees bushfire threat return on Flinders Island', '', 'tas').place?.name, 'Flinders Island');
+  // Own state first: Lambton is found in NSW, not tried elsewhere.
+  assert.equal(where('Boy pulled from pool at Lambton', '', 'nsw').place?.name, 'Lambton');
 });
 
 const item = (over = {}) => ({
