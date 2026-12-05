@@ -181,7 +181,11 @@ const KINDS = [
   ],
   [
     'crash',
-    /\b(?:crash(?:es|ed)?|collisions?|collided|roll(?:ed|s)? over|rollover|pile-?up|derail\w*|hit by (?:a |an )?(?:car|truck|train|bus|ute))\b/i,
+    // Wish Chris 05-12-2026: "vooral ongelukken laten zien". Besides the
+    // words crash/collision also the way news sites write a road incident:
+    // struck by a tram, a car into a lake, mounting the footpath, a rock
+    // through a windscreen, a pedestrian or rider killed.
+    /\b(?:crash(?:es|ed)?|collisions?|collided|roll(?:ed|s)? over|rollover|pile-?up|derail\w*|head-on|hit-and-run|(?:hit|struck|run over|mown down) by (?:a |an )?(?:car|truck|train|tram|bus|ute|vehicle|van|motorbike|motorcycle|four-wheel drive|4WD)|(?:car|ute|truck|vehicle|van|bus|4WD|four-wheel drive|driver)s? (?:has |have )?(?:been )?(?:driven|ploughs?|ploughed|plows?|slams?|slammed|smash(?:es|ed)?|veers?|veered|plunges?|plunged|careers?|careered|crashes) into|mounts? (?:the |a )?(?:footpath|kerb|curb)|(?:pedestrian|cyclist|motorcyclist|motorbike rider|e-scooter rider|scooter rider|rider|truckie|truck driver)s? (?:killed|dies|died|hit|struck|injured|hurt|seriously injured)|killed on (?:a |the )?(?:road|highway|freeway|motorway)|rocks? (?:smash(?:es|ed)? through|thrown (?:at|through)|kills?)|struck by (?:a )?rock|windscreen)\b/i,
   ],
   [
     'rescue',
@@ -208,7 +212,7 @@ const MONEY =
 const OUT_CATEGORIES =
   /^(?:sport|cricket|golf|tennis|rugby|soccer|australian football league|nrl|business|economics and finance|stock market|arts|entertainment|television|film|music|world politics|unrest, conflict and war|federal government|federal parliament|courts|homicide|domestic violence|opinion|lifestyle|travel|real estate)\b/i;
 const IN_CATEGORIES =
-  /bushfires?|^fires?$|floods?|storms?|cyclones?|disasters|emergency incidents|road accidents|accidents and emergency|missing person|search and rescue|rescue/i;
+  /bushfires?|^fires?$|floods?|storms?|cyclones?|disasters|emergency incidents|road accidents|road incidents|road crash(?:es)?|accidents and emergency|missing person|search and rescue|rescue/i;
 
 /**
  * The kind of emergency an item is about ('fire', 'flood', 'storm', 'crash',
@@ -217,14 +221,17 @@ const IN_CATEGORIES =
 export function classify({ title, summary = '', categories = [] }) {
   const head = String(title ?? '');
   const text = `${head}. ${summary}`;
-  if (categories.some((c) => OUT_CATEGORIES.test(c))) return null;
+  // A feed's own emergency category wins over an "out" one next to it: Pulse
+  // Tasmania files a footpath crash under "Courts and Crime" and "Road
+  // Incidents" (05-12-2026). Court news is still caught by AFTERMATH below.
+  const tagged = categories.some((c) => IN_CATEGORIES.test(c));
+  if (!tagged && categories.some((c) => OUT_CATEGORIES.test(c))) return null;
   if (SPORT.test(text) || ABROAD.test(head) || MONEY.test(head)) return null;
   if (AFTERMATH.test(head)) return null;
   // A headline in the first person is a personal story, not a report.
   if (/\b(?:I|me|my|we|our)\b/.test(head)) return null;
   // The headline decides; the summary only when the feed's own categories
   // already say it is about an emergency.
-  const tagged = categories.some((c) => IN_CATEGORIES.test(c));
   const clean = (s) => s.replace(new RegExp(FIGURATIVE.source, 'gi'), ' ');
   for (const [kind, re] of KINDS) if (re.test(clean(head))) return kind;
   if (tagged) {
