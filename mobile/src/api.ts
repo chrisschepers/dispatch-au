@@ -106,7 +106,13 @@ const DIENST_VAN_CATEGORIE: Record<string, string> = {
 
 /** "Buckley St, Stratford" → street "Buckley St", suburb "Stratford". */
 function splitsPlek(locatie: string): { straat: string | null; plaats: string | null } {
-  const delen = locatie.split(',').map((d) => d.trim()).filter(Boolean);
+  // "Princes St, Marrickville, NSW 2204": state and postcode are no place;
+  // without this the suburb ended up in the street (05-12).
+  const schoon = locatie
+    .trim()
+    .replace(/,?\s*(?:\b(?:NSW|VIC|QLD|SA|WA|TAS|ACT|NT)\s*)?\b\d{4}$/i, '')
+    .replace(/,\s*(?:NSW|VIC|QLD|SA|WA|TAS|ACT|NT)$/i, '');
+  const delen = schoon.split(',').map((d) => d.trim()).filter(Boolean);
   if (delen.length === 0) return { straat: null, plaats: null };
   if (delen.length === 1) return { straat: null, plaats: delen[0] };
   return { straat: delen.slice(0, -1).join(', '), plaats: delen[delen.length - 1] };
@@ -146,7 +152,8 @@ function naarMelding(i: Incident, region: string): Melding {
     rawMessage: [i.title, i.status].filter(Boolean).join(' · '),
     ruw: i.raw ?? null,
     tekst: i.text ?? null,
-    grootte: i.sizeText ?? null,
+    // "0 ha" says nothing (NSW publishes it for a fresh fire).
+    grootte: i.sizeText && !/^0+(?:\.0+)?\s*ha\.?$/i.test(i.sizeText.trim()) ? i.sizeText : null,
     gemeente: i.council ?? null,
     lat, lon,
     geoPrecision: i.point ? 'street' : midden ? 'area' : 'none',
