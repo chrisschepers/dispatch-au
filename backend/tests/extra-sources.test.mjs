@@ -18,6 +18,7 @@ import {
   parseQLDWarnings,
   parseWAIncidents,
   parseWAWarnings,
+  parseTASWarnings,
 } from '../extra-sources.mjs';
 import { serviceOf } from '../push.mjs';
 import { parseFeed } from '../../mobile/src/feed-model.ts';
@@ -34,6 +35,7 @@ const ALL_ON = {
   VIC_ROADS_API_KEY: 'k3',
   WA_ENABLED: 'on',
   WA_WARNINGS: 'on',
+  TAS_ENABLED: 'on',
 };
 const CATEGORIES = [
   'fire',
@@ -67,7 +69,7 @@ void test('every optional source is off without its switch and is then never fet
     'nsw-traffic',
   ]);
   assert.deepEqual(enabledOptional(ALL_ON), Object.keys(optionalSources));
-  assert.deepEqual(extraRegions(ALL_ON), ['wa']);
+  assert.deepEqual(extraRegions(ALL_ON), ['wa', 'tas']);
   for (const config of Object.values(optionalSources)) {
     assert.ok(config.attribution && config.licenseUrl && config.switch);
     assert.ok(config.attribution.length < 200);
@@ -384,6 +386,10 @@ function filled(env) {
     'wa-warnings',
     parseWAWarnings(json('emergencywa-warnings-2026-11-19.json'), now),
   );
+  s.ingest('tas', {
+    ...parseTASWarnings(fixture('tasalert-cap-2026-12-06.xml'), '2026-12-05T16:00:00.000Z'),
+    fetchedAt: now,
+  });
   return s;
 }
 const at = Date.parse(now) + 60_000;
@@ -598,7 +604,7 @@ void test('the feed route: WA is its own region when on, and joins au only with 
   assert.equal(count((await get(on, '/v1/feed?region=au')).body), 0);
   const asked = await get(on, '/v1/feed?region=au&extra=wa,nt');
   assert.equal(count(asked.body), 7);
-  assert.equal(asked.body.sources.length, 6);
+  assert.equal(asked.body.sources.length, 6); // tas not asked
   const wa = await get(on, '/v1/feed?region=wa');
   assert.equal(wa.status, 200);
   assert.equal(wa.body.region, 'wa');
@@ -608,7 +614,7 @@ void test('the feed route: WA is its own region when on, and joins au only with 
     status.sources.map((x) => x.region),
     Object.keys(sources),
   );
-  assert.equal(status.optionalSources.length, 6);
+  assert.equal(status.optionalSources.length, 7);
   assert.ok(status.optionalSources.every((x) => x.enabled && x.ready));
   on.close();
   // Switched off: no WA region, the parameter is ignored, nothing "failed".
@@ -628,6 +634,7 @@ void test('the feed route: WA is its own region when on, and joins au only with 
       ['vic-traffic', 'VIC_ROADS_API_KEY', false],
       ['wa', 'WA_ENABLED', false],
       ['wa-warnings', 'WA_WARNINGS', false],
+      ['tas', 'TAS_ENABLED', false],
     ],
   );
   assert.ok(quiet.every((x) => !('state' in x) && !('error' in x)));

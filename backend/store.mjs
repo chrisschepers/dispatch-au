@@ -19,6 +19,7 @@ const STATE_NAMES = {
   qld: 'Queensland',
   sa: 'South Australia',
   wa: 'Western Australia',
+  tas: 'Tasmania',
 };
 // A crash on a road feed is the same call as a fire service's rescue when
 // it lies within this distance and started within this time of it.

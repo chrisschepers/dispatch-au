@@ -1,0 +1,320 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<EDXLDistribution xmlns="urn:oasis:names:tc:emergency:EDXL:DE:1.0">
+  <distributionID>TFSUniqueID:2026-12-06T02:03:03+11:00</distributionID>
+  <senderID>fire@fire.tas.gov.au</senderID>
+  <dateTimeSent>2026-12-06T02:03:03+11:00</dateTimeSent>
+  <distributionStatus>Actual</distributionStatus>
+  <distributionType>Report</distributionType>
+  <combinedConfidentiality>UNCLASSIFIED AND NOT SENSITIVE</combinedConfidentiality>
+  <language>en-AU</language>
+
+<contentObject>
+  <contentDescription>Information about Storm Advice - East Coast, North East, Central North and Midlands Forecast Districts - Monitor conditions</contentDescription>
+  <xmlContent>
+    <embeddedXMLContent>
+      <alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">
+        <identifier>IDT21037-94397</identifier>
+        <sender>ses@ses.tas.gov.au</sender>
+        <sent>2026-12-05T22:51:46+11:00</sent>
+        <status>Actual</status>
+        <msgType>Alert</msgType>
+        <scope>Public</scope>
+        <code>urn:oasis:names:tc:emergency:cap:1.2:profile:CAP-AU:1.0</code>
+        <incidents>SES:IDT21037</incidents>
+        <info>
+          <category>Met</category>
+          <event>Storm</event>
+          <responseType>Monitor</responseType>
+          <urgency>Expected</urgency>
+          <severity>Moderate</severity>
+          <certainty>Observed</certainty>
+          <eventCode>
+            <valueName>https://govshare.gov.au/xmlui/handle/10772/6495</valueName>
+            <value>storm</value>
+          </eventCode>
+          <effective>2026-12-05T22:51:46+11:00</effective>
+          <expires>2026-12-07T02:03:03+11:00</expires>
+          <senderName>State Emergency Service</senderName>
+          <headline>Storm Advice - East Coast, North East, Central North and Midlands Forecast Districts - Monitor conditions</headline>
+          <description>Tasmania SES has issued a Storm Advice – Monitor conditions for the East Coast, North East, Central North and Midlands Forecast Districts.The Bureau of Meteorology has issued a Severe Weather Warning forecasting damaging winds during Sunday.Locations likely to be impacted: Swansea, Bicheno, Orford and FingalThese conditions may lead to:Fallen trees, branches and powerlinesFlying objects which may cause injuryDamage to homes, buildings and vehiclesDangerous driving conditions and potential road closuresWhat to do:If you are in or near the storm area, Tasmania SES advises:If you have an emergency plan, check it now.Make sure your emergency kit is ready.Look after children and pets.Check on family, friends and neighbours.Stay indoors where possible.Never shelter under trees or powerlines.Secure loose outdoor items, including furniture and play equipment.Move vehicles under cover or away from trees.Be ready for possible power, water, phone or internet outages.For Tasmania SES Storm Warning updates, visit TasALERT.com or listen to ABC local radio.Community Information:For life-threatening emergencies, dial triple zero (000).For emergency storm assistance call the SES on 132 500.For current weather conditions and river levels, visit www.bom.gov.au/tas/For current reported road closures, visit www.police.tas.gov.auFor more information on preparing for storms, visit www.ses.tas.gov.au</description>
+          <web>https://alert.tas.gov.au/?id=a0286e8a-e059-43fb-b71a-c36de4a862bb</web>
+          <!-- FireDangerClass parameter is only used in QLD jurisdiction -->
+                    <parameter>
+            <valueName>Status</valueName>
+            <value>Active</value>
+          </parameter>
+          <parameter>
+            <valueName>Fireground</valueName>
+            <value>Not reported</value>
+          </parameter>
+          <parameter>
+            <valueName>AlertLevel</valueName>
+            <value>Advice</value>
+          </parameter>
+          <parameter>
+            <valueName>IncidentType</valueName>
+            <value>Weather</value>
+          </parameter>
+          <parameter>
+            <valueName>CouncilArea</valueName>
+            <value>Not Available</value>
+          </parameter>
+          <parameter>
+            <valueName>IsFire</valueName>
+            <value>No</value>
+          </parameter>
+          <parameter>
+            <valueName>Agency</valueName>
+            <value>State Emergency Service</value>
+          </parameter>
+          <resource>
+            <resourceDesc>map</resourceDesc>
+            <mimeType>text/html</mimeType>
+            <uri>https://alert.tas.gov.au/?id=a0286e8a-e059-43fb-b71a-c36de4a862bb</uri>
+          </resource>
+          <area>
+            <areaDesc>Swansea, Bicheno, Orford and Fingal</areaDesc>
+            <polygon>-41.56851,148.30579 -41.5696,148.3064 -41.5713,148.3148 -41.5754,148.3168 -41.59319,148.31798 -41.6063,148.31884 -41.6193,148.3197 -41.62287,148.3187 -41.6336,148.3157 -41.6426,148.30471 -41.6476,148.2986 -41.65371,148.29595 -41.6663,148.2905 -41.6861,148.289 -41.6935,148.2954 -41.7005,148.2881 -41.7178,148.2844 -41.7339,148.2883 -41.7404,148.2968 -41.7393,148.3025 -41.7485,148.303 -41.7497,148.2921 -41.7608,148.2823 -41.76516,148.28019 -41.77933,148.27334 -41.78754,148.26937 -41.7939,148.2663 -41.8068,148.2643 -41.8169,148.26529 -41.83036,148.26661 -41.8364,148.2672 -41.8504,148.2727 -41.85605,148.27811 -41.8667,148.2883 -41.8731,148.3001 -41.8696,148.3057 -41.8743,148.3111 -41.8835,148.3046 -41.8893,148.307 -41.8922,148.3044 -41.89714,148.30854 -41.9045,148.3147 -41.904,148.3186 -41.9109,148.3182 -41.9172,148.3233 -41.9252,148.32 -41.92914,148.31398 -41.9366,148.3026 -41.94598,148.30234 -41.951,148.3022 -41.9619,148.3101 -41.9654,148.2987 -41.9741,148.2922 -41.98436,148.28886 -41.99281,148.28612 -41.9987,148.2842 -42.0364,148.2838 -42.0463,148.2875 -42.05327,148.2941 -42.0577,148.2983 -42.0573,148.31 -42.06434,148.31253 -42.07073,148.31482 -42.0768,148.317 -42.083,148.3245 -42.0965,148.3262 -42.1056,148.3331 -42.1032,148.3406 -42.10979,148.34236 -42.1215,148.3455 -42.1267,148.3351 -42.1327,148.3379 -42.1333,148.3201 -42.14437,148.32314 -42.1493,148.3245 -42.15359,148.32032 -42.1608,148.3133 -42.1618,148.3007 -42.1667,148.2978 -42.1752,148.3047 -42.1759,148.3102 -42.1698,148.3156 -42.1725,148.32116 -42.1816,148.3399 -42.1805,148.3554 -42.1869,148.3514 -42.1935,148.3559 -42.20871,148.34595 -42.2123,148.3436 -42.223,148.347 -42.22859,148.33288 -42.2304,148.3283 -42.24,148.3235 -42.2535,148.3249 -42.2593,148.3183 -42.2648,148.3208 -42.2657,148.3114 -42.2709,148.3079 -42.277,148.3147 -42.28027,148.30603 -42.283,148.2988 -42.2813,148.2926 -42.26944,148.29128 -42.2615,148.2904 -42.2549,148.2797 -42.2571,148.2731 -42.2524,148.2586 -42.2435,148.2523 -42.2323,148.2515 -42.22892,148.26165 -42.2259,148.2707 -42.22012,148.27274 -42.208,148.277 -42.20365,148.28371 -42.1993,148.2904 -42.1927,148.292 -42.17248,148.2766 -42.1713,148.2757 -42.168,148.2611 -42.1616,148.2617 -42.15986,148.26332 -42.1485,148.2739 -42.14652,148.27974 -42.14293,148.29034 -42.1404,148.2978 -42.1328,148.3023 -42.1255,148.2966 -42.1284,148.2842 -42.1218,148.2845 -42.1123,148.2677 -42.11526,148.25467 -42.1167,148.2483 -42.1052,148.244 -42.0985,148.2363 -42.0917,148.2419 -42.0782,148.211 -42.0681,148.2086 -42.0684,148.196 -42.0777,148.1892 -42.0792,148.1729 -42.0758,148.158 -42.0663,148.1567 -42.0562,148.1707 -42.0432,148.1735 -42.0367,148.1927 -42.0394,148.2056 -42.0359,148.2151 -42.03015,148.21971 -42.0007,148.2433 -41.9885,148.2424 -41.9841,148.2315 -41.9903,148.2225 -41.989,148.2161 -42.0035,148.2174 -42.01527,148.20483 -42.021,148.1987 -42.01219,148.17955 -42.0094,148.1735 -41.9973,148.1704 -42.0053,148.1541 -42.0106,148.1538 -42.0176,148.144 -42.0263,148.1465 -42.0318,148.1438 -42.0394,148.1621 -42.0546,148.1624 -42.0626,148.152 -42.0622,148.129 -42.0721,148.1167 -42.0771,148.1157 -42.0807,148.1296 -42.0759,148.1542 -42.0855,148.169 -42.0823,148.1835 -42.0848,148.206 -42.095,148.2341 -42.0986,148.2272 -42.09843,148.22518 -42.09131,148.14237 -42.0913,148.1422 -42.09548,148.10602 -42.0957,148.1041 -42.1054,148.0816 -42.1143,148.0727 -42.1236,148.0761 -42.1273,148.0821 -42.1335,148.0769 -42.1438,148.0819 -42.1532,148.0767 -42.16108,148.07982 -42.1676,148.0824 -42.1756,148.0727 -42.18673,148.06892 -42.1924,148.067 -42.19606,148.05927 -42.2022,148.0463 -42.2057,148.0437 -42.2096,148.0467 -42.21276,148.04125 -42.2177,148.0327 -42.225,148.0306 -42.23273,148.02194 -42.2392,148.0147 -42.249,148.0135 -42.25101,148.01594 -42.2614,148.0285 -42.2685,148.0159 -42.2788,148.0122 -42.2857,148.0164 -42.2881,148.0109 -42.29592,148.0057 -42.3036,148.0006 -42.3091,148.0016 -42.3103,147.9816 -42.3251,147.9702 -42.3283,147.9756 -42.3327,147.9718 -42.3384,147.94 -42.3396,147.9336 -42.3451,147.9324 -42.3481,147.9375 -42.3439,147.9556 -42.3531,147.9593 -42.3393,147.9638 -42.3414,147.9701 -42.3367,147.984 -42.3319,147.9777 -42.3259,147.9805 -42.3183,147.9931 -42.3142,147.992 -42.31453,147.99894 -42.31529,148.01459 -42.3155,148.019 -42.3259,148.016 -42.3429,148.0244 -42.3486,148.0231 -42.3503,148.0271 -42.363,148.0108 -42.3737,148.0099 -42.37583,148.00672 -42.3854,147.9924 -42.40089,147.98384 -42.4053,147.9814 -42.4178,147.99318 -42.421,147.9962 -42.43186,147.99881 -42.4385,148.0004 -42.4404,148.0107 -42.4511,148.0131 -42.45914,148.0084 -42.46631,148.00421 -42.4795,147.9965 -42.50005,147.99732 -42.502,147.9974 -42.50464,148.00276 -42.5091,148.0118 -42.5175,148.0016 -42.5182,147.9967 -42.5219,147.9986 -42.527,147.9945 -42.5218,147.9852 -42.5164,147.9836 -42.5206,147.9695 -42.5293,147.9686 -42.5323,147.9592 -42.5388,147.9555 -42.5424,147.9581 -42.552,147.9552 -42.5535,147.9492 -42.5475,147.942 -42.5502,147.9327 -42.5407,147.9314 -42.5384,147.9258 -42.5311,147.9295 -42.5108,147.9135 -42.5098,147.9086 -42.5138,147.909 -42.5229,147.8991 -42.5313,147.9136 -42.53903,147.91494 -42.5463,147.9162 -42.5489,147.9111 -42.54752,147.90113 -42.5458,147.8887 -42.5555,147.8791 -42.5614,147.8774 -42.5669,147.8813 -42.569,147.8944 -42.5662,147.9034 -42.57463,147.90831 -42.58284,147.91309 -42.5894,147.9169 -42.59876,147.93219 -42.60593,147.94392 -42.6077,147.9468 -42.615,147.9389 -42.6168,147.9411 -42.62386,147.9374 -42.6332,147.9325 -42.64165,147.94746 -42.6471,147.9571 -42.6548,147.9586 -42.6612,147.9544 -42.6705,147.9629 -42.67798,147.9602 -42.6852,147.9576 -42.6897,147.9462 -42.7005,147.9396 -42.706,147.9413 -42.709,147.9479 -42.7137,147.943 -42.7279,147.9468 -42.73205,147.93987 -42.7382,147.9296 -42.73949,147.92213 -42.74208,147.90706 -42.743,147.9017 -42.75311,147.89227 -42.76165,147.88429 -42.767,147.8793 -42.77019,147.87843 -42.77879,147.87609 -42.77827,147.86858 -42.72865,147.81055 -42.64454,147.77322 -42.4534,147.73762 -42.33561,147.74496 -42.09613,147.80605 -41.98082,147.80286 -41.81919,147.71247 -41.50889,147.43185 -41.43064,147.38658 -41.35096,147.36693 -41.28015,147.38554 -41.22603,147.43694 -41.20975,147.51195 -41.22783,147.70199 -41.28358,147.8479 -41.56502,148.15189 -41.58644,148.21161 -41.58141,148.26779 -41.56851,148.30579</polygon>
+            <polygon>-42.65325,148.15394 -42.66269,148.14706 -42.6673,148.1437 -42.6604,148.135 -42.66434,148.12782 -42.6683,148.1206 -42.66,148.1129 -42.66067,148.10293 -42.66127,148.09416 -42.6621,148.0818 -42.6735,148.0704 -42.683,148.07 -42.68547,148.07698 -42.6894,148.0881 -42.6982,148.0882 -42.7031,148.0944 -42.7112,148.0966 -42.7203,148.0939 -42.72212,148.08601 -42.72398,148.07798 -42.7261,148.0688 -42.72456,148.05844 -42.7231,148.0486 -42.7403,148.0256 -42.7422,148.0155 -42.72529,148.01405 -42.7201,148.0136 -42.71634,148.02037 -42.7126,148.0271 -42.69966,148.03299 -42.69448,148.03534 -42.6849,148.0397 -42.6822,148.0471 -42.6854,148.0583 -42.6789,148.0668 -42.6632,148.0628 -42.6557,148.0508 -42.6565,148.0424 -42.6656,148.0379 -42.6682,148.0261 -42.6612,148.0131 -42.658,148.0282 -42.65393,148.03242 -42.6472,148.0394 -42.6404,148.03731 -42.6345,148.0355 -42.63,148.0274 -42.61983,148.03671 -42.6106,148.04514 -42.6054,148.0499 -42.5978,148.0497 -42.5891,148.0564 -42.585,148.0535 -42.5815,148.0626 -42.5701,148.0691 -42.5693,148.0733 -42.57741,148.08248 -42.5844,148.0904 -42.58454,148.09894 -42.5849,148.1214 -42.59372,148.12584 -42.6026,148.1303 -42.6079,148.1386 -42.61751,148.13777 -42.6241,148.1372 -42.6313,148.1419 -42.641,148.1519 -42.649,148.1691 -42.6529,148.1542 -42.65325,148.15394</polygon>
+            <polygon>-42.29925,148.27727 -42.3002,148.2804 -42.2931,148.2926 -42.2949,148.3038 -42.30047,148.31163 -42.305,148.318 -42.316,148.3152 -42.3215,148.3181 -42.3226,148.3327 -42.3264,148.3263 -42.3344,148.3278 -42.33934,148.34112 -42.3414,148.3467 -42.34259,148.33577 -42.3449,148.3146 -42.34073,148.30498 -42.33806,148.29881 -42.3329,148.2869 -42.3251,148.2778 -42.3297,148.2639 -42.3274,148.2489 -42.3166,148.2377 -42.307,148.2371 -42.29978,148.24623 -42.2926,148.2553 -42.29764,148.27196 -42.29925,148.27727</polygon>
+            <circle>-42.2392,148.0147 10</circle>
+                        <geocode>
+              <valueName>urn:oasis:names:tc:emergency:cap:1.2:profile:CAP-AU:1.0:ISO3166-2</valueName>
+              <value>AU-TAS</value>
+            </geocode>
+          </area>
+        </info>
+      </alert>
+    </embeddedXMLContent>
+  </xmlContent>
+</contentObject>
+<contentObject>
+  <contentDescription>Information about Smoke Alert - Little Swanport, Pontypool, Triabunna, Maria Island, and Surrounds - Avoid smoke</contentDescription>
+  <xmlContent>
+    <embeddedXMLContent>
+      <alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">
+        <identifier>050011-03122026-94212</identifier>
+        <sender>fire@fire.tas.gov.au</sender>
+        <sent>2026-12-05T19:25:14+11:00</sent>
+        <status>Test</status>
+        <msgType>Alert</msgType>
+        <scope>Public</scope>
+        <code>urn:oasis:names:tc:emergency:cap:1.2:profile:CAP-AU:1.0</code>
+        <incidents>TFS:050011-03122026</incidents>
+        <info>
+          <category>Fire</category>
+          <event>Smoke Alert</event>
+          <responseType>Monitor</responseType>
+          <urgency>Unknown</urgency>
+          <severity>Minor</severity>
+          <certainty>Observed</certainty>
+          <eventCode>
+            <valueName>https://govshare.gov.au/xmlui/handle/10772/6495</valueName>
+            <value>smoke</value>
+          </eventCode>
+          <effective>2026-12-05T19:25:14+11:00</effective>
+          <expires>2026-12-07T02:03:03+11:00</expires>
+          <senderName>Tasmania Fire Service</senderName>
+          <headline>Smoke Alert - Little Swanport, Pontypool, Triabunna, Maria Island, and Surrounds - Avoid smoke</headline>
+          <description>Smoke Alert - Little Swanport, Pontypool, Triabunna, Maria Island, and Surrounds - Avoid smokeThis is a Smoke Alert message for Little Swanport, Pontypool, Triabunna, Maria Island and Surrounds – Avoid smoke.There is a bushfire at Red Hill, Buckland.There is expected to be smoke, ash and embers from this fire visible around Little Swanport, Pontypool, Triabunna, Maria Island and Surrounds.What to do:People at higher risk from the effects of smoke, including those with medical conditions, should enact their personal plan for avoiding smoke and managing their health.People traveling in the area should be careful if driving in smoke. Turn on your headlights, drive slowly and be aware of emergency services in the area.If you live in the area of the fire, stay informed and monitor conditions locally by listening to ABC radio or visiting tasalert.comCommunity Information:For information on current road closures, visit the Tasmania Police website: police.tas.gov.au/community-alerts/Health advice is available from the Department of Health health.tas.gov.au/health-topics/environmental-health/air-quality or Asthma Australia asthma.org.au/triggers/wood-heaters-woodfires-and-bushfires/</description>
+           
+          <instruction>Unknown</instruction><web>https://alert.tas.gov.au/?id=4a3b4cd9-4da0-47ae-8869-d6c8e1378e6f</web>
+          <!-- FireDangerClass parameter is only used in QLD jurisdiction -->
+                    <parameter>
+            <valueName>Status</valueName>
+            <value>Not Under Control</value>
+          </parameter>
+          <parameter>
+            <valueName>Fireground</valueName>
+            <value>1880.200</value>
+          </parameter>
+          <parameter>
+            <valueName>AlertLevel</valueName>
+            <value>Not Yet Known</value>
+          </parameter>
+          <parameter>
+            <valueName>IncidentType</valueName>
+            <value>Bushfire</value>
+          </parameter>
+          <parameter>
+            <valueName>CouncilArea</valueName>
+            <value>Not Available</value>
+          </parameter>
+          <parameter>
+            <valueName>IsFire</valueName>
+            <value>Yes</value>
+          </parameter>
+          <parameter>
+            <valueName>Agency</valueName>
+            <value>Tasmania Fire Service</value>
+          </parameter>
+          <resource>
+            <resourceDesc>map</resourceDesc>
+            <mimeType>text/html</mimeType>
+            <uri>https://alert.tas.gov.au/?id=4a3b4cd9-4da0-47ae-8869-d6c8e1378e6f</uri>
+          </resource>
+          <area>
+            <areaDesc>Little Swanport, Pontypool, Triabunna, Maria Island and Surrounds</areaDesc>
+            <circle>-42.47998,147.91857 10</circle>
+                        <geocode>
+              <valueName>urn:oasis:names:tc:emergency:cap:1.2:profile:CAP-AU:1.0:ISO3166-2</valueName>
+              <value>AU-TAS</value>
+            </geocode>
+          </area>
+        </info>
+      </alert>
+    </embeddedXMLContent>
+  </xmlContent>
+</contentObject>
+<contentObject>
+  <contentDescription>Information about Bushfire Watch and Act - Wingaroo, Foochow Conservation Area and surrounds - Not safe to return</contentDescription>
+  <xmlContent>
+    <embeddedXMLContent>
+      <alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">
+        <identifier>047920-19112026-94142</identifier>
+        <sender>unknown@sender</sender>
+        <sent>2026-12-06T02:00:14+11:00</sent>
+        <status>Actual</status>
+        <msgType>Alert</msgType>
+        <scope>Public</scope>
+        <code>urn:oasis:names:tc:emergency:cap:1.2:profile:CAP-AU:1.0</code>
+        <incidents>PWS:047920-19112026</incidents>
+        <info>
+          <category>Fire</category>
+          <event>Bushfire</event>
+          <responseType>Prepare</responseType>
+          <urgency>Expected</urgency>
+          <severity>Severe</severity>
+          <certainty>Observed</certainty>
+          <eventCode>
+            <valueName>https://govshare.gov.au/xmlui/handle/10772/6495</valueName>
+            <value>bushFire</value>
+          </eventCode>
+          <effective>2026-12-06T02:00:14+11:00</effective>
+          <expires>2026-12-07T02:03:03+11:00</expires>
+          <senderName>Parks and Wildlife Service</senderName>
+          <headline>Bushfire Watch and Act - Wingaroo, Foochow Conservation Area and surrounds - Not safe to return</headline>
+          <description>Tasmania Fire Service has issued a Bushfire Watch and Act for Wingaroo, Foochow Conservation Area and surrounds - Not safe to return.There is a fire at Wingaroo, Foochow Conservation Area and surrounds. The fire is travelling towards Patriarchs Conservation Area.The fire is expected to be difficult to control.Embers, smoke, and ash may threaten you and your home before the main fire. It may become difficult to see and breathe.Conditions are expected to be changeable.Take action now to protect yourself, your family, and your home.If you have a bushfire plan, check it now.Make the decision to leave early, and have a clear plan for getting to a safer place.If you are not prepared for a bushfire, be ready to leave for a safer place. If you stay, your home may not be defendable.The best option is to stay with family or friends away from the area. If you cannot stay with friends or family, an Evacuation Centre is at Flinders Arts and Entertainment Centre - .Only travel if it is safe for you to do so.For fire updates, listen to ABC Local Radio or visit tasalert.comCommunity Information:For information on current road closures, visit the Tasmania Police website: police.tas.gov.au/community-alerts/People at higher risk from the effects of smoke, including those with medical conditions, are advised to have a personal plan for avoiding smoke and managing their health. Advice is available from the Department of Health health.tas.gov.au/health-topics/environmental-health/air-quality or Asthma Australia.</description>
+           
+          <instruction>There is a heightened level of threat. Conditions are changing and you need to start taking action now to protect you and your family.</instruction><web>https://alert.tas.gov.au/?id=640e4882-5587-44de-abd3-8e726f4b29cb</web>
+          <!-- FireDangerClass parameter is only used in QLD jurisdiction -->
+                    <parameter>
+            <valueName>Status</valueName>
+            <value>Not Under Control</value>
+          </parameter>
+          <parameter>
+            <valueName>Fireground</valueName>
+            <value>17656.900</value>
+          </parameter>
+          <parameter>
+            <valueName>AlertLevel</valueName>
+            <value>Watch and Act</value>
+          </parameter>
+          <parameter>
+            <valueName>IncidentType</valueName>
+            <value>Bushfire</value>
+          </parameter>
+          <parameter>
+            <valueName>CouncilArea</valueName>
+            <value>Not Available</value>
+          </parameter>
+          <parameter>
+            <valueName>IsFire</valueName>
+            <value>Yes</value>
+          </parameter>
+          <parameter>
+            <valueName>Agency</valueName>
+            <value>Parks and Wildlife Service</value>
+          </parameter>
+          <resource>
+            <resourceDesc>map</resourceDesc>
+            <mimeType>text/html</mimeType>
+            <uri>https://alert.tas.gov.au/?id=640e4882-5587-44de-abd3-8e726f4b29cb</uri>
+          </resource>
+          <area>
+            <areaDesc>Wingaroo, Foochow Conservation area and surrounds </areaDesc>
+            <polygon>-39.91235,148.09513 -39.89846,148.12445 -39.80245,148.03023 -39.85543,147.95257 -39.90117,147.99334 -39.93138,148.05362 -39.91247,148.09487 -39.91235,148.09513</polygon>
+            <circle>-39.87245,148.06644 10</circle>
+                        <geocode>
+              <valueName>urn:oasis:names:tc:emergency:cap:1.2:profile:CAP-AU:1.0:ISO3166-2</valueName>
+              <value>AU-TAS</value>
+            </geocode>
+          </area>
+        </info>
+      </alert>
+    </embeddedXMLContent>
+  </xmlContent>
+</contentObject>
+<contentObject>
+  <contentDescription>Information about Emergency Assistance Grants - Flinders Island</contentDescription>
+  <xmlContent>
+    <embeddedXMLContent>
+      <alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">
+        <identifier>0-93385</identifier>
+        <sender>unknown@sender</sender>
+        <sent>2026-11-30T20:08:13+11:00</sent>
+        <status>Test</status>
+        <msgType>Alert</msgType>
+        <scope>Public</scope>
+        <code>urn:oasis:names:tc:emergency:cap:1.2:profile:CAP-AU:1.0</code>
+        <info>
+          <category>Other</category>
+          <event>Other Non-Urgent Alerts</event>
+          <responseType>Monitor</responseType>
+          <urgency>Unknown</urgency>
+          <severity>Minor</severity>
+          <certainty>Observed</certainty>
+          <eventCode>
+            <valueName>https://govshare.gov.au/xmlui/handle/10772/6495</valueName>
+            <value>other</value>
+          </eventCode>
+          <effective>2026-11-30T20:08:13+11:00</effective>
+          <expires>2026-12-07T02:03:03+11:00</expires>
+          <senderName>Unknown</senderName>
+          <headline>Emergency Assistance Grants - Flinders Island</headline>
+          <description>Emergency Assistance Grant applications are open for people in Killiecrankie, Leeka, Mount Tanner, Mount Boyes, Carnacs Flat, Lughrata, Mount Killiecrankie, Mount Blyth, Palana, Wingaroo, Withers Hill, Arthurs Creek, Emita and Wybalenna.The grant is to assist impacted people to obtain:• essential and appropriate shelter;• clothing, food, transport, and/or• personal items.If you have been evacuated, displaced or isolated from your residence due to the Flinders Island bushfire, you may be eligible for the grant.For more information, visit TasRECOVERY.com </description>
+          <web>https://alert.tas.gov.au/?id=a053b890-9b3e-4006-8b5a-6b7657b7ab1d</web>
+          <!-- FireDangerClass parameter is only used in QLD jurisdiction -->
+                    <parameter>
+            <valueName>Fireground</valueName>
+            <value>Not reported</value>
+          </parameter>
+          <parameter>
+            <valueName>AlertLevel</valueName>
+            <value>Not Yet Known</value>
+          </parameter>
+          <parameter>
+            <valueName>IncidentType</valueName>
+            <value>Unknown</value>
+          </parameter>
+          <parameter>
+            <valueName>CouncilArea</valueName>
+            <value>Not Available</value>
+          </parameter>
+          <parameter>
+            <valueName>IsFire</valueName>
+            <value>No</value>
+          </parameter>
+          <parameter>
+            <valueName>Agency</valueName>
+            <value>Unknown</value>
+          </parameter>
+          <resource>
+            <resourceDesc>map</resourceDesc>
+            <mimeType>text/html</mimeType>
+            <uri>https://alert.tas.gov.au/?id=a053b890-9b3e-4006-8b5a-6b7657b7ab1d</uri>
+          </resource>
+          <area>
+            <areaDesc>Flinders Island</areaDesc>
+            <circle>-39.81888,147.94941 10</circle>
+                        <geocode>
+              <valueName>urn:oasis:names:tc:emergency:cap:1.2:profile:CAP-AU:1.0:ISO3166-2</valueName>
+              <value>AU-TAS</value>
+            </geocode>
+          </area>
+        </info>
+      </alert>
+    </embeddedXMLContent>
+  </xmlContent>
+</contentObject>
+</EDXLDistribution>

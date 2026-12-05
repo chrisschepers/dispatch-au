@@ -5,9 +5,9 @@ import {
   type Category as BaseCategory,
 } from './domain/incidents.ts';
 import { suggestedPlaces, type Place } from './domain/places.ts';
-export type Region = 'au' | 'vic' | 'act' | 'nsw' | 'qld' | 'sa' | 'wa';
+export type Region = 'au' | 'vic' | 'act' | 'nsw' | 'qld' | 'sa' | 'wa' | 'tas';
 /** De staten die de app kent. Een rij uit een onbekende staat wordt overgeslagen. */
-export const STATEN = ['vic', 'act', 'nsw', 'qld', 'sa', 'wa'] as const;
+export const STATEN = ['vic', 'act', 'nsw', 'qld', 'sa', 'wa', 'tas'] as const;
 /**
  * Wie een rij publiceert, zoals de feed het zegt (`credits`, sinds 19-11-2026).
  * Nodig sinds er meer dan één bron per staat kan zijn: een verkeersongeval van
@@ -84,6 +84,25 @@ export const regions = {
     places: [
       { id: 'perth', name: 'Perth', lat: -31.9523, lng: 115.8613, radius: 25 },
       { id: 'bunbury', name: 'Bunbury', lat: -33.3271, lng: 115.6414, radius: 25 },
+    ] as Place[],
+  },
+  // Tasmania (05-12-2026): TasALERT warnings, CC BY 4.0 under the TFS feed terms.
+  tas: {
+    label: 'Tasmania',
+    all: 'All Tasmania',
+    source: 'TasALERT',
+    adviceUrl: 'https://alert.tas.gov.au/',
+    timeZone: 'Australia/Hobart',
+    timeLabel: 'Tasmania time',
+    centre: {
+      latitude: -41.9,
+      longitude: 146.6,
+      latitudeDelta: 4.5,
+      longitudeDelta: 4.5,
+    },
+    places: [
+      { id: 'hobart', name: 'Hobart', lat: -42.8821, lng: 147.3272, radius: 25 },
+      { id: 'launceston', name: 'Launceston', lat: -41.4332, lng: 147.1441, radius: 25 },
     ] as Place[],
   },
   au: {
@@ -276,6 +295,7 @@ regions.au.places = [
   ...regions.nsw.places,
   ...regions.qld.places,
   ...regions.wa.places,
+  ...regions.tas.places,
 ];
 export function rowRegion(row: Incident): Exclude<Region, 'au'> {
   return row.id.split(':')[0] as Exclude<Region, 'au'>;
@@ -371,7 +391,7 @@ export function parseFeed(value: unknown, region: Region): Feed {
     adviceUrl: regions[region].adviceUrl,
     staleAfterMs: ['nsw', 'qld'].includes(region)
       ? 2400000
-      : ['sa', 'wa'].includes(region)
+      : ['sa', 'wa', 'tas'].includes(region)
         ? 900000
         : 300000,
     sourceUpdated: date(f.sourceUpdated) ? f.sourceUpdated : null,
@@ -394,7 +414,7 @@ export function isStale(feed: Feed, now = Date.now()) {
 function sourceLimit(region: Region) {
   return ['nsw', 'qld'].includes(region)
     ? 2400000
-    : ['sa', 'wa'].includes(region)
+    : ['sa', 'wa', 'tas'].includes(region)
       ? 900000
       : 300000;
 }

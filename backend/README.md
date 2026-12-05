@@ -16,6 +16,7 @@ Standalone public read-only API for the native preview. This is separate from th
   - Road feeds keep crashes only. A crash within 500 m and 30 minutes of a `rescue` row from another source in the same state is left out (`IncidentStore.withoutDuplicates`). A road feed that stops answering leaves the state feed after its `staleAfter` instead of marking the state stale.
   - Rows carry the state in their id (`nsw:incident:livetraffic-1`) and the source key in `sourceFeed`; `credits[]` in the feed has the attribution and licence per `sourceFeed`.
   - `/v1/feed?region=wa` exists only while WA is on. The national feed carries WA only with `&extra=wa`: apps up to 1.2.0 reject a feed with a state they do not know.
+  - `TAS_ENABLED=on`: TasALERT warnings (CAP-AU) as a new region `tas`, CC BY 4.0 under the TFS feed terms (show the last update and the TFS disclaimer; the app does). Joins the national feed only with `&extra=tas`.
 - Seven days of unlisted records are retained. Source failure pauses cleanup until the next valid snapshot. `firstSeen` and `lastSeen` describe our observations, not an incident's start or resolution.
 - Data collection and client filtering do not send the user's location to the server. Traffic metadata may still be processed by the hosting platform.
 
