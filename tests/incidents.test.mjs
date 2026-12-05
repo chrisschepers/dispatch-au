@@ -199,3 +199,20 @@ void test('classification preserves planned burns, hazmat and unknown types', ()
   assert.equal(categoryFor('Something New', ''), 'other');
   assert.equal(categoryFor('Tree Down', 'Tree Down'), 'storm');
 });
+
+void test('VIC raw line, warning text and size (05-12-2026)', () => {
+  const feed = normalizeFeed({
+    type: 'FeatureCollection',
+    properties: { lastUpdated: new Date().toISOString() },
+    features: [
+      { type: 'Feature', geometry: { type: 'Point', coordinates: [144.7, -37.7] }, properties: { feedType: 'incident', sourceOrg: 'VIC/CFA', id: 1, category1: 'Fire', category2: 'Bushfire', status: 'Safe', location: 'Leakes Rd, Rockbank', sourceTitle: 'Leakes Rd', sizeFmt: 'Small', resources: 2, created: '2026-12-05T10:00:00Z', updated: '2026-12-05T10:10:00Z' } },
+      { type: 'Feature', geometry: { type: 'Point', coordinates: [143.3, -36.2] }, properties: { feedType: 'warning', sourceOrg: 'EMV', id: 2, category1: 'Advice', category2: 'Met', status: 'Minor', location: 'Avoca River', text: 'ADVICE - RIVERINE FLOOD - Threat Is Reduced\nIncident Location: Avoca River\n\nWhat to do: stay informed.', created: '2026-12-05T10:00:00Z', updated: '2026-12-05T10:10:00Z' } },
+    ],
+  });
+  const inc = feed.incidents[0];
+  assert.equal(inc.raw, 'Bushfire - Leakes Rd, Rockbank');
+  assert.equal(inc.sizeText, 'Small');
+  const w = feed.warnings[0];
+  assert.equal(w.raw, 'ADVICE - RIVERINE FLOOD - Threat Is Reduced');
+  assert.match(w.text, /^Incident Location: Avoca River\n\nWhat to do/);
+});

@@ -84,6 +84,9 @@ export function parseACT(xml, now = new Date().toISOString()) {
         ? 'Ambulance response'
         : type.toLowerCase().replace(/^./, (s) => s.toUpperCase()),
       location: field('Suburb') || 'Location not supplied',
+      // The ESA's own line ("AMBULANCE RESPONSE - GRIFFITH"): type and suburb
+      // only, also for ambulance calls (05-12-2026).
+      raw: text(item.title, 200) || null,
       status: text(item.resourceStatus) || 'Status not supplied',
       category,
       agency: `ACT ${text(item.agency) || 'ESA'}`,

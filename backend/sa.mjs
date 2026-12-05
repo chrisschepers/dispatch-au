@@ -240,6 +240,15 @@ function parseCAPFeed(feed, now) {
         : null,
       officialUrl:
         'https://www.cfs.sa.gov.au/warnings-restrictions/warnings/incidents-warnings/',
+      // The CFS's own headline ("LOVEDAY : STRUCTURE FIRE"), and for a
+      // warning its advice, shown in the app (05-12-2026).
+      raw: clean(info.headline) || null,
+      text:
+        warning &&
+        clean(info.instruction) &&
+        !/^not available$/i.test(clean(info.instruction))
+          ? clean(info.instruction)
+          : null,
     };
     const previous = unique.get(row.id);
     if (!previous || Date.parse(updated) >= Date.parse(previous.updated))

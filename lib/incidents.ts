@@ -24,6 +24,12 @@ export type Incident = {
   level: string | null;
   action: string | null;
   officialUrl: string;
+  /** The agency's own words in one line ("Building Fire - Leakes Rd, Werribee South"), as the app's list shows them (05-12-2026). */
+  raw?: string | null;
+  /** A warning's full text: what is happening and what to do. */
+  text?: string | null;
+  /** Size as published ("548.36 Ha.", "Small"). */
+  sizeText?: string | null;
 };
 export type Feed = {
   incidents: Incident[];
@@ -193,6 +199,7 @@ export function normalizeFeed(raw: unknown, now = new Date()): Feed {
       level: kind === 'warning' ? primary : null,
       action: string(p.action) || null,
       officialUrl: 'https://emergency.vic.gov.au/respond/',
+      ...vicExtras(p, kind, primary, secondary),
     };
     const previous = unique.get(id);
     if (
@@ -220,6 +227,51 @@ export function normalizeFeed(raw: unknown, now = new Date()): Feed {
     source: 'VicEmergency',
   };
 }
+/** "ADVICE - GRASS FIRE - Stay Informed\nIncident Location: …": the first line is the headline, the rest the message. */
+function vicExtras(
+  p: Record<string, unknown>,
+  kind: 'incident' | 'warning',
+  primary: string,
+  secondary: string,
+): Pick<Incident, 'raw' | 'text' | 'sizeText'> {
+  const long = (v: unknown, max = 4000) =>
+    typeof v === 'string'
+      ? v.replace(/\r/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, max)
+      : '';
+  const size = string(p.sizeFmt).replace(/\.$/, '');
+  if (kind === 'warning') {
+    const all = long(p.text);
+    const [first, ...rest] = all.split('\n');
+    return {
+      raw: first?.trim() || primary || null,
+      text: rest.join('\n').trim() || null,
+      sizeText: null,
+    };
+  }
+  const what =
+    secondary && !['Other', 'Undefined'].includes(secondary)
+      ? secondary
+      : primary !== 'Other'
+        ? primary
+        : '';
+  const street = string(p.sourceTitle);
+  const place = string(p.location);
+  // The location often starts with the street already ("Leakes Rd, Rockbank").
+  const where = [
+    street && street !== 'Undefined' && !place.toLowerCase().includes(street.toLowerCase())
+      ? street
+      : '',
+    place,
+  ]
+    .filter(Boolean)
+    .join(', ');
+  return {
+    raw: [what, where].filter(Boolean).join(' - ') || null,
+    text: null,
+    sizeText: size && size !== 'None' ? size : null,
+  };
+}
+
 export function distanceKm(a: [number, number], b: [number, number]): number {
   const rad = Math.PI / 180;
   const q =

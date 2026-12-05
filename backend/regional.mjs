@@ -118,6 +118,15 @@ export function parseNSW(raw, now = new Date().toISOString()) {
       sizeHa:
         Number.parseFloat(String(d.SIZE ?? '').match(/([\d.]+)\s*ha/i)?.[1]) ||
         null,
+      sizeText: d.SIZE || null,
+      // The RFS's own line ("Grass Fire - *REIGNITION** PACIFIC HWY,
+      // CLOTHIERS CREEK"), shown raw in the app's list (05-12-2026).
+      raw:
+        [clean(type), clean(p.title)]
+          .filter(Boolean)
+          .filter((x, i, a) => i === 0 || !a[0] || !x.toLowerCase().includes(a[0].toLowerCase()))
+          .join(' - ') || null,
+      council: d['COUNCIL AREA'] || null,
     };
     // pubDate has no zone and represents an update, not the call time. Do not
     // reinterpret it as a newly reported incident. Preserve first-seen instead.
@@ -183,6 +192,15 @@ export function parseQLD(raw, now = new Date().toISOString()) {
       updated: dateISO(p.ItemDateTimeLocal_ISO),
       level: warning ? clean(p.WarningLevel) : null,
       action: warning ? clean(p.CallToAction) : null,
+      // QFD's own words: the warning title, or type, details and place
+      // ("FIRE BUSHFIRE - MONITORING HOTSPOTS - SR 04/12 RUTLAND DOWNS").
+      raw: warning
+        ? clean(p.WarningTitle) || null
+        : [p.Incident_Type, p.MIN_Details, p.Location_Name || p.Location, p.Locality]
+            .map((x) => clean(x))
+            .filter((x) => x && !/^unknown$/i.test(x))
+            .filter((x, i, a) => a.indexOf(x) === i)
+            .join(' - ') || null,
     };
     if (warning) {
       row.id = `qld:warning:${id}`;
@@ -190,7 +208,12 @@ export function parseQLD(raw, now = new Date().toISOString()) {
       row.point = null;
       // For the website (history.mjs, articles.mjs): the warning's own words
       // and where it applies. The app keeps showing the warning without a pin.
-      row.text = clean(p.Header || p.WarningText) || null;
+      row.text =
+        (typeof p.WarningText === 'string'
+          ? p.WarningText.replace(/<[^>]*>/g, '').replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 4000)
+          : '') ||
+        clean(p.Header) ||
+        null;
       const lat = Number(p.Latitude),
         lon = Number(p.Longitude);
       row.areaPoint =

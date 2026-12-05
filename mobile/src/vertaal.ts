@@ -142,6 +142,17 @@ export function tijdTekst(iso: string): string {
 }
 
 /** Short time for the right-hand column; the section header has the day. */
+/** "12m ago", "3h ago", "5 Dec": how the list shows time since 05-12 (like the Dutch app). */
+export function geledenTekst(iso: string, nu = Date.now()): string {
+  const d = new Date(iso);
+  const min = Math.round((nu - d.getTime()) / 60000);
+  if (!Number.isFinite(min)) return '';
+  if (min < 1) return 'now';
+  if (min < 60) return `${min}m ago`;
+  if (min < 24 * 60) return `${Math.floor(min / 60)}h ago`;
+  return d.toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
+}
+
 export function klokTekst(iso: string): string {
   const d = new Date(iso);
   const min = Math.round((Date.now() - d.getTime()) / 60000);
