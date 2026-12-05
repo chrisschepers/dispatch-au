@@ -7,17 +7,18 @@
  * - Anchored adaptive banner at the full width, like FeedBanner in P2000.
  * - Takes no room and shows nothing until an ad has loaded, and disappears
  *   after a failed request: the list then simply runs to the tab bar.
- * - iOS: the list runs under the system tab bar. The banner sits in the
- *   SafeAreaView of react-native-screens, which counts the tab bar and the
- *   home indicator as margin (same as the buttons on the map), so it stands
- *   on top of the bar. Android: androidLaag (navigatie.tsx) already keeps the
- *   tab content above the bar, so a plain View; a second SafeAreaView of
- *   screens in this tab would take over its insets.
+ * - iOS: the list runs under the system tab bar. A fixed margin of the home
+ *   indicator plus the tab bar keeps the banner above it. First there was a
+ *   SafeAreaView of react-native-screens here (as for the map buttons), but
+ *   inside the stack of Nearby and News it did not count the tab bar: on
+ *   TestFlight 1.4.0 (23) the floating bar covered the ad (Chris 05-12).
+ *   Android: androidLaag (navigatie.tsx) already keeps the tab content above
+ *   the bar, so no margin.
  * - Premium, no consent or no native module: nothing (useReclame).
  */
 import React, { useState } from 'react';
 import { View, StyleSheet, type LayoutChangeEvent } from 'react-native';
-import { SafeAreaView } from 'react-native-screens/experimental';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { eenheidVoor, laadAds, useReclame } from '../advertenties';
 import { isIOS, type Palet } from '../theme';
 import { useStijlen } from '../thema';
@@ -28,8 +29,13 @@ export function VasteBanner() {
   return <Banner gepersonaliseerd={gepersonaliseerd} />;
 }
 
+/** Height of the iOS tab bar above the home indicator (49 pt, also the
+ *  floating bar of iOS 26 with its margin). */
+const TABBALK_IOS = 49;
+
 function Banner({ gepersonaliseerd }: { gepersonaliseerd: boolean }) {
   const styles = useStijlen(maak_styles);
+  const insets = useSafeAreaInsets();
   const [breedte, setBreedte] = useState<number | null>(null);
   const [stand, setStand] = useState<'laden' | 'ok' | 'mislukt'>('laden');
   const ads = laadAds();
@@ -55,20 +61,16 @@ function Banner({ gepersonaliseerd }: { gepersonaliseerd: boolean }) {
     />
   );
 
-  // While loading the outer view has height 0 (overflow hidden), so the
-  // SafeAreaView's tab bar margin takes no room either. The tree stays the
-  // same once loaded, so the banner is not mounted (and requested) twice.
+  // While loading the outer view has height 0 (overflow hidden), so the tab
+  // bar margin takes no room either. The tree stays the same once loaded, so
+  // the banner is not mounted (and requested) twice.
   return (
     <View
       style={[styles.buiten, stand !== 'ok' && styles.verborgen]}
       onLayout={meet}
       accessibilityLabel="Advertisement"
     >
-      {isIOS ? (
-        <SafeAreaView edges={{ bottom: true }} style={styles.binnen}>{banner}</SafeAreaView>
-      ) : (
-        <View style={styles.binnen}>{banner}</View>
-      )}
+      <View style={[styles.binnen, isIOS && { paddingBottom: insets.bottom + TABBALK_IOS }]}>{banner}</View>
     </View>
   );
 }
