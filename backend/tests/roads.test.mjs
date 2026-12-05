@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   causeOf,
+  isLongTerm,
   closureOf,
   roadsFromLiveTraffic,
   roadsFromQLDTraffic,
@@ -176,4 +177,114 @@ void test("off without keys; a failed source keeps its last answer", async () =>
   assert.equal(svc.all().length, n);
   assert.equal(svc.status()[0].error, "HTTP 503");
   assert.equal(svc.all("nsw").length, 0);
+});
+
+void test("live Victorian texts (05-12-2026): the reason given, long closures, planned works", () => {
+  assert.equal(
+    causeOf(
+      "Flooding Road closed both directions 156m north of Delahunty Road, Inverleigh due to vehicle fire.",
+    ),
+    "crash",
+  );
+  assert.equal(
+    causeOf(
+      "Road closed both directions between Boyds Road and Elstons Road due to flood.",
+    ),
+    "flood",
+  );
+  assert.equal(
+    causeOf("Fire access track closed to the public both directions"),
+    "other",
+  );
+  assert.equal(causeOf("Road closed all directions due to fire."), "fire");
+  const now = Date.parse("2026-12-05T20:00:00Z");
+  assert.equal(
+    isLongTerm(
+      {
+        title: "Breakaway Bridge closed indefinitely due to major flood damage",
+        started: "2026-12-04T00:00:00Z",
+      },
+      now,
+    ),
+    true,
+  );
+  assert.equal(
+    isLongTerm(
+      { title: "Road closed due to flood", started: "2026-10-01T00:00:00Z" },
+      now,
+    ),
+    true,
+  );
+  assert.equal(
+    isLongTerm(
+      { title: "Road closed due to flood", started: "2026-12-03T00:00:00Z" },
+      now,
+    ),
+    false,
+  );
+  // A long closure is no news under a warning of today.
+  const near = roadsNear(
+    [
+      {
+        id: "a",
+        cause: "flood",
+        lat: -36.27,
+        lon: 143.35,
+        started: "2026-12-03T00:00:00Z",
+        title: "Road closed due to flood",
+      },
+      {
+        id: "b",
+        cause: "flood",
+        lat: -36.27,
+        lon: 143.35,
+        started: "2026-09-01T00:00:00Z",
+        title: "Road closed due to flood",
+      },
+    ],
+    { lat: -36.27, lon: 143.36, kind: "flood" },
+    now,
+  );
+  assert.deepEqual(
+    near.map((x) => x.id),
+    ["a"],
+  );
+  // Planned works and events are left out.
+  const vic = roadsFromVicRoads({
+    data: {
+      features: [
+        {
+          geometry: { type: "Point", coordinates: [144.9, -37.8] },
+          properties: {
+            eventId: "x1",
+            eventType: "Event",
+            description: "Road closed both directions due to planned works.",
+            impact: { impactType: "Road closed" },
+          },
+        },
+        {
+          geometry: { type: "Point", coordinates: [144.9, -37.8] },
+          properties: {
+            eventId: "x2",
+            eventType: "Hazard",
+            description: "Kingston Road closed for the Australian Open Golf.",
+            impact: { impactType: "Road closed" },
+          },
+        },
+        {
+          geometry: { type: "Point", coordinates: [143.3, -36.2] },
+          properties: {
+            eventId: "x3",
+            eventType: "Flooding",
+            description: "Road closed both directions due to flood.",
+            impact: { impactType: "Road closed" },
+          },
+        },
+      ],
+    },
+  });
+  assert.deepEqual(
+    vic.map((x) => x.id),
+    ["vic:road:vr-x3"],
+  );
 });
