@@ -376,7 +376,11 @@ const INCIDENT_KIND = {
   fire: (r) => r.category === 'fire' || /fire|burn/i.test(r.title),
   flood: (r) => /flood|river|inundat/i.test(`${r.title} ${r.action ?? ''}`),
   storm: (r) => r.category === 'storm' || /storm|cyclone|wind|hail|heat/i.test(r.title),
-  crash: (r) => /mva|crash|collision|accident|vehicle|traffic|transport/i.test(r.title),
+  // A "Vehicle fire" is a fire, not a crash (05-12-2026: a tram death in
+  // Adelaide got a car fire at Urrbrae under it).
+  crash: (r) =>
+    /mva|crash|collision|accident|vehicle|traffic|transport/i.test(r.title) &&
+    !/fire|burn|alight|smoke/i.test(r.title),
   // Not the category: the feeds file a road crash under 'rescue' as well.
   rescue: (r) =>
     /rescue|search|water|swim|boat|vessel|cliff|drown/i.test(r.title) &&
@@ -391,6 +395,11 @@ const LINK_AFTER_MS = 2 * 3_600_000;
 /** A warning covers an area; an ordinary incident is one address. */
 const LINK_KM_WARNING = 25;
 const LINK_KM = 8;
+/**
+ * A story placed only at a capital ("in Adelaide") is somewhere in a city of
+ * a million: the 8 km around the centre says nothing. Same place only.
+ */
+const CAPITALS = new Set(['sydney', 'melbourne', 'brisbane', 'perth', 'adelaide', 'hobart', 'canberra', 'darwin']);
 
 const STRUCTURE =
   /\b(?:house|home|unit|apartment|factory|shed|shop|building|structure|warehouse|school|pub|hotel|caravan|garage|restaurant|store)\b/i;
@@ -425,7 +434,11 @@ export function pickIncident(item, rows) {
     const same = r.place && r.place === item.place.slug;
     const km =
       r.lat != null && r.lon != null ? distanceKm(here, [r.lat, r.lon]) : null;
-    const reach = (r.max_level ?? 0) >= 1 ? LINK_KM_WARNING : LINK_KM;
+    const reach = CAPITALS.has(item.place.slug)
+      ? 0
+      : (r.max_level ?? 0) >= 1
+        ? LINK_KM_WARNING
+        : LINK_KM;
     if (!same && !(km != null && km <= reach)) continue;
     fits.push({ r, km: same ? Math.min(km ?? 0, 5) : km, level: r.max_level ?? 0 });
   }
@@ -537,7 +550,7 @@ export class MediaNews {
         'UPDATE media_news SET title=?, summary=?, image=? WHERE id=?',
       ),
       unlinked: db.prepare(
-        `SELECT * FROM media_news WHERE incident IS NULL AND place IS NOT NULL
+        `SELECT * FROM media_news WHERE place IS NOT NULL
            AND region IS NOT NULL AND published>=? ORDER BY published DESC LIMIT 200`,
       ),
       link: db.prepare('UPDATE media_news SET incident=? WHERE id=?'),
@@ -614,7 +627,7 @@ export class MediaNews {
     return { added, linked, failed };
   }
 
-  /** Try an incident for recent items that have none yet. */
+  /** Pick (again) the incident for every recent item. */
   link(now = Date.now()) {
     let linked = 0;
     // Only the last three days: an older item gets no incident any more.
@@ -642,9 +655,11 @@ export class MediaNews {
           (r) => Date.parse(r.created || r.first_seen) <= at + LINK_AFTER_MS,
         ),
       );
-      if (hit) {
-        this.q.link.run(hit.id, n.id);
-        linked++;
+      // Every round again, also for items that have one: a stricter rule
+      // takes a wrong incident away again (05-12-2026).
+      if ((hit?.id ?? null) !== (n.incident ?? null)) {
+        this.q.link.run(hit?.id ?? null, n.id);
+        if (hit) linked++;
       }
     }
     return linked;

@@ -215,6 +215,14 @@ const row = (over = {}) => ({
 });
 
 void test('an incident goes under the news only when it is certain enough', () => {
+  // 05-12-2026: a tram death "in Adelaide" got a car fire at Urrbrae.
+  const tram = item({ kind: 'crash', title: '77yo man dead after being struck by tram in Adelaide', place: { slug: 'adelaide', lat: -34.93, lon: 138.6 } });
+  const urrbrae = { category: 'fire', title: 'Vehicle Fire', place: 'urrbrae', lat: -34.97, lon: 138.63, max_level: 0 };
+  assert.equal(pickIncident(tram, [row(urrbrae)]), null);
+  // Not even as a crash: only the same place counts for a capital.
+  assert.equal(pickIncident(tram, [row({ ...urrbrae, category: 'rescue', title: 'Road Crash' })]), null);
+  assert.equal(pickIncident({ ...tram, place: { slug: 'urrbrae', lat: -34.97, lon: 138.63 } }, [row({ ...urrbrae, title: 'Vehicle Fire' })]), null);
+  assert.equal(pickIncident({ ...tram, place: { slug: 'urrbrae', lat: -34.97, lon: 138.63 } }, [row({ ...urrbrae, category: 'rescue', title: 'Road Crash' })])?.id, 'tas:incident:1');
   assert.equal(pickIncident(item(), [row()])?.id, 'tas:incident:1');
   // Another kind, another place, too old, private, or no place in the news.
   assert.equal(pickIncident(item({ kind: 'crash' }), [row()]), null);
