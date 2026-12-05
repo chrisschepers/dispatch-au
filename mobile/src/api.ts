@@ -34,6 +34,14 @@ export interface Melding {
   city?: string | null;
   location?: string | null;
   rawMessage?: string | null;
+  /** The agency's own line, unchanged ("Grass Fire - *REIGNITION** PACIFIC HWY, CLOTHIERS CREEK"); shown raw in the list (05-12-2026). */
+  ruw?: string | null;
+  /** A warning's full message: what is happening and what to do. */
+  tekst?: string | null;
+  /** Size as published ("5 ha", "Small"). */
+  grootte?: string | null;
+  /** Council area (NSW). */
+  gemeente?: string | null;
   lat?: number | null;
   lon?: number | null;
   /** Some screens accept either name for longitude. */
@@ -136,6 +144,10 @@ function naarMelding(i: Incident, region: string): Melding {
     city: plaats,
     location: straat,
     rawMessage: [i.title, i.status].filter(Boolean).join(' · '),
+    ruw: i.raw ?? null,
+    tekst: i.text ?? null,
+    grootte: i.sizeText ?? null,
+    gemeente: i.council ?? null,
     lat, lon,
     geoPrecision: i.point ? 'street' : midden ? 'area' : 'none',
     title: i.title,
@@ -268,7 +280,7 @@ export async function zoekMeldingen(
   const { meldingen } = await haalFeed(168);
   const woorden = vraag.toLowerCase().split(/\s+/).filter(Boolean);
   return meldingen.filter((m) => {
-    const tekst = [m.title, m.status, m.location, m.city, m.agency, m.discipline].join(' ').toLowerCase();
+    const tekst = [m.title, m.ruw, m.status, m.location, m.city, m.agency, m.discipline].join(' ').toLowerCase();
     if (!woorden.every((w) => tekst.includes(w))) return false;
     if (filter?.disciplines?.length && !filter.disciplines.includes(m.discipline)) return false;
     if (filter && m.lat != null && m.lon != null) {

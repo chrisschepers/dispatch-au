@@ -28,6 +28,8 @@ export type Incident = Omit<BaseIncident, 'category'> & {
   firstSeen: string;
   lastSeen: string;
   listed: boolean;
+  /** NSW: the council area the RFS names (05-12-2026). */
+  council?: string | null;
 };
 export type Feed = {
   region: Region;

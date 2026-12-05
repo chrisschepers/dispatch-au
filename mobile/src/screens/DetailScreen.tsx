@@ -263,6 +263,11 @@ export default function DetailScreen() {
   const bron = melding.bron ?? bronVan(melding.sourceRegion);
   // Rijen van het blok "From the agency" hieronder.
   const vanDeDienst: Array<{ icoon: IcoonNaam; titel: string; sub: string | null }> = [
+    // De eigen tekst van de dienst, onveranderd (05-12, zoals de meldtekst
+    // in de Nederlandse app); alleen als hij meer zegt dan de titel.
+    ...(melding.ruw && melding.ruw.trim().toLowerCase() !== (melding.title ?? '').trim().toLowerCase()
+      ? [{ icoon: 'meldtekst' as const, titel: melding.ruw.trim(), sub: 'As published by the agency' }]
+      : []),
     { icoon: 'bron', titel: melding.agency || 'Emergency services', sub: bron ? `Source: ${bron.naam}` : melding.sourceRegion ? melding.sourceRegion.toUpperCase() : null },
     // Ended (off the agency's list): say so, with the last status as context.
     // "Responding" on a fire that ended days ago made the map look on fire
@@ -277,6 +282,8 @@ export default function DetailScreen() {
       }
       : { icoon: 'status' as const, titel: melding.status || 'Status not published', sub: melding.updated ? `updated ${tijdTekst(melding.updated)}` : null },
     ...(melding.resources ? [{ icoon: 'eenheden' as const, titel: `${melding.resources} ${melding.resources === 1 ? 'resource' : 'resources'} assigned`, sub: null }] : []),
+    ...(melding.grootte ? [{ icoon: 'grootte' as const, titel: `Size: ${melding.grootte}`, sub: null }] : []),
+    ...(melding.gemeente ? [{ icoon: 'gemeente' as const, titel: `${melding.gemeente} council area`, sub: null }] : []),
   ];
 
   async function deel() {
@@ -466,6 +473,16 @@ export default function DetailScreen() {
           </Drukbaar>
         ) : null}
       </View>
+
+      {/* De volledige waarschuwing van de dienst: wat er speelt en wat je moet
+          doen (05-12). Veiligheidsinformatie, dus altijd gratis. */}
+      {melding.tekst ? (
+        <View style={[kaartStijl, styles.blok]}>
+          <Text style={styles.blokKop} accessibilityRole="header">Warning message</Text>
+          <Text style={styles.blokTekst} selectable>{melding.tekst}</Text>
+          {bron ? <Text style={[styles.rijSub, { marginTop: 10 }]}>{`Source: ${bron.naam}. Always follow the advice of the agency.`}</Text> : null}
+        </View>
+      ) : null}
 
       {/* Blustoestellen bij deze brand. Tik = het blad van het toestel, met
           het spoor van zijn vlucht hier op een kaartje. */}

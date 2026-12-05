@@ -2,13 +2,18 @@
  * Eén melding in een lijst: gekleurde balk per dienst, vakicoon, titel in
  * gewone taal, plaats en urgentie eronder, tijd en afstand rechts. Gedeeld
  * door de Buurt-lijst en Zoeken, zodat een melding er overal hetzelfde uitziet.
+ *
+ * Sinds 05-12 (wens Chris, zoals de Nederlandse app en alarmeringenp2000):
+ * de titel is de eigen tekst van de dienst ("Grass Fire - *REIGNITION**
+ * PACIFIC HWY, CLOTHIERS CREEK"), vet; daaronder een speld met de plaats vet
+ * en de straat, dan afstand en status; rechts hoe lang geleden.
  */
 import React from 'react';
 import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { Melding } from '../api';
 import {
-  vertaalMelding, afstandTekst, klokTekst, plaatsRegel, urgentieTekst,
+  vertaalMelding, afstandTekst, plaatsRegel, urgentieTekst, geledenTekst, nettePlaats,
 } from '../vertaal';
 import { T, F, isIOS, type Palet } from '../theme';
 import { useThema, useStijlen, useKaartStijl } from '../thema';
@@ -32,7 +37,7 @@ interface Props {
 function datumTekst(iso: string): string {
   const d = new Date(iso);
   const vandaag = new Date();
-  if (d.toDateString() === vandaag.toDateString()) return klokTekst(iso);
+  if (d.toDateString() === vandaag.toDateString()) return geledenTekst(iso);
   return d.toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
 }
 
@@ -45,7 +50,7 @@ export function MeldingRij({ m, km: afstand, onPress, metDatum, ingebed }: Props
   const plek = plaatsRegel(m.location, m.city);
   // Ended: that is the whole status now, not the last "Responding".
   const urgentie = v.afgelopen ? 'Ended' : urgentieTekst(m.priority);
-  const tijd = metDatum ? datumTekst(m.timestamp) : klokTekst(m.timestamp);
+  const tijd = metDatum ? datumTekst(m.timestamp) : geledenTekst(m.timestamp);
   // Grote tekst (vanaf 150%): de titel mag dan doorlopen tot vier regels en
   // plaats en urgentie tot twee, anders staat er bij AX5 vooral '…'.
   const groot = useWindowDimensions().fontScale >= 1.5;
@@ -54,8 +59,13 @@ export function MeldingRij({ m, km: afstand, onPress, metDatum, ingebed }: Props
   // (gemeten 31-08); het grootste element op de kaart was precies wat
   // nooit verschilde. Heeft de melding wél een eigen omschrijving,
   // dan blijft die de titel — die is waardevoller dan de plaats.
-  const draaiOm = v.generiek === true && !!plek;
-  const kopTekst = draaiOm ? plek! : v.titel;
+  // De eigen tekst van de dienst gaat voor (05-12); zonder die tekst de
+  // oude regel: titel in gewone taal, of de plaats als de titel generiek is.
+  const ruw = m.ruw?.trim() || null;
+  const draaiOm = !ruw && v.generiek === true && !!plek;
+  const kopTekst = ruw ?? (draaiOm ? plek! : v.titel);
+  const stad = m.city ? nettePlaats(m.city) : null;
+  const straat = m.location ? nettePlaats(m.location) : null;
   const onderTekst = draaiOm
     ? [v.dienst, urgentie].filter(Boolean).join(' · ')
     : plek;
@@ -99,17 +109,30 @@ export function MeldingRij({ m, km: afstand, onPress, metDatum, ingebed }: Props
             <Text style={styles.opschalingTekst}>{v.opschaling}</Text>
           </View>
         ) : null}
-        {onderTekst ? <Text style={styles.plek} numberOfLines={groot ? 2 : 1}>{onderTekst}</Text> : null}
-        {/* Bij een beschrijvende titel staat de urgentie nog apart;
-            bij een omgedraaide rij zit hij al in onderTekst. */}
-        {!draaiOm && urgentie ? (
-          <Text style={styles.urgentie} numberOfLines={groot ? 2 : 1}>{urgentie}</Text>
+        {draaiOm ? (
+          <Text style={styles.plek} numberOfLines={groot ? 2 : 1}>{onderTekst}</Text>
+        ) : stad || straat ? (
+          <View style={styles.metaRij}>
+            <Icoon naam="plaats" grootte={13} kleur={C.textSecondary} />
+            <Text style={styles.plek} numberOfLines={groot ? 2 : 1}>
+              {stad ? <Text style={styles.stad}>{stad}</Text> : null}
+              {stad && straat ? '  ·  ' : null}
+              {straat}
+            </Text>
+          </View>
+        ) : null}
+        {km || (!draaiOm && urgentie) ? (
+          <View style={styles.metaRij}>
+            {km ? <Icoon naam="richting" grootte={12} kleur={C.textSecondary} /> : null}
+            <Text style={styles.urgentie} numberOfLines={groot ? 2 : 1}>
+              {[km, draaiOm ? null : urgentie].filter(Boolean).join('  ·  ')}
+            </Text>
+          </View>
         ) : null}
       </View>
 
       <View style={styles.rechts}>
         <Text style={styles.tijd}>{tijd}</Text>
-        {km ? <Text style={styles.afstand}>{km}</Text> : null}
         {/* De chevron is een iOS-gewoonte; op Android laat de drukstaat al
             zien dat de rij te tikken is. */}
         {isIOS && <Icoon naam="chevron" grootte={18} kleur={C.textMuted} gewicht="semibold" />}
@@ -125,7 +148,7 @@ const maak_styles = (C: Palet) => StyleSheet.create({
   balk: { width: 4, alignSelf: 'stretch' },
   icoonVak: { width: 44, alignItems: 'center', justifyContent: 'center', paddingVertical: 14 },
   midden: { flex: 1, paddingVertical: 12 },
-  titel: { ...T.rij, color: C.textPrimary },
+  titel: { ...T.rij, fontWeight: F.weightSemibold, color: C.textPrimary },
   opschaling: {
     flexDirection: 'row', alignItems: 'center', gap: 2,
     alignSelf: 'flex-start', marginTop: 4,
@@ -134,10 +157,12 @@ const maak_styles = (C: Palet) => StyleSheet.create({
   },
   // accentTekst: het gewone accent haalt op accentSoft geen 4.5:1.
   opschalingTekst: { fontSize: 11.5, fontWeight: F.weightSemibold, color: C.accentTekst },
-  plek: { ...T.klein, color: C.textSecondary, marginTop: 3 },
+  plek: { ...T.klein, color: C.textSecondary, flexShrink: 1 },
+  stad: { fontWeight: F.weightSemibold, color: C.textPrimary },
+  metaRij: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4 },
   // Urgentie en afstand zijn informatie, dus textSecondary: textMuted is op
   // wit maar ~2:1 en blijft voor de chevron.
-  urgentie: { ...T.klein, color: C.textSecondary, marginTop: 1 },
+  urgentie: { ...T.klein, color: C.textSecondary, flexShrink: 1 },
   rechts: { alignItems: 'flex-end', gap: 1 },
   // Cijfers op vaste breedte, anders dansen tijd en afstand per regel.
   tijd: { ...T.klein, color: C.textPrimary, fontVariant: ['tabular-nums'] },
