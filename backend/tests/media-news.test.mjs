@@ -1,0 +1,357 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { IncidentStore } from '../store.mjs';
+import { createServer } from '../server.mjs';
+import { PlaceIndex } from '../places.mjs';
+import {
+  MediaNews,
+  classify,
+  locate,
+  parseRss,
+  pickIncident,
+  placeIn,
+  plain,
+  stateIn,
+} from '../media-news.mjs';
+
+// state, name, slug, lga, postcodes, lat, lon
+const index = new PlaceIndex([
+  ['nsw', 'Bellambi', 'bellambi', 'Wollongong', '2518', -34.37, 150.91],
+  ['nsw', 'Lambton', 'lambton', 'Newcastle', '2299', -32.91, 151.71],
+  ['nsw', 'New Lambton', 'new-lambton', 'Newcastle', '2305', -32.93, 151.71],
+  ['nsw', 'Young', 'young', 'Hilltops', '2594', -34.31, 148.3],
+  ['tas', 'Triabunna', 'triabunna', 'Glamorgan', '7190', -42.51, 147.91],
+  ['wa', 'Rottnest Island', 'rottnest-island', 'Cockburn', '6161', -32.0, 115.52],
+  ['vic', 'Richmond', 'richmond', 'Yarra', '3121', -37.82, 145.0],
+  ['nsw', 'Richmond', 'richmond', 'Hawkesbury', '2753', -33.6, 150.75],
+]);
+
+const FEED = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel><title>News</title>
+<item>
+  <title><![CDATA[Woman dies in Bellambi house fire]]></title>
+  <link>https://news.example/2026/bellambi-fire?ref=rss&amp;utm=1</link>
+  <description><![CDATA[<p>Firefighters were called to the home just after 3am &amp; found it well alight.&nbsp;Police are investigating.</p>]]></description>
+  <pubDate>Sat, 05 Dec 2026 10:04:23 +0000</pubDate>
+  <category>Fires</category>
+  <media:group>
+    <media:content url="https://img.example/a?width=862&amp;height=862" medium="image" type="image/jpeg" width="862" height="862"/>
+    <media:content url="https://img.example/a?width=862&amp;height=485" medium="image" type="image/jpeg" width="862" height="485"/>
+    <media:content url="https://img.example/a?width=4000&amp;height=2250" medium="image" type="image/jpeg" width="4000" height="2250"/>
+  </media:group>
+</item>
+<item>
+  <title>Sixers win WBBL title after Scorchers crash out</title>
+  <link>https://news.example/2026/cricket</link>
+  <description>Cricket.</description>
+  <pubDate>Sat, 05 Dec 2026 09:00:00 +0000</pubDate>
+  <category>Sport</category>
+  <enclosure url="https://img.example/b.jpg" type="image/jpeg" length="0"/>
+</item>
+<item><title>No link</title><pubDate>Sat, 05 Dec 2026 09:00:00 +0000</pubDate></item>
+<item><title>Plain http</title><link>http://news.example/x</link><pubDate>Sat, 05 Dec 2026 09:00:00 +0000</pubDate></item>
+</channel></rss>`;
+
+void test('a feed gives headline, link, short text, time and the landscape picture', () => {
+  const items = parseRss(FEED);
+  assert.equal(items.length, 2);
+  const [a, b] = items;
+  assert.equal(a.title, 'Woman dies in Bellambi house fire');
+  assert.equal(a.url, 'https://news.example/2026/bellambi-fire?ref=rss&utm=1');
+  assert.equal(
+    a.summary,
+    'Firefighters were called to the home just after 3am & found it well alight. Police are investigating.',
+  );
+  assert.equal(a.published, '2026-12-05T10:04:23.000Z');
+  // Landscape, and not the 4000 px original.
+  assert.equal(a.image, 'https://img.example/a?width=862&height=485');
+  assert.deepEqual(a.categories, ['Fires']);
+  assert.equal(b.image, 'https://img.example/b.jpg');
+  assert.throws(() => parseRss('<!DOCTYPE x><rss/>'));
+});
+
+void test('long feed text is cut on a word', () => {
+  const t = plain('word '.repeat(100), 50);
+  assert.ok(t.length <= 50);
+  assert.match(t, /word…$/);
+});
+
+void test('only news about an emergency passes, by kind', () => {
+  const kind = (title, extra = {}) => classify({ title, ...extra });
+  assert.equal(kind('Woman dies in Bellambi house fire'), 'fire');
+  assert.equal(kind('Bushfire burning near Triabunna sparks ‘Watch and Act’ warning'), 'fire');
+  assert.equal(kind('Tasmanian firefighters battle blaze on east coast'), 'fire');
+  assert.equal(kind('Homes flooded as river peaks in Lismore'), 'flood');
+  assert.equal(kind('Severe storm warning issued for Tasmania’s east coast'), 'storm');
+  assert.equal(kind('Man dies after truck rollover near Yass'), 'crash');
+  assert.equal(kind('Missing jet skier found off Rottnest Island'), 'rescue');
+  assert.equal(kind('Residents evacuated after gas leak in Richmond'), 'other');
+  // The summary counts only when the feed tags the item as an emergency.
+  assert.equal(kind('Teen found safe', { summary: 'He was rescued at sea.' }), null);
+  assert.equal(
+    kind('Teen found safe', { summary: 'He was rescued at sea.', categories: ['Search and Rescue'] }),
+    'rescue',
+  );
+});
+
+void test('sport, courts, politics, abroad and figures of speech are left out', () => {
+  for (const title of [
+    'Sixers win WBBL title after Scorchers crash out',
+    'Melbourne Storm sign new halfback',
+    'Minister comes under fire over hospital wait times',
+    'China tunnel fire kills 26 people after dozens trapped',
+    'Teen charged over crash that killed pregnant woman',
+    'Viva Energy to receive $200m insurance payout for Geelong refinery fire',
+    'Family of nine living in caravans months after Top End rural fire',
+    'A car crash and accidental celibacy showed me I already had true love',
+    'Rescued cat travels from Hobart to Sydney and back after adoption',
+    'Police call for help to find missing man in far north',
+    'Early summer heatwave sends all mainland states to 40C',
+    'Shares crash as market crash fears grow',
+  ])
+    assert.equal(classify({ title }), null, title);
+  assert.equal(
+    classify({ title: 'House fire in Perth', categories: ['Courts'] }),
+    null,
+  );
+});
+
+void test('the state of an item: named in the text, else the feed', () => {
+  assert.equal(stateIn('Fire in Perth’s south contained'), 'wa');
+  assert.equal(stateIn('Storm warning for Tasmania’s east coast'), 'tas');
+  assert.equal(stateIn('Sydney to Melbourne flights cancelled'), null);
+  assert.equal(stateIn('Fire crews called out'), null);
+  const where = (title, summary, feed) => locate({ title, summary }, feed, index);
+  assert.equal(where('Fire crews called out', '', 'qld').region, 'qld');
+  assert.equal(where('Fire crews called out', '', null).region, null);
+  // The text wins over the feed.
+  assert.equal(where('Blaze in Melbourne factory', '', 'wa').region, 'vic');
+});
+
+void test('a place is found where a place stands, and never from an ordinary word', () => {
+  const name = (text, region) => placeIn(text, region, index)?.name ?? null;
+  assert.equal(name('Woman dies in Bellambi house fire', 'nsw'), 'Bellambi');
+  assert.equal(name('Bushfire burning near Triabunna sparks warning', 'tas'), 'Triabunna');
+  assert.equal(name('Jet skier found off Rottnest Island after search', 'wa'), 'Rottnest Island');
+  // The longest name: New Lambton, not Lambton.
+  assert.equal(name('Landslip in New Lambton closes road', 'nsw'), 'New Lambton');
+  assert.equal(name('Boy pulled from pool at Lambton', 'nsw'), 'Lambton');
+  // "Young" is a town, but here it is a word; a surname is no place either.
+  assert.equal(name('Young driver dies in crash', 'nsw'), null);
+  assert.equal(name('Bellambi Smith wins award', 'nsw'), null);
+  // Without a state the name must be unique across the states.
+  assert.equal(name('Crash in Richmond closes road', null), null);
+  assert.equal(name('Crash in Richmond closes road', 'vic'), 'Richmond');
+  assert.equal(name('Fire in Triabunna', null), 'Triabunna');
+});
+
+const item = (over = {}) => ({
+  kind: 'fire',
+  published: '2026-12-05T10:00:00.000Z',
+  place: { slug: 'triabunna', lat: -42.51, lon: 147.91 },
+  ...over,
+});
+const row = (over = {}) => ({
+  id: 'tas:incident:1',
+  category: 'fire',
+  title: 'Bushfire',
+  place: 'triabunna',
+  lat: -42.5,
+  lon: 147.9,
+  max_level: 1,
+  private: 0,
+  created: '2026-12-05T04:00:00.000Z',
+  first_seen: '2026-12-05T04:05:00.000Z',
+  last_seen: '2026-12-05T10:00:00.000Z',
+  ...over,
+});
+
+void test('an incident goes under the news only when it is certain enough', () => {
+  assert.equal(pickIncident(item(), [row()])?.id, 'tas:incident:1');
+  // Another kind, another place, too old, private, or no place in the news.
+  assert.equal(pickIncident(item({ kind: 'crash' }), [row()]), null);
+  assert.equal(
+    pickIncident(item(), [row({ place: 'hobart', lat: -42.88, lon: 147.33 })]),
+    null,
+  );
+  assert.equal(
+    pickIncident(item(), [row({ last_seen: '2026-12-01T00:00:00.000Z' })]),
+    null,
+  );
+  assert.equal(pickIncident(item(), [row({ private: 1 })]), null);
+  assert.equal(pickIncident(item({ place: null }), [row()]), null);
+  // It began well after the item: not this one.
+  assert.equal(
+    pickIncident(item(), [row({ created: '2026-12-05T14:00:00.000Z', first_seen: '2026-12-05T14:00:00.000Z', last_seen: '2026-12-05T15:00:00.000Z' })]),
+    null,
+  );
+  // Nearby in the next town counts (within 25 km).
+  assert.equal(
+    pickIncident(item(), [row({ place: 'orford', lat: -42.56, lon: 147.87 })])?.id,
+    'tas:incident:1',
+  );
+  // … but without a warning level only when it is really close (8 km).
+  assert.equal(
+    pickIncident(item(), [row({ place: 'orford', lat: -42.56, lon: 147.87, max_level: 0 })])?.id,
+    'tas:incident:1',
+  );
+  assert.equal(
+    pickIncident(item(), [row({ place: 'buckland', lat: -42.61, lon: 147.72, max_level: 0 })]),
+    null,
+  );
+  // A house fire in the news is not the bush fire in the same suburb.
+  assert.equal(
+    pickIncident(item({ title: 'Woman dies in house fire' }), [row({ title: 'Bush Fire' })]),
+    null,
+  );
+  assert.equal(
+    pickIncident(item({ title: 'Woman dies in house fire' }), [row({ title: 'Building Fire' })])?.id,
+    'tas:incident:1',
+  );
+  // A drowning is not the road crash the feed files under 'rescue'.
+  assert.equal(
+    pickIncident(item({ kind: 'rescue', title: 'Boy pulled from water' }), [
+      row({ category: 'rescue', title: 'MVA/Transport' }),
+    ]),
+    null,
+  );
+  assert.equal(
+    pickIncident(item({ kind: 'rescue', title: 'Boy pulled from water' }), [
+      row({ category: 'rescue', title: 'Water Rescue' }),
+    ])?.id,
+    'tas:incident:1',
+  );
+  // Two that fit: the higher warning level wins …
+  assert.equal(
+    pickIncident(item(), [row(), row({ id: 'tas:incident:2', max_level: 2 })])?.id,
+    'tas:incident:2',
+  );
+  // … and two that are equal: none, rather than the wrong one.
+  assert.equal(pickIncident(item(), [row(), row({ id: 'tas:incident:2' })]), null);
+});
+
+const NOW = Date.parse('2026-12-05T12:00:00.000Z');
+const feedXml = (items) =>
+  `<rss><channel><title>x</title>${items
+    .map(
+      (i) =>
+        `<item><title>${i.title}</title><link>${i.url}</link><description>${i.summary ?? ''}</description><pubDate>${new Date(i.at ?? NOW - 3_600_000).toUTCString()}</pubDate></item>`,
+    )
+    .join('')}</channel></rss>`;
+
+function service(store, byUrl, env = {}) {
+  const news = new MediaNews(store.db, {
+    index,
+    env,
+    fetchImpl: async (url) => {
+      const body = byUrl(url);
+      if (body instanceof Error) throw body;
+      return { ok: true, text: async () => body };
+    },
+  });
+  return news;
+}
+
+void test('the service stores new items once, links an incident and survives a failing feed', async () => {
+  const store = new IncidentStore();
+  store.db
+    .prepare(
+      `INSERT INTO history(id, region, kind, category, title, location, place, lat, lon, status, level, max_level, private, created, first_seen, last_seen, listed)
+       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    )
+    .run(
+      'tas:incident:1', 'tas', 'incident', 'fire', 'Bushfire', 'Triabunna',
+      'triabunna', -42.5, 147.9, 'Going', 'Watch and Act', 2, 0,
+      '2026-12-05T04:00:00.000Z', '2026-12-05T04:05:00.000Z',
+      '2026-12-05T11:55:00.000Z', 1,
+    );
+  const news = service(store, (url) => {
+    if (url.includes('50042'))
+      return feedXml([
+        { title: 'Bushfire burning near Triabunna sparks warning', url: 'https://abc.example/a?x=1' },
+        { title: 'Council votes on budget', url: 'https://abc.example/b' },
+      ]);
+    if (url.includes('pulsetasmania'))
+      return feedXml([
+        // The same story from another site, and a second one.
+        { title: 'Bushfire burning near Triabunna sparks warning', url: 'https://pulse.example/a' },
+        { title: 'Severe storm warning issued for Tasmania’s east coast', url: 'https://pulse.example/s' },
+      ]);
+    if (url.includes('7news')) return new Error('down');
+    return feedXml([]);
+  });
+  const first = await news.refresh(NOW);
+  assert.equal(first.added, 2);
+  assert.equal(first.linked, 1);
+  assert.deepEqual(first.failed.map((f) => f.split(':')[0]), ['7news']);
+  // A second round adds nothing.
+  assert.equal((await news.refresh(NOW)).added, 0);
+
+  const { items, sources } = news.list(NOW);
+  assert.equal(items.length, 2);
+  const fire = items.find((i) => i.kind === 'fire');
+  assert.equal(fire.source, 'ABC News');
+  assert.equal(fire.region, 'tas');
+  assert.equal(fire.place, 'Triabunna');
+  assert.deepEqual(fire.incident, {
+    id: 'tas:incident:1',
+    title: 'Bushfire',
+    status: 'Going',
+    level: 'Watch and Act',
+    category: 'fire',
+    location: 'Triabunna',
+    kind: 'incident',
+    listed: true,
+  });
+  assert.equal(items.find((i) => i.kind === 'storm').incident, null);
+  assert.ok(sources.includes('ABC News') && sources.includes('Pulse Tasmania'));
+
+  // Three weeks later the items are gone.
+  await news.refresh(NOW + 22 * 86_400_000);
+  assert.equal(news.list(NOW + 22 * 86_400_000).items.length, 0);
+  store.close();
+});
+
+void test('a source can be switched off', () => {
+  const store = new IncidentStore();
+  const news = service(store, () => feedXml([]), { MEDIA_NEWS_SKIP: 'abc, 7news' });
+  assert.ok(!news.feeds.some((f) => f.key === 'abc' || f.key === '7news'));
+  assert.ok(news.feeds.length > 0);
+  store.close();
+});
+
+void test('/v1/news gives the items and, with a position, the state', async () => {
+  const store = new IncidentStore();
+  const news = service(store, (url) =>
+    url.includes('52498')
+      ? feedXml([{ title: 'Woman dies in Bellambi house fire', url: 'https://abc.example/f' }])
+      : feedXml([]),
+  );
+  await news.refresh(Date.now());
+  const server = createServer(store, null, null, null, null, null, null, news);
+  const off = createServer(store);
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  await new Promise((r) => off.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const all = await (await fetch(`${base}/v1/news`)).json();
+    assert.equal(all.items.length, 1);
+    assert.equal(all.items[0].title, 'Woman dies in Bellambi house fire');
+    assert.equal(all.region, undefined);
+    // Sydney, from the real place list.
+    const here = await (await fetch(`${base}/v1/news?lat=-33.87&lon=151.21`)).json();
+    assert.equal(here.region, 'nsw');
+    assert.equal(here.items.length, 1);
+    // The middle of the ocean: no state, still the news.
+    const sea = await (await fetch(`${base}/v1/news?lat=-40&lon=100`)).json();
+    assert.equal(sea.region, null);
+    // Without the service: an empty list, not an error.
+    const none = await fetch(`http://127.0.0.1:${off.address().port}/v1/news`);
+    assert.equal(none.status, 200);
+    assert.deepEqual((await none.json()).items, []);
+  } finally {
+    await new Promise((r) => server.close(r));
+    await new Promise((r) => off.close(r));
+    store.close();
+  }
+});

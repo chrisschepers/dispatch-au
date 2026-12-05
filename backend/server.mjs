@@ -22,6 +22,7 @@ import { places } from './places.mjs';
 import { Dashboard } from './dashboard.mjs';
 import { DASHBOARD_CSP, DASHBOARD_HTML } from './dashboard-page.mjs';
 import { FireDangerService, fireDangerOn, TICK_MS } from './fire-danger.mjs';
+import { MediaNews, mediaNewsOn, REFRESH_MS } from './media-news.mjs';
 
 // Device routes for push alerts (docs/PUSH-API.md). Small JSON bodies only.
 function readJson(req, limit = 8192) {
@@ -125,6 +126,7 @@ export function createServer(
   vessels = null,
   dashboard = null,
   fireDanger = null,
+  mediaNews = null,
 ) {
   const news = articles ?? new Articles(store.db);
   const pageCache = new Map();
@@ -260,6 +262,34 @@ export function createServer(
       if (url.pathname === '/v1/config') {
         res.setHeader('Cache-Control', 'public, max-age=300');
         return send(200, appConfig());
+      }
+      // Emergency news from news sites for the app's News tab
+      // (media-news.mjs). With lat and lon the answer also names the state
+      // the user is in, so the app can show that state first.
+      if (url.pathname === '/v1/news') {
+        const body = mediaNews
+          ? mediaNews.list()
+          : { items: [], sources: [], updated: new Date().toISOString() };
+        const lat = Number(url.searchParams.get('lat'));
+        const lon = Number(url.searchParams.get('lon'));
+        const here =
+          url.searchParams.has('lat') &&
+          url.searchParams.has('lon') &&
+          Number.isFinite(lat) &&
+          Number.isFinite(lon) &&
+          Math.abs(lat) <= 90 &&
+          Math.abs(lon) <= 180;
+        res.setHeader('Cache-Control', 'public, max-age=60');
+        return send(
+          200,
+          here
+            ? {
+                ...body,
+                region:
+                  places().within(null, lat, lon, 80)[0]?.place.state ?? null,
+              }
+            : body,
+        );
       }
       // The website's map (site-map.mjs): active and recently ended incidents.
       if (url.pathname === '/v1/map') {
@@ -469,6 +499,35 @@ async function main() {
     void round().catch(() => {});
     setInterval(() => void round().catch(() => {}), TICK_MS).unref();
   }
+  // Emergency news from news sites (media-news.mjs), read every ten minutes.
+  // MEDIA_NEWS=off leaves the News tab empty.
+  let mediaNews = null;
+  if (mediaNewsOn()) {
+    try {
+      mediaNews = new MediaNews(store.db);
+    } catch (error) {
+      // Without the history tables there is nothing to put under the news.
+      console.warn(
+        JSON.stringify({ news: 'unavailable', error: String(error).slice(0, 160) }),
+      );
+    }
+  }
+  if (mediaNews) {
+    const round = async () => {
+      try {
+        const r = await mediaNews.refresh();
+        if (r.added || r.linked || r.failed.length)
+          console.log(JSON.stringify({ news: 'read', ...r }));
+      } catch (error) {
+        console.warn(
+          JSON.stringify({ news: 'failed', error: String(error).slice(0, 160) }),
+        );
+      }
+    };
+    // A little after start, so the incident feeds go first.
+    setTimeout(() => void round(), 20_000).unref();
+    setInterval(() => void round(), REFRESH_MS).unref();
+  }
   const server = createServer(
     store,
     push,
@@ -477,6 +536,7 @@ async function main() {
     vessels,
     dashboard,
     fireDanger,
+    mediaNews,
   );
   // Keeps the rhythm while someone has the layer open (every 10 s with
   // adsb.fi first). A tick that is not due returns at once.

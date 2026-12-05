@@ -13,6 +13,8 @@ const { TAB_ICONEN, vectorXml } = plugin;
 const SPIEGEL = {
   tab_buurt: 'tabBuurt',
   tab_buurt_actief: 'tabBuurtActief',
+  tab_nieuws: 'tabNieuws',
+  tab_nieuws_actief: 'tabNieuwsActief',
   tab_kaart: 'tabKaart',
   tab_kaart_actief: 'tabKaartActief',
   tab_instellingen: 'tabInstellingen',
@@ -24,7 +26,7 @@ const SPIEGEL = {
 const naarMdiJs = (naam) => `mdi${naam.split('-').map((d) => d[0].toUpperCase() + d.slice(1)).join('')}`;
 
 test('every tab icon has a path in @mdi/js and becomes a 24dp vector drawable', () => {
-  assert.equal(Object.keys(TAB_ICONEN).length, 7);
+  assert.equal(Object.keys(TAB_ICONEN).length, 9);
   for (const [naam, mdiNaam] of Object.entries(TAB_ICONEN)) {
     const pad = mdi[mdiNaam];
     assert.equal(typeof pad, 'string', `${mdiNaam} (${naam}) is missing from @mdi/js`);

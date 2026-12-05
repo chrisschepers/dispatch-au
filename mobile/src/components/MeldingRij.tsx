@@ -22,6 +22,11 @@ interface Props {
   onPress: () => void;
   /** Zoeken toont ook de datum: daar komen meldingen van weken terug langs. */
   metDatum?: boolean;
+  /**
+   * Binnen een andere kaart (onder een nieuwsbericht, NieuwsScreen): geen
+   * eigen kaartvlak en geen ruimte eronder.
+   */
+  ingebed?: boolean;
 }
 
 function datumTekst(iso: string): string {
@@ -31,7 +36,7 @@ function datumTekst(iso: string): string {
   return d.toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
 }
 
-export function MeldingRij({ m, km: afstand, onPress, metDatum }: Props) {
+export function MeldingRij({ m, km: afstand, onPress, metDatum, ingebed }: Props) {
   const C = useThema();
   const styles = useStijlen(maak_styles);
   const kaartStijl = useKaartStijl();
@@ -59,7 +64,9 @@ export function MeldingRij({ m, km: afstand, onPress, metDatum }: Props) {
       // Afgelopen: geen kaart erachter, wel dezelfde tekst (keuze Chris
       // 08-11: niet grijs, de achtergrond verdwijnt). Wat nog loopt springt
       // er zo uit, en de geschiedenis blijft leesbaar.
-      style={[kaartStijl, styles.rij, v.afgelopen && styles.afgelopen]}
+      style={ingebed
+        ? [styles.rij, styles.ingebed]
+        : [kaartStijl, styles.rij, v.afgelopen && styles.afgelopen]}
       // Oplichten in plaats van inzakken, zoals een rij in een iOS-lijst, en
       // geen tik bij elke rij. Android houdt zijn drukstaat.
       markeer
@@ -114,6 +121,7 @@ export function MeldingRij({ m, km: afstand, onPress, metDatum }: Props) {
 const maak_styles = (C: Palet) => StyleSheet.create({
   rij: { flexDirection: 'row', alignItems: 'center', marginBottom: 8, paddingRight: 12 },
   afgelopen: { backgroundColor: 'transparent' },
+  ingebed: { marginBottom: 0 },
   balk: { width: 4, alignSelf: 'stretch' },
   icoonVak: { width: 44, alignItems: 'center', justifyContent: 'center', paddingVertical: 14 },
   midden: { flex: 1, paddingVertical: 12 },
