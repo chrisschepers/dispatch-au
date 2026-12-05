@@ -41,9 +41,10 @@ do not build a location history. Location is stored as a single point that
 is overwritten when it changes.</p>
 
 <h2>Ads in the free version</h2>
-<p>Without Premium the app shows a few ads from Google AdMob: between the
-incidents in the list and at the bottom of an incident, never next to a
-Watch and Act or an Emergency Warning.</p>
+<p>Without Premium the app shows ads from Google AdMob: a banner in or under
+the lists and at the bottom of an incident, and now and then a full-screen ad
+when you go back from an incident. Never next to or right after a Watch and
+Act or an Emergency Warning.</p>
 <p>The ads can be personalised: based on your interests and on what you do
 in other apps and websites, using your device's advertising identifier. That
 only happens when you allow it. On iPhone the app asks whether it may track
@@ -90,6 +91,12 @@ Cloud Messaging on Android, once alerts are available there; some early test
 versions used Expo's push service. They receive your push token and the alert
 itself: the incident, its place and how far it is from your alert
 location.</li>
+<li><b>News</b>: the News tab lists emergency news from Australian news
+sites (headline, source and time, from their public feeds). To show the news
+of your state first, the app sends our server your position rounded to about
+10 km; we do not store it. The pictures load directly from the news site that
+published them, which then sees your IP address like any website you visit.
+An article opens in your browser, at that site, only when you tap it.</li>
 <li><b>Links</b> to directions, Street View or an emergency service's website
 open in your maps app or browser, only when you tap them.</li>
 </ul>

@@ -18,6 +18,8 @@ test('a push tap opens Detail in the Map or Search tab you are on, otherwise in 
   assert.equal(tabVoorMelding(undefined), 'BuurtTab');
   assert.equal(tabVoorMelding(null), 'BuurtTab');
   assert.equal(tabVoorMelding({ routes: [{ name: 'KaartTab' }] }), 'KaartTab');
+  // News has a Detail in its stack too (05-12).
+  assert.equal(tabVoorMelding({ routes: [{ name: 'NieuwsTab' }] }), 'NieuwsTab');
 });
 
 // Dezelfde opzet als de stapels in navigatie.tsx: Detail met getId op het id

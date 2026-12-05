@@ -11,6 +11,7 @@
  * and the app keeps working as a live list and map.
  */
 import Constants from 'expo-constants';
+import { leesNieuws, nieuwsPad, type Nieuws } from './nieuws';
 import { Platform } from 'react-native';
 import { parseFeed, type Feed, type Incident } from './feed-model';
 import type { Geometry } from 'geojson';
@@ -404,6 +405,18 @@ export async function haalBrandgevaar(lat: number, lon: number): Promise<Brandge
   } catch {
     return null;
   }
+}
+
+/**
+ * Emergency news from news sites for the News tab (nieuws.ts). The position
+ * goes along rounded to one decimal, only so the backend can name the state.
+ * Throws when the request fails; the screen shows that.
+ */
+export async function haalNieuws(plek: { lat: number; lon: number } | null): Promise<Nieuws> {
+  if (!/^https:\/\//.test(BASE)) throw new Error('Feed service unavailable');
+  const res = await fetch(`${BASE}${nieuwsPad(plek)}`, { headers: { Accept: 'application/json' } });
+  if (!res.ok) throw new Error(`news → ${res.status}`);
+  return leesNieuws(await res.json());
 }
 
 export const API_BASE = BASE;

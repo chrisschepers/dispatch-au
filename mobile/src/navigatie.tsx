@@ -34,6 +34,7 @@ import { ICONEN, type IcoonNaam } from './iconen';
 import { PALET_LICHT, PALET_DONKER, isIOS, isIOS26, type Palet } from './theme';
 import { useThema, useMinderBeweging } from './thema';
 import BuurtScreen from './screens/BuurtScreen';
+import NieuwsScreen from './screens/NieuwsScreen';
 import KaartScreen from './screens/KaartScreen';
 import ZoekScreen from './screens/ZoekScreen';
 import InstellingenScreen from './screens/InstellingenScreen';
@@ -58,6 +59,8 @@ import VaartuigScreen from './screens/VaartuigScreen';
  */
 export type StapelParams = {
   Buurt: undefined;
+  /** Emergency news from news sites (05-12), NieuwsScreen. */
+  Nieuws: undefined;
   Kaart: { lat?: number; lon?: number; id?: string; t?: number; overzicht?: number } | undefined;
   Zoeken: undefined;
   Instellingen: undefined;
@@ -74,6 +77,7 @@ export type StapelParams = {
 
 export type TabParams = {
   BuurtTab: NavigatorScreenParams<StapelParams> | undefined;
+  NieuwsTab: NavigatorScreenParams<StapelParams> | undefined;
   KaartTab: NavigatorScreenParams<StapelParams> | undefined;
   ZoekTab: NavigatorScreenParams<StapelParams> | undefined;
   InstellingenTab: NavigatorScreenParams<StapelParams> | undefined;
@@ -203,6 +207,25 @@ function BuurtStapel() {
 }
 
 /**
+ * Nieuws (05-12-2026, wens Chris): 112-nieuws van Australische nieuwssites,
+ * met het incident eronder als dat zeker is. Detail zit ook in deze stapel,
+ * zodat een tik op dat incident het opent en 'terug' weer bij het nieuws
+ * uitkomt.
+ */
+function NieuwsStapel() {
+  const kop = useKop();
+  const blad = useBlad();
+  return (
+    <Stapel.Navigator screenOptions={kop}>
+      {/* Zonder kop, zoals Nearby: de titel staat in de lijst. */}
+      <Stapel.Screen name="Nieuws" component={NieuwsScreen} options={{ title: 'News', headerShown: false }} />
+      <Stapel.Screen name="Detail" component={DetailScreen} getId={detailId} options={detailOpties} />
+      <Stapel.Screen name="Vliegtuig" component={VliegtuigScreen} options={{ ...blad, ...ritBlad }} />
+    </Stapel.Navigator>
+  );
+}
+
+/**
  * De kaart vult het scherm tot onder de statusbalk, zoals Apple Kaarten.
  *
  * Groep: een blad van het systeem voor meldingen op één plek, half open en
@@ -317,6 +340,13 @@ export function TabNavigatie() {
         name="BuurtTab"
         component={BuurtStapel}
         options={{ title: 'Nearby', tabBarIcon: tabIcoon('tabBuurt', 'tabBuurtActief', 'tab_buurt') }}
+      />
+      {/* Op plek 2, direct naast Nearby (wens Chris 05-12). Android: vier
+          tabs; de balk kan er vijf aan. */}
+      <Tab.Screen
+        name="NieuwsTab"
+        component={NieuwsStapel}
+        options={{ title: 'News', tabBarIcon: tabIcoon('tabNieuws', 'tabNieuwsActief', 'tab_nieuws'), lazy: true }}
       />
       <Tab.Screen
         name="KaartTab"

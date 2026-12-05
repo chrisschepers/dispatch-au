@@ -29,6 +29,8 @@ const { withDangerousMod } = require('expo/config-plugins');
 const TAB_ICONEN = {
   tab_buurt: 'mdiMapMarkerRadiusOutline',
   tab_buurt_actief: 'mdiMapMarkerRadius',
+  tab_nieuws: 'mdiNewspaperVariantOutline',
+  tab_nieuws_actief: 'mdiNewspaperVariant',
   tab_kaart: 'mdiMapOutline',
   tab_kaart_actief: 'mdiMap',
   tab_instellingen: 'mdiCogOutline',

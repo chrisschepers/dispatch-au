@@ -70,6 +70,9 @@ export const ICONEN = {
   batterij: { ios: 'battery.100', android: 'battery-high' },
   tabBuurt: { ios: 'mappin.circle', android: 'map-marker-radius-outline' },
   tabBuurtActief: { ios: 'mappin.circle.fill', android: 'map-marker-radius' },
+  // News tab (05-12).
+  tabNieuws: { ios: 'newspaper', android: 'newspaper-variant-outline' },
+  tabNieuwsActief: { ios: 'newspaper.fill', android: 'newspaper-variant' },
   tabKaart: { ios: 'map', android: 'map-outline' },
   tabKaartActief: { ios: 'map.fill', android: 'map' },
   tabInstellingen: { ios: 'gearshape', android: 'cog-outline' },
