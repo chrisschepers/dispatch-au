@@ -186,6 +186,27 @@ export const optionalSources = {
       'https://catalogue.data.wa.gov.au/dataset/dfes-emergencywa-warning-areas-dfes-068',
     coverageNote: null,
   },
+  // Tasmania (05-12-2026). The old TFS feeds (fire.tas.gov.au) answer 410
+  // and point here. TFS lets third parties republish its feeds under CC BY 4.0
+  // on two conditions: show when the feed was last updated, and publish its
+  // disclaimer (below, with the ABC Local Radio line). Only the CAP feed:
+  // it carries the warning areas; TasALERT's map file is not used.
+  tas: {
+    region: 'tas',
+    name: 'TasALERT',
+    switch: 'TAS_ENABLED',
+    enabled: (env) => on(env.TAS_ENABLED),
+    interval: 120000,
+    staleAfter: 900000,
+    url: 'https://alert.tas.gov.au/data/cap-au.xml',
+    adviceUrl: 'https://alert.tas.gov.au/',
+    // The full TFS disclaimer is in the app (bronnen.ts); credits stay short.
+    attribution:
+      'Tasmania Fire Service / TasALERT, CC BY 4.0. Not necessarily real time. During TFS website outages, refer to ABC Local Radio for bushfire updates.',
+    licenseUrl: 'https://www.fire.tas.gov.au/Show?pageId=xmlFeedsHome',
+    coverageNote:
+      'Warnings TasALERT publishes for Tasmania (fire, storm, flood); not every emergency call. See TasALERT for official warnings.',
+  },
 };
 
 export const allSources = { ...sources, ...optionalSources };

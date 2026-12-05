@@ -34,6 +34,7 @@ const STAAT: Record<BronRegio, string> = {
   sa: 'South Australia',
   act: 'Australian Capital Territory',
   wa: 'Western Australia',
+  tas: 'Tasmania',
 };
 
 const VERMELDING: Record<BronRegio, string> = {
@@ -43,6 +44,8 @@ const VERMELDING: Record<BronRegio, string> = {
   sa: 'The Government of South Australia, CFS Current Incidents, https://www.cfs.sa.gov.au/warnings-restrictions/warnings/rss-feeds/. CC BY 4.0.',
   act: 'Data © ACT Emergency Services Agency, licensed under CC BY 4.0. Adapted for display.',
   wa: 'Supplied by EmergencyWA. © Government of Western Australia (Department of Fire and Emergency Services). For current information go to www.emergency.wa.gov.au.',
+  // De verplichte disclaimer uit de TFS-voorwaarden (fire.tas.gov.au, RSS Feeds).
+  tas: "Tasmania Fire Service / TasALERT, CC BY 4.0. This information is extracted from the Tasmania Fire Service's Fire Incident Response Management (FIRM) system. This information is not necessarily 'real time' information, but is provided as a general indication of current activity. During outages of the TFS Website members of the public should refer to their ABC Local Radio for bushfire information and updates.",
 };
 
 // De licentie- of bronvermeldingspagina per bron. Victoria eist een link
@@ -54,6 +57,7 @@ const LICENTIE: Record<BronRegio, string> = {
   sa: 'https://www.cfs.sa.gov.au/home/copyright/',
   act: 'https://data.esa.act.gov.au/be-emergency-ready/warnings-alerts',
   wa: 'https://catalogue.data.wa.gov.au/dataset/dfes-emergencywa-incident-points-dfes-066',
+  tas: 'https://www.fire.tas.gov.au/Show?pageId=xmlFeedsHome',
 };
 
 /** "https://www.rfs.nsw.gov.au/fire-information/…" → "rfs.nsw.gov.au". */
@@ -76,7 +80,7 @@ export const BRONNEN: Bron[] = (
 
 /** De bron van een melding, op de regio uit het id ("vic:…"). */
 export function bronVan(regio: string | null | undefined): Bron | null {
-  return BRONNEN.find((b) => b.regio === regio) ?? (regio === 'wa' ? extraBron('wa') : null);
+  return BRONNEN.find((b) => b.regio === regio) ?? (regio === 'wa' || regio === 'tas' ? extraBron(regio) : null);
 }
 
 /** Western Australia staat niet in de vaste lijst: de bron is er pas als de backend hem aanzet. */

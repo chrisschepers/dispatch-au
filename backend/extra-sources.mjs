@@ -570,6 +570,125 @@ export function parseWAWarnings(raw, now = new Date().toISOString()) {
   return snapshot(skipped, [], [...unique.values()], now, null, false);
 }
 
+// --- Tasmania: TasALERT CAP-AU in an EDXL wrapper ----------------------------
+
+/**
+ * TasALERT warnings (05-12-2026). Each <alert> is CAP 1.2 / CAP-AU with an
+ * AlertLevel parameter, a polygon for the warning area and a circle whose
+ * centre marks it. Only the three levels of the Australian Warning System
+ * become a warning; "Not Yet Known" (smoke alerts, grant notices) is left
+ * out, rather than inventing a level. A cancelled alert is dropped.
+ */
+export function parseTASWarnings(xml, now = new Date().toISOString()) {
+  if (
+    typeof xml !== 'string' ||
+    /<!DOCTYPE|<!ENTITY/i.test(xml) ||
+    SyntaxValidator.validate(xml, { multipleRoots: false }) !== true
+  )
+    throw Error('Invalid TasALERT XML');
+  const p = new XMLParser({
+    ignoreAttributes: true,
+    removeNSPrefix: true,
+    parseTagValue: false,
+    processEntities: true,
+    entityDecoder: new EntityDecoder({ namedEntities: XML, numericAllowed: true }),
+  }).parse(xml);
+  const root = p?.EDXLDistribution;
+  if (!root) throw Error('Invalid TasALERT distribution');
+  const objects = list(root.contentObject);
+  if (objects.length > 5000) throw Error('TasALERT source too large');
+  const config = optionalSources.tas;
+  const skipped = skipCounter();
+  const unique = new Map();
+  for (const obj of objects) {
+    const alert = obj?.xmlContent?.embeddedXMLContent?.alert;
+    const info = list(alert?.info)[0];
+    const sourceId = clean(String(alert?.identifier ?? ''), 80);
+    if (!alert || !info || !/^[\w.-]+$/.test(sourceId)) {
+      skipped.skip('Invalid TasALERT alert');
+      continue;
+    }
+    if (/^cancel$/i.test(clean(alert.msgType))) continue;
+    const expires = info.expires ? dateISO(info.expires) : null;
+    if (expires && Date.parse(expires) <= Date.parse(now)) continue;
+    const parameters = Object.fromEntries(
+      list(info.parameter).map((x) => [clean(x?.valueName), clean(x?.value)]),
+    );
+    const level = levelOf(parameters.AlertLevel || '');
+    if (!level || !LEVELS.includes(level)) continue;
+    const areas = list(info.area);
+    const polygons = areas.flatMap((area) =>
+      list(area?.polygon)
+        .filter((poly) => typeof poly === 'string')
+        .map((poly) =>
+          safeGeometry({
+            type: 'Polygon',
+            coordinates: [
+              poly.trim().split(/\s+/).map((pair) => pair.split(',').map(Number).reverse()),
+            ],
+          }),
+        )
+        .filter(Boolean),
+    );
+    const centre = areas
+      .flatMap((area) => list(area?.circle))
+      .map((c) => typeof c === 'string' && c.trim().match(/^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)\s/))
+      .find(Boolean);
+    const geometry =
+      polygons.length === 1
+        ? polygons[0]
+        : polygons.length > 1
+          ? safeGeometry({ type: 'GeometryCollection', geometries: polygons })
+          : null;
+    const areaPoint =
+      pointOf(geometry) ?? (centre ? [Number(centre[1]), Number(centre[2])] : null);
+    const event = clean(info.event);
+    const headline = clean(info.headline);
+    const row = {
+      id: `tas:warning:${sourceId}`,
+      sourceId,
+      sourceFeed: 'tas',
+      agency: parameters.Agency && !/unknown/i.test(parameters.Agency)
+        ? parameters.Agency
+        : clean(info.senderName) || 'TasALERT',
+      title: headline || event || 'Warning',
+      location: clean(areas[0]?.areaDesc) || 'Location not supplied',
+      status: level,
+      category: /fire|smoke/i.test(`${event} ${headline}`)
+        ? 'fire'
+        : /storm|flood|cyclone|wind|tide|coastal/i.test(`${event} ${headline}`)
+          ? 'storm'
+          : categoryFor(event, headline),
+      created: null,
+      updated: dateISO(info.effective) || dateISO(alert.sent),
+      resources: null,
+      point: null,
+      areaPoint,
+      geometry,
+      kind: 'warning',
+      level,
+      action: clean(info.instruction) || null,
+      text: null,
+      officialUrl: clean(info.web) || config.adviceUrl,
+    };
+    if (!row.updated) {
+      skipped.skip('Invalid TasALERT time');
+      continue;
+    }
+    unique.set(row.id, row);
+  }
+  skipped.check(objects.length, 'TasALERT');
+  const sourceUpdated = dateISO(root.dateTimeSent);
+  return snapshot(
+    skipped,
+    [],
+    [...unique.values()],
+    now,
+    sourceUpdated,
+    !!sourceUpdated && Date.parse(now) - Date.parse(sourceUpdated) > 3_600_000,
+  );
+}
+
 export const optionalParsers = {
   'nsw-traffic': (body, now) => parseLiveTraffic(JSON.parse(body), now),
   'qld-traffic': (body, now) => parseQLDTraffic(JSON.parse(body), now),
@@ -577,4 +696,5 @@ export const optionalParsers = {
   'qld-warnings': parseQLDWarnings,
   wa: (body, now) => parseWAIncidents(JSON.parse(body), now),
   'wa-warnings': (body, now) => parseWAWarnings(JSON.parse(body), now),
+  tas: parseTASWarnings,
 };

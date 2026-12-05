@@ -177,9 +177,10 @@ export async function haalFeed(uren = 24): Promise<{ meldingen: Melding[]; feed:
   if (lopend) return lopend;
   const p = (async () => {
     if (!/^https:\/\//.test(BASE)) throw new Error('Feed service unavailable');
-    // extra=wa: Western Australia erbij zodra de backend hem aan heeft; een
-    // oudere versie van de app kent die staat niet en vraagt er dus niet om.
-    const res = await fetch(`${BASE}/v1/feed?region=au&hours=${h}&extra=wa`, { headers: { Accept: 'application/json' } });
+    // extra=wa,tas: Western Australia en Tasmanië erbij zodra de backend ze
+    // aan heeft; een oudere versie van de app kent die staten niet en vraagt
+    // er dus niet om.
+    const res = await fetch(`${BASE}/v1/feed?region=au&hours=${h}&extra=wa,tas`, { headers: { Accept: 'application/json' } });
     if (!res.ok) throw new Error(`feed → ${res.status}`);
     const feed = parseFeed(await res.json(), 'au');
     const meldingen = [...feed.incidents, ...feed.warnings]

@@ -202,10 +202,16 @@ void test('Australia view accepts supported regions, retains source links and re
       .incidents[0].officialUrl,
     regions.wa.adviceUrl,
   );
+  // Tasmania too, since 05-12-2026.
+  assert.equal(
+    parseFeed({ ...raw, incidents: [{ ...row, id: 'tas:incident:1' }] }, 'au')
+      .incidents[0].officialUrl,
+    regions.tas.adviceUrl,
+  );
   // A state this version does not know is left out; it no longer costs the
   // whole feed (up to 1.2.0 one such row rejected everything).
   const metOnbekend = parseFeed(
-    { ...raw, incidents: [row, { ...row, id: 'tas:incident:1' }] },
+    { ...raw, incidents: [row, { ...row, id: 'nt:incident:1' }] },
     'au',
   );
   assert.deepEqual(metOnbekend.incidents.map((r) => r.id), ['nsw:incident:1']);
