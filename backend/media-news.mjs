@@ -273,16 +273,45 @@ const AFTER =
   /^\s*(?:(?:house|unit|factory|shed|shop|school|bush|grass|scrub|truck|car|bus|train|plane|boat|refinery|hospital|caravan|apartment|warehouse|pub|hotel)\s+)?(?:fires?|blazes?|bushfires?|floods?|flooding|crash|collision|storm|rescue|explosion|residents|locals|homes|evacuat\w+)\b/i;
 
 /**
+ * Islands that are a place in the news but no postal locality in GeoNames
+ * (05-12-2026: "Black Hawk helicopter joins Flinders Island bushfire
+ * containment" got no place). Point = the main settlement.
+ */
+const EXTRA_PLACES = [
+  ['tas', 'Flinders Island', -40.09, 148.0],
+  ['tas', 'King Island', -39.93, 143.86],
+  ['tas', 'Bruny Island', -43.28, 147.33],
+  ['sa', 'Kangaroo Island', -35.66, 137.64],
+  ['qld', "K'gari", -25.25, 153.15],
+  ['qld', 'Fraser Island', -25.25, 153.15],
+  ['qld', 'Magnetic Island', -19.15, 146.84],
+].map(([state, name, lat, lon]) => ({
+  state, name, slug: name.toLowerCase().replace(/[^a-z]+/g, '-'), lga: null, postcodes: [], lat, lon,
+}));
+const EXTRA_BY_NAME = new Map(EXTRA_PLACES.map((p) => [`${p.state}|${normName(p.name)}`, p]));
+
+/**
+ * Neighbouring states, tried when nothing is found in the feed's own state:
+ * ABC Canberra reports on Yass, Queanbeyan and Goulburn in NSW ("Man dies
+ * after truck rollover near Yass" had no place, 05-12-2026).
+ */
+const NEIGHBOURS = {
+  act: ['nsw'], nsw: ['act', 'vic', 'qld'], vic: ['nsw', 'sa'],
+  qld: ['nsw'], sa: ['vic', 'nsw'], tas: [], wa: [], nt: [],
+};
+
+/**
  * The place a text names, or null. A capitalised name of one to three words
  * that is a known place in the state, and that stands where a place stands:
  * after "in", "near", "at"…, in front of "house fire", "crash"…, or with 's.
- * Longest name first. `region` limits the search to one state; without it
- * every state is tried and the name must be unique across them.
+ * Longest name first. `region` limits the search to one state (or a list of
+ * states); without it every state is tried. The name must be unique across
+ * the states searched.
  */
 export function placeIn(text, region, index = places()) {
   const src = String(text ?? '');
   const re = /[A-Z][A-Za-z'’-]+(?:\s+[A-Z][A-Za-z'’-]+){0,2}/g;
-  const regions = region ? [region] : STATE_WORDS.map(([k]) => k);
+  const regions = Array.isArray(region) ? region : region ? [region] : STATE_WORDS.map(([k]) => k);
   let m;
   while ((m = re.exec(src))) {
     const words = m[0].split(/\s+/);
@@ -302,6 +331,7 @@ export function placeIn(text, region, index = places()) {
         for (const r of regions) {
           const hit = index.byName.get(`${r}|${norm}`);
           if (hit) found.push(hit[0]);
+          else if (EXTRA_BY_NAME.has(`${r}|${norm}`)) found.push(EXTRA_BY_NAME.get(`${r}|${norm}`));
         }
         if (found.length === 1) return found[0];
       }
@@ -315,9 +345,15 @@ export function locate(item, feedRegion, index = places()) {
   const text = `${item.title}. ${item.summary ?? ''}`;
   const named = stateIn(item.title) ?? stateIn(text);
   const region = named ?? feedRegion ?? null;
+  const buren = region ? NEIGHBOURS[region] ?? [] : [];
   const place =
     placeIn(item.title, region, index) ??
-    placeIn(item.summary ?? '', region, index);
+    placeIn(item.summary ?? '', region, index) ??
+    // Not in its own state: a neighbour, but only when the feed is the only
+    // clue (a state named in the text stays leading).
+    (!named && buren.length
+      ? placeIn(item.title, buren, index) ?? placeIn(item.summary ?? '', buren, index)
+      : null);
   return {
     region: place?.state ?? region,
     place: place
