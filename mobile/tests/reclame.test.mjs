@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { reclameNa, reclameOnderMelding, magPersonaliseren, RECLAME_ELKE } from '../src/reclameRegels.ts';
+import {
+  reclameOnderMelding, magPersonaliseren, magTussendoor, bewaarGetoond,
+  TUSSENDOOR_PAUZE_MS, TUSSENDOOR_PER_DAG, ALERT_RUST_MS,
+} from '../src/reclameRegels.ts';
 
 test('personalised only with every yes that applies', () => {
   // Australia on an iPhone: only Apple's tracking question counts.
@@ -18,38 +21,48 @@ test('personalised only with every yes that applies', () => {
   assert.equal(magPersonaliseren({ ios: false, gdpr: null, eersteKeuze: null, att: null }), false);
 });
 
-const rij = (id, niveau = 0) => ({ id, niveau });
-const na = (rijen, elke) => [...reclameNa(rijen, (r) => r.niveau, (r) => r.id, elke)];
-
-test('an ad after every eighth incident', () => {
-  const rijen = Array.from({ length: 20 }, (_, i) => rij(`m${i + 1}`));
-  assert.equal(RECLAME_ELKE, 8);
-  assert.deepEqual(na(rijen), ['m8', 'm16']);
-});
-
-test('no ad in a short list, and never as the last thing', () => {
-  assert.deepEqual(na(Array.from({ length: 7 }, (_, i) => rij(`m${i + 1}`))), []);
-  assert.deepEqual(na(Array.from({ length: 8 }, (_, i) => rij(`m${i + 1}`))), []);
-  assert.deepEqual(na(Array.from({ length: 9 }, (_, i) => rij(`m${i + 1}`))), ['m8']);
-});
-
-test('never directly next to a Watch and Act or an Emergency Warning', () => {
-  const rijen = Array.from({ length: 20 }, (_, i) => rij(`m${i + 1}`));
-  rijen[7].niveau = 3; // m8 is an Emergency Warning: not after it
-  rijen[9].niveau = 2; // m10 is a Watch and Act: not before it either
-  // m8 taken, m9 sits before m10, so the ad moves to after m10's neighbour m11.
-  assert.deepEqual(na(rijen), ['m11', 'm19']);
-});
-
-test('Advice counts as an ordinary incident', () => {
-  const rijen = Array.from({ length: 10 }, (_, i) => rij(`m${i + 1}`, 1));
-  assert.deepEqual(na(rijen), ['m8']);
-});
-
 test('under an incident only when it is no warning and did not open from an alert', () => {
   assert.equal(reclameOnderMelding(0, false), true);
   assert.equal(reclameOnderMelding(1, false), true);
   assert.equal(reclameOnderMelding(2, false), false);
   assert.equal(reclameOnderMelding(3, false), false);
   assert.equal(reclameOnderMelding(0, true), false);
+});
+
+const NU = Date.UTC(2026, 11, 5, 9, 0, 0);
+const MIN = 60_000;
+const basis = { nu: NU, openingen: 3, niveau: 0, vanAlert: false, laatsteAlert: null, getoond: [] };
+
+test('full-screen ad on going back from an ordinary incident', () => {
+  assert.equal(magTussendoor(basis), true);
+  assert.equal(magTussendoor({ ...basis, niveau: 1 }), true); // Advice is ordinary
+});
+
+test('no full-screen ad in the first session', () => {
+  assert.equal(magTussendoor({ ...basis, openingen: 1 }), false);
+  assert.equal(magTussendoor({ ...basis, openingen: 2 }), true);
+});
+
+test('never after a warning or an alert', () => {
+  assert.equal(magTussendoor({ ...basis, niveau: 2 }), false);
+  assert.equal(magTussendoor({ ...basis, niveau: 3 }), false);
+  assert.equal(magTussendoor({ ...basis, vanAlert: true }), false);
+  // Shortly after an alert opened an incident: also not for the next one.
+  assert.equal(magTussendoor({ ...basis, laatsteAlert: NU - ALERT_RUST_MS + 1000 }), false);
+  assert.equal(magTussendoor({ ...basis, laatsteAlert: NU - ALERT_RUST_MS }), true);
+});
+
+test('at most one per five minutes and three a day', () => {
+  assert.equal(TUSSENDOOR_PAUZE_MS, 5 * MIN);
+  assert.equal(TUSSENDOOR_PER_DAG, 3);
+  assert.equal(magTussendoor({ ...basis, getoond: [NU - 4 * MIN] }), false);
+  assert.equal(magTussendoor({ ...basis, getoond: [NU - 5 * MIN] }), true);
+  const drie = [NU - 3 * 60 * MIN, NU - 2 * 60 * MIN, NU - 60 * MIN];
+  assert.equal(magTussendoor({ ...basis, getoond: drie }), false);
+  // A day later the oldest no longer counts.
+  assert.equal(magTussendoor({ ...basis, getoond: [NU - 25 * 60 * MIN, ...drie.slice(1)] }), true);
+});
+
+test('the stored list keeps only the last 24 hours', () => {
+  assert.deepEqual(bewaarGetoond([NU - 25 * 60 * MIN, NU - 60 * MIN], NU), [NU - 60 * MIN, NU]);
 });

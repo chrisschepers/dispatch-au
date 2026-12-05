@@ -37,8 +37,7 @@ import { Icoon } from '../components/Icoon';
 import { DienstChip } from '../components/DienstChip';
 import { useInhoudMaat } from '../inhoudMaat';
 import { PUSH_BESCHIKBAAR } from '../pushBeschikbaar';
-import { Reclame } from '../components/Reclame';
-import { reclameNa } from '../reclameRegels';
+import { VasteBanner } from '../components/VasteBanner';
 
 type Nav = NativeStackNavigationProp<{ Detail: { melding: Melding }; Zoeken: undefined }>;
 
@@ -244,14 +243,6 @@ export default function BuurtScreen() {
     }
     return groepen;
   }, [zichtbaar]);
-
-  // Free version: an ad after every eighth incident, never next to a Watch
-  // and Act or Emergency Warning (reclameRegels.ts). Premium sees none:
-  // <Reclame> then renders nothing.
-  const reclameNaId = useMemo(
-    () => reclameNa(zichtbaar, (r) => niveauVan(r.m), (r) => r.m.id),
-    [zichtbaar],
-  );
 
   /**
    * De kop scrollt mee met de lijst in plaats van er vast boven te staan
@@ -459,12 +450,12 @@ export default function BuurtScreen() {
           </View>
         )}
         renderItem={({ item }) => (
-          <>
-            <MeldingRij m={item.m} km={item.km} onPress={() => navigation.navigate('Detail', { melding: item.m })} />
-            {reclameNaId.has(item.m.id) && <Reclame plek="lijst" />}
-          </>
+          <MeldingRij m={item.m} km={item.km} onPress={() => navigation.navigate('Detail', { melding: item.m })} />
         )}
       />
+      {/* Free version: one fixed banner above the tab bar (05-12, like P2000);
+          nothing for Premium. */}
+      <VasteBanner />
     </SafeAreaView>
   );
 }

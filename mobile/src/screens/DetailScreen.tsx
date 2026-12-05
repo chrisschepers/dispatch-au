@@ -20,6 +20,7 @@ import {
 } from '../api';
 import { afstandKm } from '../afstand';
 import { misschienVragen } from '../recensie';
+import { misschienTussendoor } from '../tussendoor';
 import { LookAround } from '../../modules/look-around';
 import { useInstellingen } from '../instellingen';
 import { bepaalPlekSnel } from '../locatie';
@@ -116,11 +117,24 @@ export default function DetailScreen() {
   // kaart heen die je net opende.
   // In de stapel van Buurt of Zoeken blijft Detail staan (alleen het tabblad
   // wisselt); kom je terug, dan telt een gewone terug weer.
+  //
+  // Komt de vraag niet, dan is het hetzelfde rustmoment voor een
+  // schermvullende advertentie in de gratis versie (tussendoor.ts, 05-12).
+  // Nooit na een waarschuwing of een melding uit een push: dat beslist
+  // magTussendoor met het niveau en vanAlert van deze melding.
   const naarKaart = useRef(false);
+  const vertrek = useRef({ niveau: niveauVan(begin), vanAlert: vanAlert === true, premium });
+  vertrek.current = { niveau: niveauVan(melding), vanAlert: vanAlert === true, premium };
   useEffect(() => navigation.addListener('focus', () => { naarKaart.current = false; }), [navigation]);
   useEffect(() => () => {
     if (naarKaart.current) return;
-    setTimeout(() => { void misschienVragen(); }, 700);
+    const bij = vertrek.current;
+    setTimeout(() => {
+      void (async () => {
+        if (await misschienVragen()) return;
+        await misschienTussendoor(bij);
+      })();
+    }, 700);
   }, []);
 
   useEffect(() => {

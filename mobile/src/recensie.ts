@@ -37,17 +37,27 @@ export async function telOpening(): Promise<void> {
   schrijf({ ...s, keren: s.keren + 1 });
 }
 
-/** Na het bekijken van een melding: vraag het als het er de tijd voor is. */
-export async function misschienVragen(): Promise<void> {
+/** Hoe vaak de app tot nu toe is gestart, deze keer meegeteld (tussendoor.ts). */
+export async function aantalOpeningen(): Promise<number> {
+  return (await lees()).keren;
+}
+
+/**
+ * Na het bekijken van een melding: vraag het als het er de tijd voor is.
+ * Geeft true als de vraag kwam; dan geen schermvullende advertentie erbij
+ * (DetailScreen).
+ */
+export async function misschienVragen(): Promise<boolean> {
   const s = await lees();
   const nu = Date.now();
-  if (!magVragen(s, nu)) return;
+  if (!magVragen(s, nu)) return false;
   schrijf({ ...s, gevraagd: nu });
   Alert.alert(VRAAG.titel, VRAAG.tekst, [
     { text: VRAAG.later, style: 'cancel' },
     { text: VRAAG.feedback, onPress: () => { void stuurFeedback(); } },
     { text: VRAAG.beoordelen, onPress: () => { void openRecensiePagina(); } },
   ], { cancelable: true });
+  return true;
 }
 
 /** Een mail aan Chris, met versie en toestel erbij. */

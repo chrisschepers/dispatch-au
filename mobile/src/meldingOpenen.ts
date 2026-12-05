@@ -17,6 +17,14 @@ import { doelVoorMelding } from './navigatieKeuze';
 
 export const navRef = createNavigationContainerRef<TabParams>();
 
+/**
+ * When an alert last opened an incident (ms), or null. Read by tussendoor.ts:
+ * no full-screen ad shortly after someone tapped an alert, also not for the
+ * next incident they look at (reclameRegels.ts, ALERT_RUST_MS).
+ */
+let laatsteAlert: number | null = null;
+export function laatsteAlertOpen(): number | null { return laatsteAlert; }
+
 /** Tikken kan binnenkomen vóórdat de navigatie klaar is; dan even wachten. */
 async function wachtOpNavigatie(maxMs = 5000): Promise<boolean> {
   const eind = Date.now() + maxMs;
@@ -28,6 +36,7 @@ async function wachtOpNavigatie(maxMs = 5000): Promise<boolean> {
 }
 
 async function openMelding(messageId: string): Promise<void> {
+  laatsteAlert = Date.now();
   if (!(await wachtOpNavigatie())) return;
   try {
     const melding = await haalMelding(messageId);
