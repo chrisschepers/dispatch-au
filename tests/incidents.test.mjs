@@ -200,7 +200,7 @@ void test('classification preserves planned burns, hazmat and unknown types', ()
   assert.equal(categoryFor('Tree Down', 'Tree Down'), 'storm');
 });
 
-test('VIC raw line, warning text and size (05-12-2026)', () => {
+void test('VIC raw line, warning text and size (05-12-2026)', () => {
   const feed = normalizeFeed({
     type: 'FeatureCollection',
     properties: { lastUpdated: new Date().toISOString() },
