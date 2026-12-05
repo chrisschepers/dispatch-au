@@ -146,6 +146,34 @@ void test('a place is found where a place stands, and never from an ordinary wor
   assert.equal(name('Fire in Triabunna', null), 'Triabunna');
 });
 
+void test('road incidents the way news sites write them (05-12-2026)', () => {
+  for (const title of [
+    '77yo man dead after being struck by tram in Adelaide',
+    'Police swarm Perth\'s Hyde Park after car driven into lake',
+    'School bus driver killed after rock smashes through windscreen in Donnybrook, Melbourne',
+    'School bus driver fatally struck by rock in Melbourne\'s north',
+    'Erratic driver mounts footpath and ploughs toward pedestrians in Launceston',
+    'Cyclist seriously injured on Pacific Highway',
+    'Man dies after truck rollover near Yass',
+  ])
+    assert.equal(classify({ title }), 'crash', title);
+  // An emergency category next to a court one: the crash counts.
+  assert.equal(
+    classify({ title: 'Driver mounts kerb outside cafe', categories: ['Courts and Crime', 'Road Incidents'] }),
+    'crash',
+  );
+  // Court news about a crash stays out; so do road policy and car culture.
+  for (const title of [
+    'Teen charged over crash that killed pregnant woman',
+    'High Court rejects bus driver\'s bid to appeal deadly Hunter crash sentence',
+    'Federal government extends freeze on heavy vehicle road user charge',
+    'National Gallery exhibition for car fanatics explores automotive culture',
+    'Council says city has car parks, drivers just don\'t know where to find them',
+  ])
+    assert.equal(classify({ title }), null, title);
+  assert.equal(classify({ title: 'Judge hears case', categories: ['Courts'] }), null);
+});
+
 void test('a neighbouring state and the islands (05-12-2026)', () => {
   const where = (title, summary, feed) => locate({ title, summary }, feed, index);
   // ABC Canberra about Yass in NSW: the place and its state.
