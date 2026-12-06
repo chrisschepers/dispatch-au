@@ -93,6 +93,48 @@ export function spoorRegio(punten: readonly Plek[], minDelta = 0.02): SpoorRegio
   };
 }
 
+/**
+ * Het kaartbeeld waarin het spoor in de strook boven een blad valt (06-12):
+ * na een tik op een toestel bedekt het blad de onderste `blad` (0..1) van
+ * het scherm, en bovenin staat de filterpil (`boven`, in punten). Het spoor
+ * komt midden in de strook daartussen, met wat lucht. Zelf gerekend in
+ * plaats van fitToCoordinates met edgePadding: dat zoomde op iOS veel te
+ * ver uit. Null zonder punten.
+ */
+export function spoorBovenBlad(
+  punten: readonly Plek[],
+  scherm: { breedte: number; hoogte: number; boven: number; blad: number },
+  minDelta = 0.03,
+): SpoorRegio | null {
+  const geldig = punten.filter((p) => plekVan(p.lat, p.lon) != null);
+  if (geldig.length === 0 || scherm.breedte <= 0 || scherm.hoogte <= 0) return null;
+  let minLat = 90, maxLat = -90, minLon = 180, maxLon = -180;
+  for (const p of geldig) {
+    minLat = Math.min(minLat, p.lat); maxLat = Math.max(maxLat, p.lat);
+    minLon = Math.min(minLon, p.lon); maxLon = Math.max(maxLon, p.lon);
+  }
+  const { breedte, hoogte } = scherm;
+  const onder = hoogte * (1 - Math.min(0.9, Math.max(0, scherm.blad)));
+  const boven = Math.min(Math.max(0, scherm.boven), onder - 40);
+  const strook = onder - boven;
+  const midLat = (minLat + maxLat) / 2;
+  const cos = Math.max(0.2, Math.cos((midLat * Math.PI) / 180));
+  // Hoog genoeg voor het spoor in de strook, breed genoeg voor het scherm.
+  const latDelta = Math.min(120, Math.max(
+    minDelta,
+    ((maxLat - minLat) * 1.3 * hoogte) / strook,
+    ((maxLon - minLon) * 1.3 * cos * hoogte) / breedte,
+  ));
+  // Het midden van het spoor op het midden van de strook, niet van het scherm.
+  const strookMidden = (boven + onder) / 2 / hoogte;
+  return {
+    latitude: midLat - (0.5 - strookMidden) * latDelta,
+    longitude: (minLon + maxLon) / 2,
+    latitudeDelta: latDelta,
+    longitudeDelta: Math.min(120, (latDelta * breedte) / hoogte / cos),
+  };
+}
+
 /** Een geldig ISO-moment, of null. */
 export function alsMoment(v: unknown): string | null {
   return typeof v === 'string' && v.length <= 40 && Number.isFinite(Date.parse(v)) ? v : null;

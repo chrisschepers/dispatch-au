@@ -7,8 +7,8 @@
  * Reddings- en medische toestellen: nooit waar ze landden. De backend geeft
  * alleen "op de basis" of "elders", en na de landing een leeg spoor
  * (`trackHidden`). De app laat het daar niet van afhangen: van zo'n toestel
- * bewaart parseVluchten alleen het spoor van de vlucht die nog loopt, wat er
- * ook binnenkomt.
+ * bewaart parseVluchten alleen de staart van de vlucht die nog loopt (het
+ * laatste half uur, niet de startplek), wat er ook binnenkomt.
  */
 import {
   alsMoment, parseSpoor, duurTekst, minutenTussen, klok, type SpoorPunt,
@@ -16,6 +16,24 @@ import {
 import {
   GROEP_VAN_ROL, parseToestel, parseToestand, type Toestel, type VliegRol, type VliegToestand,
 } from './vliegtuigData.ts';
+
+/** Zoveel minuten spoor houdt een reddings- of medisch toestel dat nog vliegt. */
+export const STAART_MIN = 30;
+/** En de eerste minuten na de start vallen weg: de lijn begint niet op de startplek. */
+export const NA_START_MIN = 3;
+
+/**
+ * Het stuk spoor dat van een reddings- of medische vlucht in beeld mag: de
+ * laatste STAART_MIN minuten, zonder de eerste NA_START_MIN minuten na de
+ * start. Punten zonder tijd vallen weg, want die zijn niet te plaatsen.
+ */
+export function staart(spoor: readonly SpoorPunt[], startedAt: string | null): SpoorPunt[] {
+  const laatste = spoor.length ? spoor[spoor.length - 1]!.t : 0;
+  if (!laatste) return [];
+  const start = startedAt ? Date.parse(startedAt) / 1000 : NaN;
+  const vanaf = Math.max(laatste - STAART_MIN * 60, Number.isFinite(start) ? start + NA_START_MIN * 60 : 0);
+  return spoor.filter((p) => p.t > 0 && p.t >= vanaf);
+}
 
 const tekst = (v: unknown, max = 120): string | null =>
   typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null;
@@ -132,10 +150,10 @@ export function parseVluchten(json: unknown): Vluchten | null {
     // Reddings- en medische vluchten: alleen het spoor van de vlucht die nog
     // loopt. Zodra hij geland of uit beeld is, eindigt het spoor waar hij
     // neerkwam, en dat tonen we nooit, ook niet als de backend het meestuurt.
-    // Ook de lopende vlucht (besluit 13-11): het eerste punt van het spoor is
-    // de startplek, en na een landing elders is dat juist die plek (het
-    // ziekenhuis, het ongeval). Het toestel zelf staat wel live op de kaart.
-    const verborgen = a.trackHidden === true || geheim;
+    // Van de lopende vlucht alleen de staart (06-12, wens Chris: zien waar
+    // hij geweest is): het laatste half uur, zonder de startplek, want na een
+    // landing elders is dat juist die plek (het ziekenhuis, het ongeval).
+    const verborgen = a.trackHidden === true || (geheim && state !== 'airborne');
     const branden: VluchtBrand[] = [];
     if (blust && Array.isArray(a.fires)) {
       for (const f of a.fires.slice(0, 20)) {
@@ -158,7 +176,9 @@ export function parseVluchten(json: unknown): Vluchten | null {
       takeoffSeen: a.takeoffSeen !== false,
       endedAt: alsMoment(a.endedAt),
       lastSeenAt: alsMoment(a.lastSeenAt),
-      spoor: verborgen ? [] : parseSpoor(a.track, 't-lat-lon'),
+      spoor: verborgen ? []
+        : geheim ? staart(parseSpoor(a.track, 't-lat-lon'), startedAt)
+        : parseSpoor(a.track, 't-lat-lon'),
       branden,
       landing: geheim && (a.landing === 'base' || a.landing === 'elsewhere') ? a.landing : null,
     });
@@ -209,4 +229,14 @@ export function vluchtAfloop(v: Pick<Vlucht, 'state' | 'landing' | 'takeoffSeen'
 /** Heeft deze vlucht een spoor dat op de kaart kan? Twee punten is het minste voor een lijn. */
 export function heeftSpoor(v: Pick<Vlucht, 'spoor'>): boolean {
   return v.spoor.length >= 2;
+}
+
+/**
+ * Het spoor dat na een tik op een toestel als stippellijn op de grote kaart
+ * komt (06-12): de vlucht die nu loopt. Geland of niets te tonen: leeg. Wat
+ * van een reddings- of medisch toestel mag, heeft parseVluchten al bepaald.
+ */
+export function kaartSpoor(v: Pick<Vluchten, 'vluchten'> | null): SpoorPunt[] {
+  const lopend = v?.vluchten.find((f) => f.state === 'airborne') ?? null;
+  return lopend && heeftSpoor(lopend) ? lopend.spoor : [];
 }

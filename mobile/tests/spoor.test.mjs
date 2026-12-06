@@ -93,3 +93,23 @@ test('durations and ages in plain words', () => {
   assert.equal(alsMoment('gisteren'), null);
   assert.equal(alsMoment('2026-11-13T10:00:00Z'), '2026-11-13T10:00:00Z');
 });
+
+test('spoorBovenBlad: the trail lands in the strip above the sheet, not zoomed out', async () => {
+  const { spoorBovenBlad } = await import('../src/spoor.ts');
+  // Een heli van Williamtown naar Newcastle, ±35 km.
+  const spoor = [{ lat: -32.65, lon: 151.95 }, { lat: -32.8, lon: 151.85 }, { lat: -32.92, lon: 151.69 }];
+  const scherm = { breedte: 402, hoogte: 874, boven: 110, blad: 0.6 };
+  const r = spoorBovenBlad(spoor, scherm);
+  // Hoog genoeg: het spoor (0.27°) past in de strook van 240 van de 874 punten.
+  assert.ok(r.latitudeDelta >= 0.27 * 874 / 240, String(r.latitudeDelta));
+  assert.ok(r.latitudeDelta < 2, String(r.latitudeDelta)); // niet half Nieuw-Zuid-Wales
+  // Beide uiteinden vallen op het scherm boven het blad.
+  const y = (lat) => (0.5 - (lat - r.latitude) / r.latitudeDelta) * 874;
+  for (const p of spoor) {
+    assert.ok(y(p.lat) > 110 && y(p.lat) < 874 * 0.4, `${p.lat} → ${y(p.lat)}`);
+    assert.ok(Math.abs(p.lon - r.longitude) < r.longitudeDelta / 2);
+  }
+  assert.equal(spoorBovenBlad([], scherm), null);
+  // Eén punt: een vast, klein beeld.
+  assert.ok(spoorBovenBlad([{ lat: -33, lon: 151 }], scherm).latitudeDelta >= 0.03);
+});
