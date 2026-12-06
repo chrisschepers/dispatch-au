@@ -14,7 +14,7 @@ import {
   View, Text, StyleSheet, Pressable, Platform, AccessibilityInfo, AppState, ActivityIndicator,
   useWindowDimensions,
 } from 'react-native';
-import MapView, { Marker, Polygon, type Region } from 'react-native-maps';
+import MapView, { Marker, Polygon, Polyline, type Region } from 'react-native-maps';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useIsFocused, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -33,7 +33,10 @@ import { useKaartKeuze } from '../kaartKeuze';
 import { usePremium } from '../premiumPoort';
 import { useLuchtBeeld } from '../vliegtuigen';
 import { inLagen, zonderSignaal, type Vliegtuig } from '../vliegtuigData';
-import { VliegtuigMarker } from '../components/VliegtuigMarker';
+import { VliegtuigMarker, kleurVan } from '../components/VliegtuigMarker';
+import { haalVluchten } from '../vluchten';
+import { kaartSpoor } from '../vluchtData';
+import { spoorBovenBlad, type SpoorPunt } from '../spoor';
 import { useVaartBeeld } from '../vaartuigen';
 import { inWaterLagen, beschikbareWaterLagen, type Vaartuig } from '../vaartuigData';
 import { VaartuigMarker } from '../components/VaartuigMarker';
@@ -191,7 +194,7 @@ function KaartMetMeldingen() {
   // Alleen ophalen en verversen zolang de kaart echt in beeld is: niet onder
   // Detail of een blad, en niet in een ander tabblad.
   const inBeeld = useIsFocused();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   // Bovenrand op Android, voor de knoppenlaag en de kaartpadding. Uit
   // safe-area-context en niet de SafeAreaView van react-native-screens: op
   // Android mag die maar één keer per tabblad (zie androidLaag in
@@ -463,10 +466,71 @@ function KaartMetMeldingen() {
     const t = setTimeout(() => setLuchtHerteken(false), 1200);
     return () => clearTimeout(t);
   }, [luchtSleutel]);
+  // Vliegspoor (06-12, wens Chris, zoals de grote app): tik op een toestel en
+  // waar hij deze vlucht geweest is komt als stippellijn op de kaart. Blijft
+  // staan als het blad dicht gaat; weg bij een tik op de lege kaart, bij een
+  // ander toestel, of als het toestel uit beeld verdwijnt. Reddings- en
+  // medische toestellen alleen het laatste half uur (vluchtData.ts).
+  const [spoorHex, setSpoorHex] = useState<string | null>(null);
+  const [vliegSpoor, setVliegSpoor] = useState<SpoorPunt[]>([]);
+  const spoorGepast = useRef<string | null>(null);
+  const spoorTik = useRef(0);
+  const spoorHexRef = useRef<string | null>(null);
   const openToestel = React.useCallback(
-    (v: Vliegtuig) => navigation.navigate('Vliegtuig', { vliegtuig: v }),
+    (v: Vliegtuig) => {
+      spoorTik.current = Date.now();
+      if (spoorHexRef.current !== v.hex) {
+        spoorHexRef.current = v.hex;
+        spoorGepast.current = null;
+        setVliegSpoor([]);
+        setSpoorHex(v.hex);
+      }
+      navigation.navigate('Vliegtuig', { vliegtuig: v });
+    },
     [navigation],
   );
+  const spoorToestel = spoorHex ? toestellen.find((v) => v.hex === spoorHex) ?? null : null;
+  useEffect(() => {
+    if (!spoorHex || !luchtAan) return;
+    let levend = true;
+    const haal = () => {
+      haalVluchten(spoorHex)
+        .then((v) => { if (levend) setVliegSpoor(kaartSpoor(v)); })
+        .catch(() => {});
+    };
+    haal();
+    // Het spoor groeit mee zolang hij vliegt; de backend bewaart 30 s.
+    const id = setInterval(haal, 30_000);
+    return () => { levend = false; clearInterval(id); };
+  }, [spoorHex, luchtAan]);
+  const spoorLijn = React.useMemo(() => {
+    if (!spoorToestel || vliegSpoor.length < 2) return null;
+    return [
+      ...vliegSpoor.map((p) => ({ latitude: p.lat, longitude: p.lon })),
+      { latitude: spoorToestel.lat, longitude: spoorToestel.lon },
+    ];
+  }, [spoorToestel, vliegSpoor]);
+  // De eerste keer dat het spoor er is: zo inzoomen dat het hele spoor boven
+  // het blad (60 % van het scherm) in beeld staat.
+  useEffect(() => {
+    if (!spoorLijn || !spoorHex || spoorGepast.current === spoorHex) return;
+    spoorGepast.current = spoorHex;
+    const regio = spoorBovenBlad(
+      spoorLijn.map((c) => ({ lat: c.latitude, lon: c.longitude })),
+      { breedte: width, hoogte: height, boven: 110, blad: 0.6 },
+      // Niet dichter dan ±15 km: een heli vliegt er anders meteen uit.
+      0.14,
+    );
+    if (regio) mapRef.current?.animateToRegion(regio, duur(400));
+  }, [spoorLijn, spoorHex, width, height]); // eslint-disable-line react-hooks/exhaustive-deps
+  const wisSpoor = React.useCallback(() => {
+    // De tik op het toestel zelf komt soms ook als kaarttik binnen.
+    if (Date.now() - spoorTik.current < 600) return;
+    spoorHexRef.current = null;
+    spoorGepast.current = null;
+    setSpoorHex(null);
+    setVliegSpoor([]);
+  }, []);
 
   // Vaartuigen (13-11): alleen ophalen als er een waterlaag aan staat en de
   // kaart in beeld is (vaartuigen.ts); elk verzoek telt bij de backend als
@@ -538,6 +602,7 @@ function KaartMetMeldingen() {
         style={StyleSheet.absoluteFill}
         initialRegion={beginRegio}
         onRegionChangeComplete={setRegio}
+        onPress={(e) => { if (e.nativeEvent.action !== 'marker-press') wisSpoor(); }}
         showsUserLocation={inst.volgLocatie}
         // Android: geen eigen mijn-plekknop van Google. Die verschijnt alleen
         // als showsUserLocation aan staat, en precies dan brengt 'My area' je
@@ -657,6 +722,17 @@ function KaartMetMeldingen() {
             onPress={openVaartuig}
           />
         ))}
+        {spoorLijn && spoorToestel ? (
+          <Polyline
+            coordinates={spoorLijn}
+            strokeColor={kleurVan(spoorToestel)}
+            strokeWidth={3}
+            lineDashPattern={[6, 6]}
+            lineCap="round"
+            lineJoin="round"
+            zIndex={2}
+          />
+        ) : null}
         {toestellen.map((v) => (
           <VliegtuigMarker
             key={`lucht-${v.hex}`}

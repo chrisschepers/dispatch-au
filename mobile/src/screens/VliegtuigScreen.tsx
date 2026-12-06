@@ -10,8 +10,10 @@
  * het spoor van die vlucht).
  *
  * Reddings- en medische toestellen: nooit waar ze landden. Alleen "At base"
- * of "Landed away from base", en alleen het spoor van een vlucht die nog
- * loopt (vluchtData.ts). Politie heeft geen vluchten.
+ * of "Landed away from base", en van een vlucht die nog loopt alleen het
+ * laatste half uur, zonder de startplek (vluchtData.ts). Politie heeft geen
+ * vluchten. Hetzelfde spoor staat sinds 06-12 als stippellijn op de grote
+ * kaart (KaartScreen).
  */
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   parseVluchten, parseBrandToestellen, toestandTekst, vluchtAfloop, vluchtDuur, heeftSpoor, grootLabel,
-  landingGeheim, brandToestelStand,
+  landingGeheim, brandToestelStand, staart, kaartSpoor, STAART_MIN,
 } from '../src/vluchtData.ts';
 import { parseLuchtBeeld, parseToestand } from '../src/vliegtuigData.ts';
 
@@ -89,7 +89,8 @@ test('rescue and medical: a finished flight has no track, whatever the backend s
     attribution: 'Aircraft positions: adsb.lol (ODbL).',
   });
   assert.equal(v.state, 'landed_elsewhere');
-  // Ook de lopende vlucht heeft geen spoor: het begint op de startplek.
+  // De lopende vlucht 'a' houdt alleen wat na de eerste 3 minuten kwam; dit
+  // spoor is net na de start, dus er blijft niets over.
   assert.deepEqual(v.vluchten.map((f) => f.spoor.length), [0, 0, 0, 0, 0]);
   assert.deepEqual(v.vluchten.map(heeftSpoor), [false, false, false, false, false]);
   assert.deepEqual(v.vluchten.map((f) => f.landing), [null, 'base', 'elsewhere', null, null]);
@@ -165,4 +166,42 @@ test('aircraft at a fire: firefighting aircraft only, working ones first', () =>
   assert.equal(brandToestelStand({ working: false, lastNear: null }), 'Was here earlier');
   assert.match(bron, /adsb\.lol/);
   for (const v of [null, 'x', {}, { aircraft: 'x' }]) assert.deepEqual(parseBrandToestellen(v).toestellen, []);
+});
+
+test('rescue and medical in the air: only the last half hour, never the take-off spot', () => {
+  const start = Date.parse('2026-12-06T04:00:00Z') / 1000;
+  // Elke minuut een punt, 50 minuten lang.
+  const lang = Array.from({ length: 51 }, (_, i) => [start + i * 60, -33.9 - i * 0.01, 151.2, 1500]);
+  const startedAt = '2026-12-06T04:00:00.000Z';
+  const heli = parseVluchten({
+    aircraft: toestel({ role: 'rescue', rotor: true }),
+    flights: [
+      vlucht({ id: 'nu', state: 'airborne', startedAt, track: lang }),
+      vlucht({ id: 'oud', state: 'landed', startedAt, endedAt: '2026-12-06T05:00:00Z', track: lang, trackHidden: false }),
+    ],
+  });
+  const [nu, oud] = heli.vluchten;
+  assert.equal(nu.spoor.length, STAART_MIN + 1); // minuut 20 t/m 50
+  assert.equal(nu.spoor[0].t, start + 20 * 60);
+  assert.equal(nu.spoor.at(-1).t, start + 50 * 60);
+  assert.deepEqual(oud.spoor, []); // landed: nothing, ever
+  assert.deepEqual(kaartSpoor(heli), nu.spoor);
+
+  // Kort in de lucht: de eerste 3 minuten (de startplek) vallen weg.
+  const kort = staart(lang.slice(0, 11).map(([t, lat, lon]) => ({ t, lat, lon })), startedAt);
+  assert.deepEqual(kort.map((p) => (p.t - start) / 60), [3, 4, 5, 6, 7, 8, 9, 10]);
+  // Zonder tijden is er niets veilig te knippen.
+  assert.deepEqual(staart([{ t: 0, lat: -33, lon: 151 }, { t: 0, lat: -33.1, lon: 151 }], startedAt), []);
+});
+
+test('the map trail: the flight in the air now, whole for firefighting aircraft', () => {
+  const b = parseVluchten({
+    aircraft: bommenwerper(),
+    flights: [vlucht({ id: 'x', state: 'airborne' }), vlucht({ id: 'y', state: 'landed', endedAt: '2026-11-13T09:00:00Z' })],
+  });
+  assert.equal(kaartSpoor(b).length, 3);
+  // Geland: geen stippellijn.
+  const geland = parseVluchten({ aircraft: bommenwerper(), flights: [vlucht({ state: 'landed', endedAt: '2026-11-13T09:00:00Z' })] });
+  assert.deepEqual(kaartSpoor(geland), []);
+  assert.deepEqual(kaartSpoor(null), []);
 });
