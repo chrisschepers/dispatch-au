@@ -7,7 +7,9 @@
 //   characters) and the address of the picture the feed points to. Never the
 //   article itself: the app opens the link at the source.
 // - Only news about an emergency in Australia: fires, floods, storms, road
-//   crashes, rescues (classify). Sport, courts and politics are left out.
+//   crashes, rescues and other call-outs for fire crews (classify). Sport,
+//   courts, politics, weather without a call-out and e-scooter crashes are
+//   left out (wanted).
 // - Where the text names a place we know (au-places.json) the item gets that
 //   place, so the app can show what is in your state.
 // - An incident from our own feeds goes under the item only when it is
@@ -169,7 +171,7 @@ export function parseRss(xml) {
 const KINDS = [
   [
     'fire',
-    /\b(?:bush ?fires?|grass ?fires?|scrub fires?|house fires?|factory fires?|fires?|blazes?|firefighters?|fire ?crews?|fire ban|burnt? out|burning|ablaze|alight|inferno)\b/i,
+    /\b(?:bush ?fires?|grass ?fires?|scrub fires?|house fires?|factory fires?|fires?|blazes?|firefighters?|fire ?(?:crews?|trucks?|fighters?|brigades?)|fire ban|burnt? out|burning|ablaze|alight|inferno|Fire and Rescue|FRNSW|RFS|CFA|CFS|MFS|DFES|QFES|QFD|Tasmania Fire Service|TFS)\b/i,
   ],
   [
     'flood',
@@ -189,22 +191,24 @@ const KINDS = [
   ],
   [
     'rescue',
-    /\b(?:rescue[ds]?|winched|airlifted|drown(?:s|ed|ing)?|capsiz\w+|swept (?:away|out)|search and rescue|missing (?:hiker|bushwalker|swimmer|diver|snorkeller|surfer|fisherman|rock fisher|jet[- ]?skier|kayaker|boatie|sailor|climber))\b/i,
+    // Technical rescue (wish Chris 07-12: "brandweer inzetten, THV"): trapped,
+    // pinned, cut free. After 'crash' in this list, so a crash stays a crash.
+    /\b(?:rescue[ds]?|winched|airlifted|trapped|pinned|cut free|freed from|extricat\w+|jaws of life|drown(?:s|ed|ing)?|capsiz\w+|swept (?:away|out)|search and rescue|missing (?:hiker|bushwalker|swimmer|diver|snorkeller|surfer|fisherman|rock fisher|jet[- ]?skier|kayaker|boatie|sailor|climber))\b/i,
   ],
   [
     'other',
-    /\b(?:explosions?|gas leak|chemical spill|hazmat|evacuat\w+|emergency warning|watch and act|earthquake|landslides?|landslip|shark attack|sinkhole|building collapse)\b/i,
+    /\b(?:explosions?|gas leaks?|chemical spill|hazmat|ammonia leak|carbon monoxide|tree (?:falls|fell|crashed|crashes) (?:on|onto|through)|roof collapse|trench collapse|evacuat\w+|emergency warning|watch and act|earthquake|landslides?|landslip|shark attack|sinkhole|building collapse)\b/i,
   ],
 ];
 
 // Words that look like an emergency but are not one.
 const FIGURATIVE =
-  /\b(?:under fire|comes? under fire|fire sale|fired|firing|fires? back|fire up|on fire with|ceasefire|gunfire|opens? fire|opened fire|fire power|firepower|storms? (?:out|into|home|to (?:victory|a win)|back)|storm of|flood of|floods of|crash course|crash(?:es|ed)? out|market crash|price crash|crash diet|to the rescue of|rescue (?:package|deal|plan)|rescued? (?:cat|dog|puppy|kitten|koala|kangaroo|wombat|animal|pet|wildlife|horse|greyhound)s?|burning (?:question|issue)|search for (?:answers|meaning|a (?:new|coach|home|buyer)))\b/i;
+  /\b(?:under fire|comes? under fire|fire sale|fired|firing|fires? back|fire up|on fire with|ceasefire|gunfire|opens? fire|opened fire|fire power|firepower|storms? (?:out|into|home|to (?:victory|a win)|back)|storm of|flood of|floods of|crash course|crash(?:es|ed)? out|market crash|price crash|crash diet|to the rescue of|rescue (?:package|deal|plan)|rescued? (?:cat|dog|puppy|kitten|koala|kangaroo|wombat|animal|pet|wildlife|horse|greyhound)s?|burning (?:question|issue)|there'?s no fire|no fire at|search for (?:answers|meaning|a (?:new|coach|home|buyer)))\b/i;
 const SPORT =
   /\b(?:Melbourne Storm|Brisbane Heat|Sydney Thunder|Adelaide Strikers|Perth Scorchers|Sydney Flames|Southside Flyers|Perth Wildcats|Brisbane Bullets|NRL|NRLW|AFL|AFLW|A-League|Big Bash|BBL|WBBL|Ashes|Test match|cricket|grand final|premiership|Wallabies|Matildas|Socceroos|Supercars|Formula 1|F1|MotoGP|Bathurst 1000|Grand Prix|golf|tennis|rugby|netball|basketball|qualifying|podium|lap \d+)\b/i;
 // Aftermath in court or in politics: news about an emergency, not the emergency.
 const AFTERMATH =
-  /\b(?:charged|charges?|court|jailed|sentenced|sentence|appeal|accused|allegedly|arson|arsonist|pleads?|pleaded|trial|inquest|coroner|royal commission|inquiry|insurance|payout|compensation|lawsuit|sues?|class action|anniversary|(?:days|weeks|months|years?) (?:on|after|since)|decades? (?:on|after)|memorial|speaks? out|grieving|mourns?|tributes?|funeral|fundraiser|inspires?|documentary|recovery|rebuild\w*|election|budget|funding|review finds|report finds)\b/i;
+  /\b(?:charged|charges?|court|jailed|sentenced|sentence|appeal|accused|allegedly|arson|arsonist|pleads?|pleaded|trial|verdict|evidence|magistrates?|jury|guilty|hearing|testif\w+|alleged (?:assault|attack|murder|stabbing)|assault|inquest|coroner|royal commission|inquiry|insurance|payout|compensation|lawsuit|sues?|class action|anniversary|(?:days|weeks|months|years?) (?:on|after|since)|decades? (?:on|after)|memorial|speaks? out|grieving|mourns?|tributes?|funeral|fundraiser|inspires?|documentary|recovery|rebuild\w*|election|budget|funding|review finds|report finds)\b/i;
 const ABROAD =
   /\b(?:China|Chinese|US|U\.S\.|America|American|Texas|California|Florida|Hawaii|Canada|Canadian|UK|Britain|British|England|London|France|French|Germany|Spain|Italy|Greece|Turkey|India|Indian|Pakistan|Indonesia|Indonesian|Bali|Japan|Japanese|Korea|Philippines|Vietnam|Thailand|Malaysia|Singapore|Hong Kong|Taiwan|PNG|Papua New Guinea|Fiji|Vanuatu|Samoa|Tonga|New Zealand|NZ|Auckland|Gaza|Israel|Israeli|Iran|Lebanon|Syria|Ukraine|Ukrainian|Russia|Russian|Brazil|Mexico|Chile|Argentina|Peru|Nepal|Bangladesh|Sri Lanka|Afghanistan|Iraq|Yemen|Egypt|Portugal|Switzerland|Ireland|Scotland|Myanmar|Cambodia|Solomon Islands|Timor|Africa|Nigeria|Sudan|Kenya|Europe|European)\b/;
 const MONEY =
@@ -213,6 +217,35 @@ const OUT_CATEGORIES =
   /^(?:sport|cricket|golf|tennis|rugby|soccer|australian football league|nrl|business|economics and finance|stock market|arts|entertainment|television|film|music|world politics|unrest, conflict and war|federal government|federal parliament|courts|homicide|domestic violence|opinion|lifestyle|travel|real estate)\b/i;
 const IN_CATEGORIES =
   /bushfires?|^fires?$|floods?|storms?|cyclones?|disasters|emergency incidents|road accidents|road incidents|road crash(?:es)?|accidents and emergency|missing person|search and rescue|rescue/i;
+
+// Wish Chris 07-12-2026: the tab is about fires, road crashes and other
+// call-outs for fire crews, "brandweer inzet moet veel uitmaken". Not about
+// the story beside it: people telling it afterwards, the family, a campaign,
+// a new camera, the season ahead, a list of black spots.
+const BESIDE =
+  /\b(?:recounts?|relives?|reveals?|tells? of|describes?|the moment|named as|identified as|remembered|family of|praying|heartbreaking|final (?:post|words|moments)|Instagram|comes? forward|join forces|calls? for|renews? calls?|law|campaign|union|govt|government|minister|premier|indictment|warning as|tops? .{0,40}list|black ?spots?|road toll|statistics|figures|data shows|study|survey|early warning system|system|cameras?|detection|technology|what to know|how to|tips|season|threat|risk|forecast|expected|on (?:the )?horizon|outlook)\b/i;
+// Weather alone is not a call-out: storms and floods only with crews,
+// damage or people in trouble ("without power as Perth swelters" is out).
+const DEPLOYED =
+  /\b(?:SES|firefighters?|fire crews?|crews|emergency services|rescue\w*|evacuat\w+|trapped|stranded|swept|cut off|calls? for help|damage\w*|destroy\w*|trees? (?:down|fell|falls|uprooted|toppled)|roofs?|homes? (?:flooded|inundated)|flooded|floodwaters?|flash flood\w*|inundated|river peaks?|emergency warning|watch and act|dead|dies|died|killed|missing)\b/i;
+// E-scooter crashes: not needed (Chris 07-12). An e-scooter battery fire is
+// a fire and stays.
+const ESCOOTER = /\be-?scooters?\b/i;
+
+/**
+ * False when an item of this kind is not what the tab is about, although
+ * the words fit: the story beside the emergency, weather without a call-out,
+ * an e-scooter crash. Also run over stored items, so a rule added later
+ * takes old items out of the tab too.
+ */
+export function wanted(kind, title) {
+  const head = String(title ?? '');
+  if (BESIDE.test(head) || AFTERMATH.test(head)) return false;
+  if (/\b(?:there'?s no fire|no fire at|dingo|pup'?s)\b/i.test(head)) return false;
+  if ((kind === 'storm' || kind === 'flood') && !DEPLOYED.test(head)) return false;
+  if (kind === 'crash' && ESCOOTER.test(head)) return false;
+  return true;
+}
 
 /**
  * The kind of emergency an item is about ('fire', 'flood', 'storm', 'crash',
@@ -233,11 +266,9 @@ export function classify({ title, summary = '', categories = [] }) {
   // The headline decides; the summary only when the feed's own categories
   // already say it is about an emergency.
   const clean = (s) => s.replace(new RegExp(FIGURATIVE.source, 'gi'), ' ');
-  for (const [kind, re] of KINDS) if (re.test(clean(head))) return kind;
-  if (tagged) {
-    for (const [kind, re] of KINDS) if (re.test(clean(summary))) return kind;
-  }
-  return null;
+  const pick = (s) => KINDS.find(([, re]) => re.test(clean(s)))?.[0] ?? null;
+  const kind = pick(head) ?? (tagged ? pick(summary) : null);
+  return kind && wanted(kind, head) ? kind : null;
 }
 
 // --- where is it? -----------------------------------------------------------
@@ -669,7 +700,7 @@ export class MediaNews {
   list(now = Date.now()) {
     if (this.cache && now - this.cache.at < 60_000) return this.cache.body;
     const rows = this.q.latest.all(new Date(now - KEEP_MS).toISOString(), 300);
-    const items = rows.map((n) => ({
+    const items = rows.filter((n) => wanted(n.kind, n.title)).map((n) => ({
       id: n.id,
       title: n.title,
       summary: n.summary,
