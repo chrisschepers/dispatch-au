@@ -6,6 +6,7 @@ import { PlaceIndex } from '../places.mjs';
 import {
   MediaNews,
   classify,
+  wanted,
   oneCardPerStory,
   sameStory,
   locate,
@@ -85,7 +86,10 @@ void test('only news about an emergency passes, by kind', () => {
   assert.equal(kind('Bushfire burning near Triabunna sparks ‘Watch and Act’ warning'), 'fire');
   assert.equal(kind('Tasmanian firefighters battle blaze on east coast'), 'fire');
   assert.equal(kind('Homes flooded as river peaks in Lismore'), 'flood');
-  assert.equal(kind('Severe storm warning issued for Tasmania’s east coast'), 'storm');
+  assert.equal(kind('SES crews called to storm damage on Tasmania’s east coast'), 'storm');
+  assert.equal(kind('Truck driver trapped after Burnie crash blocks Old Surrey Road'), 'crash');
+  assert.equal(kind('Driver cut free after car hits tree in Ballarat'), 'rescue');
+  assert.equal(kind('Tyalgum: Rural Fire Service volunteer killed as fire truck rolls'), 'fire');
   assert.equal(kind('Man dies after truck rollover near Yass'), 'crash');
   assert.equal(kind('Missing jet skier found off Rottnest Island'), 'rescue');
   assert.equal(kind('Residents evacuated after gas leak in Richmond'), 'other');
@@ -95,6 +99,33 @@ void test('only news about an emergency passes, by kind', () => {
     kind('Teen found safe', { summary: 'He was rescued at sea.', categories: ['Search and Rescue'] }),
     'rescue',
   );
+});
+
+void test('the tab is about fires, crashes and call-outs, not the story beside them (07-12-2026)', () => {
+  for (const title of [
+    'Haydn Thomas Mansell: Verdict in train-crossing fatal collision to be given in February after final evidence',
+    'Breaking: Hundreds of residents without power as Perth swelters, storms on horizon',
+    'Perth and WA weather: Tropical conditions as with thunderstorms expected, heatwave continues above 35C',
+    'Severe storm warning issued for Tasmania’s east coast',
+    'New flood early warning system brings hope to Warmun community',
+    'E-scooter rider dies after hitting gutter in Alphington, Melbourne',
+    'Parents whose unborn baby died in car crash renew call for Zoe\'s Law',
+    'Christmas crash warning as Eastlands tops Tasmania’s list',
+    'Teenager who lost jet ski key in ocean off Rottnest Island recounts rescue',
+    'AI cameras to boost bushfire detection in South West',
+    'What to know as Tasmania heads into bushfire season',
+    'Union says blaze at fire station a \'damning\' indictment of former Vic govt',
+    'Where there’s smoke, there’s no fire at new underground train station',
+    'Victim of horror Narre Warren crash identified as pregnant mother-to-be',
+  ]) {
+    assert.equal(classify({ title }), null, title);
+  }
+  // An e-scooter battery fire is a fire.
+  assert.equal(classify({ title: 'E-scooter battery fire destroys home in Penrith' }), 'fire');
+  // Stored items are checked again when the tab is served.
+  assert.equal(wanted('crash', 'E-scooter rider dies after hitting gutter'), false);
+  assert.equal(wanted('crash', 'Man dies after truck rollover near Yass'), true);
+  assert.equal(wanted('storm', 'Severe storm warning issued for Tasmania’s east coast'), false);
 });
 
 void test('sport, courts, politics, abroad and figures of speech are left out', () => {
@@ -331,7 +362,7 @@ void test('the service stores new items once, links an incident and survives a f
       return feedXml([
         // The same story from another site, and a second one.
         { title: 'Bushfire burning near Triabunna sparks warning', url: 'https://pulse.example/a' },
-        { title: 'Severe storm warning issued for Tasmania’s east coast', url: 'https://pulse.example/s' },
+        { title: 'SES crews called to storm damage on Tasmania’s east coast', url: 'https://pulse.example/s' },
       ]);
     if (url.includes('7news')) return new Error('down');
     return feedXml([]);
