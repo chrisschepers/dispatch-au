@@ -91,7 +91,9 @@ void test('only news about an emergency passes, by kind', () => {
   assert.equal(kind('Driver cut free after car hits tree in Ballarat'), 'rescue');
   assert.equal(kind('Tyalgum: Rural Fire Service volunteer killed as fire truck rolls'), 'fire');
   assert.equal(kind('Man dies after truck rollover near Yass'), 'crash');
-  assert.equal(kind('Missing jet skier found off Rottnest Island'), 'rescue');
+  // A water search without a vehicle is not for fire crews (Chris 08-12-2026).
+  assert.equal(kind('Missing jet skier found off Rottnest Island'), null);
+  assert.equal(kind('Man winched from cliff ledge at Kiama'), 'rescue');
   assert.equal(kind('Residents evacuated after gas leak in Richmond'), 'other');
   // The summary counts only when the feed tags the item as an emergency.
   assert.equal(kind('Teen found safe', { summary: 'He was rescued at sea.' }), null);
@@ -180,20 +182,34 @@ void test('a place is found where a place stands, and never from an ordinary wor
 });
 
 void test('road incidents the way news sites write them (05-12-2026)', () => {
+  // Since 08-12-2026 a crash only counts when crews had work there: a car in
+  // a lake, a rollover, someone trapped, a vehicle on fire.
+  for (const title of [
+    'Police swarm Perth\'s Hyde Park after car driven into lake',
+    'Man dies after truck rollover near Yass',
+    'Truck driver trapped after Burnie crash blocks Old Surrey Road',
+    'Serious crash triggers major emergency response as main roads are shut',
+  ])
+    assert.equal(classify({ title }), 'crash', title);
+  // The same words without work for fire crews: out.
   for (const title of [
     '77yo man dead after being struck by tram in Adelaide',
-    'Police swarm Perth\'s Hyde Park after car driven into lake',
-    'School bus driver killed after rock smashes through windscreen in Donnybrook, Melbourne',
     'School bus driver fatally struck by rock in Melbourne\'s north',
     'Erratic driver mounts footpath and ploughs toward pedestrians in Launceston',
     'Cyclist seriously injured on Pacific Highway',
-    'Man dies after truck rollover near Yass',
+    'Woman injured after van crashes into parked vehicles',
+    'Motorcyclist, 35, dies in motorcycle crash at Sandford',
   ])
-    assert.equal(classify({ title }), 'crash', title);
-  // An emergency category next to a court one: the crash counts.
+    assert.equal(classify({ title }), null, title);
+  // The summary may name the crews.
+  assert.equal(
+    classify({ title: 'Two hurt in crash on Bass Highway', summary: 'Firefighters cut one person free from the wreck.' }),
+    'crash',
+  );
+  // An emergency category next to a court one does not make it crew work.
   assert.equal(
     classify({ title: 'Driver mounts kerb outside cafe', categories: ['Courts and Crime', 'Road Incidents'] }),
-    'crash',
+    null,
   );
   // Court news about a crash stays out; so do road policy and car culture.
   for (const title of [
@@ -468,4 +484,53 @@ void test('one card per story from many sites (audit 05-12-2026)', () => {
   );
   // More than two days apart: a new story.
   assert.equal(sameStory(it('x', 'Rock kills bus driver Donnybrook', 1), it('y', 'Rock kills bus driver Donnybrook', 60)), false);
+});
+
+void test('only what fire and rescue crews turn out for (Chris 08-12-2026)', () => {
+  // The tab that morning: none of it was about fire crews.
+  for (const title of [
+    'Bacteria, gene-silencing and decapitation flies: The battle against fire ants',
+    'Perth company fined nearly $1 million over apprentice’s death in Curtin Uni roof collapse',
+    'Severe thunderstorm warning: BOM warns South West of damaging winds, large hail and flash flood',
+    'Victorian paramedics inundated with Nestlé Milo after spending crackdown goes public',
+    '‘Two lives, not one’: Victoria to change laws after pregnant mum killed in crash',
+    'Police allege vehicle was speeding minutes before it crashed and burst into flames',
+    'Police offer $25,000 reward for information into two fires, one of which closed Kwinana Freeway',
+    '‘Deeply heroic’ teenager praised as cops probe tragic family cliff crash',
+    'Two dead, six rescued after charter boat capsizes off Victoria’s Bellarine Peninsula near Geelong',
+    'Teenage boy fighting for life after suspected drowning incident at Lambton',
+    'Urgent search after suspected shark attack at beach on NSW South Coast',
+    'Man in his 50s dies after plunging into water at Manly Beach following paraglider crash',
+    'Lea went to a Brisbane hospital four times for help. She set her home on fire after being turned away',
+    '‘These people are living in fear’: Landslides leave coastal residents stuck on shifting ground',
+  ])
+    assert.equal(classify({ title }), null, title);
+  // What stays: fires, and rescues with a vehicle or a cliff.
+  assert.equal(classify({ title: 'Dramatic footage captures firefighters tackling house fire in Sydney’s south west' }), 'fire');
+  assert.equal(classify({ title: '‘Leave now’: Bushfire threatens homes near Margaret River' }), 'fire');
+  assert.equal(classify({ title: 'Breaking: Rescue underway after car drives off cliff in NSW Blue Mountains' }), 'rescue');
+  assert.equal(classify({ title: 'SES crews called to storm damage on Tasmania’s east coast' }), 'storm');
+  // Stored items of a kind that no longer fits leave the tab as well.
+  assert.equal(wanted('rescue', 'Rottnest Island rescue: 19yo jet-skier found alive after near 10-hour search'), false);
+  assert.equal(wanted('crash', 'Pedestrian hospitalised after crash on Bass Highway near Burnie', ''), false);
+});
+
+void test('one card for a crash and its rescue, and for a named place (08-12-2026)', () => {
+  const at = '2026-12-07T08:00:00Z';
+  const item = (title, kind, extra = {}) => ({ title, kind, region: 'nsw', published: at, incident: null, ...extra });
+  const cliff = [
+    item('Perilous mission to rescue survivors after family car plunges off Blue Mountains cliff in Sydney', 'rescue'),
+    item('Teen escaped fatal crash and climbed Blue Mountains cliff to raise alarm', 'crash'),
+    item('Breaking: Rescue underway after car drives off cliff in NSW Blue Mountains', 'rescue'),
+  ];
+  assert.equal(oneCardPerStory(cliff).length, 1);
+  assert.equal(sameStory(
+    item('James Edward Kelly: Dedicated RFS and SES volunteer killed in Tyalgum crash', 'fire'),
+    item('Tyalgum , NSW: Rural Fire Service volunteer killed as fire truck rolls, another taken to hospital', 'fire'),
+  ), true);
+  // Two different crashes in one state stay two cards.
+  assert.equal(sameStory(
+    item('Truck driver trapped after Burnie crash blocks Old Surrey Road', 'crash'),
+    item('Man dies after truck rollover near Yass', 'crash'),
+  ), false);
 });
