@@ -511,6 +511,10 @@ void test('only what fire and rescue crews turn out for (Chris 08-12-2026)', () 
   assert.equal(classify({ title: 'Breaking: Rescue underway after car drives off cliff in NSW Blue Mountains' }), 'rescue');
   assert.equal(classify({ title: 'SES crews called to storm damage on Tasmania’s east coast' }), 'storm');
   // Stored items of a kind that no longer fits leave the tab as well.
+  assert.equal(wanted('fire', 'Bacteria, gene-silencing and decapitation flies: The battle against fire ants'), false);
+  assert.equal(wanted('flood', 'Victorian paramedics inundated with Nestlé Milo after spending crackdown goes public'), false);
+  assert.equal(wanted('fire', 'Woman believed to be in her 90s dies in Bellambi house fire'), true);
+  assert.equal(wanted('other', 'Urgent search after suspected shark attack at beach on NSW South Coast'), false);
   assert.equal(wanted('rescue', 'Rottnest Island rescue: 19yo jet-skier found alive after near 10-hour search'), false);
   assert.equal(wanted('crash', 'Pedestrian hospitalised after crash on Bass Highway near Burnie', ''), false);
 });
