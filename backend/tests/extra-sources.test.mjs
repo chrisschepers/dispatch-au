@@ -151,6 +151,46 @@ void test('QLDTraffic keeps only its own open crashes (fixture after the API spe
   assert.equal(f.stale, false);
 });
 
+void test('QLDTraffic reads a crash sent as a MultiPoint or a MultiLineString (live feed, 08-12-2026)', () => {
+  const raw = json('qldtraffic-events-spec-example.json');
+  const crash = raw.features.find(
+    (x) => x.properties?.event_type === 'Crash' && x.geometry,
+  );
+  const as = (id, geometry) => ({
+    ...crash,
+    geometry,
+    properties: { ...crash.properties, id, status: 'Published' },
+  });
+  const f = parseQLDTraffic(
+    {
+      ...raw,
+      features: [
+        as(847520, {
+          type: 'MultiPoint',
+          coordinates: [[153.227926, -28.1329659]],
+        }),
+        as(847521, {
+          type: 'MultiLineString',
+          coordinates: [
+            [
+              [153.1, -27.5],
+              [153.2, -27.6],
+            ],
+          ],
+        }),
+      ],
+    },
+    '2026-11-19T09:25:00.000Z',
+  );
+  assert.equal(f.incidents.length, 2);
+  wellFormed(f.incidents, 'qld');
+  const [a, b] = f.incidents;
+  assert.deepEqual(a.point, [-28.1329659, 153.227926]);
+  assert.equal(a.geometry.type, 'MultiPoint');
+  assert.deepEqual(b.point, [-27.5, 153.1]);
+  assert.equal(b.geometry.type, 'Point');
+});
+
 void test('Victorian road disruptions keep one active crash per event (fixture after the OpenAPI description)', () => {
   const f = parseVICRoads(json('vic-unplanned-road-openapi-example.json'), now);
   assert.equal(f.incidents.length, 1);

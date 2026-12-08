@@ -182,19 +182,28 @@ export function parseQLDTraffic(raw, now = new Date().toISOString()) {
       typeof p.id === 'number' || typeof p.id === 'string'
         ? clean(String(p.id), 80)
         : '';
-    const g = safeGeometry(f.geometry);
     // A crash is drawn as its stretch of road; the pin is its first point.
+    // The live feed sends most crashes as a MultiPoint (one spot), which the
+    // first version did not read, so every crash was rejected (08-12-2026).
     const first = (x) =>
-      !x
+      !x || typeof x !== 'object'
         ? null
         : x.type === 'Point'
           ? x.coordinates
-          : x.type === 'LineString'
-            ? x.coordinates[0]
-            : x.type === 'GeometryCollection'
-              ? x.geometries.map(first).find(Boolean)
-              : null;
-    const at = first(g);
+          : x.type === 'LineString' || x.type === 'MultiPoint'
+            ? x.coordinates?.[0]
+            : x.type === 'MultiLineString'
+              ? x.coordinates?.[0]?.[0]
+              : x.type === 'GeometryCollection' && Array.isArray(x.geometries)
+                ? x.geometries.map(first).find(Boolean)
+                : null;
+    let g = safeGeometry(f.geometry);
+    let at = first(g);
+    if (!at) {
+      // A shape the map cannot draw (a MultiLineString): keep the spot.
+      g = safeGeometry({ type: 'Point', coordinates: first(f.geometry) });
+      at = first(g);
+    }
     if (!/^[\w-]+$/.test(id) || !at) {
       skipped.skip(
         id ? 'Missing QLDTraffic location' : 'Missing QLDTraffic ID',
