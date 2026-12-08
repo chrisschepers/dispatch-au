@@ -243,6 +243,8 @@ const CREW_WORK =
 // for fire crews (Chris 08-12).
 const WATER_ONLY =
   /\b(?:drown\w*|capsiz\w+|swimmers?|snorkell?ers?|surfers?|divers?|jet[- ]?ski\w*|kayak\w*|boat\w*|charter boat|yacht\w*|rip|beach|shark|rock fisher\w*|fisherm[ae]n)\b/i;
+const withoutFigures = (s) => String(s ?? '').replace(new RegExp(FIGURATIVE.source, 'gi'), ' ');
+const anyKind = (s) => KINDS.some(([, re]) => re.test(s));
 // E-scooter crashes: not needed (Chris 07-12). An e-scooter battery fire is
 // a fire and stays.
 const ESCOOTER = /\be-?scooters?\b/i;
@@ -257,7 +259,11 @@ export function wanted(kind, title, summary = '') {
   const head = String(title ?? '');
   const text = `${head}. ${summary ?? ''}`;
   if (BESIDE.test(head) || AFTERMATH.test(head)) return false;
-  if (/\b(?:there'?s no fire|no fire at|dingo|pup'?s)\b/i.test(head)) return false;
+  // Only a figure of speech in the headline ("the battle against fire ants",
+  // "inundated with Milo"): stored before that phrase was on the list, so
+  // check again here (08-12-2026).
+  if (anyKind(head) && !anyKind(withoutFigures(head))) return false;
+  if (/\b(?:there'?s no fire|no fire at|dingo|pup'?s|sharks?|earthquakes?)\b/i.test(head)) return false;
   // A headline that opens with a quote is someone's reaction, and one that
   // tells on in a second sentence ("... for help. She set her home on fire")
   // is a feature. A fire warning may open with a quote ("'Leave now': ...").
@@ -291,8 +297,7 @@ export function classify({ title, summary = '', categories = [] }) {
   if (/\b(?:I|me|my|we|our)\b/.test(head)) return null;
   // The headline decides; the summary only when the feed's own categories
   // already say it is about an emergency.
-  const clean = (s) => s.replace(new RegExp(FIGURATIVE.source, 'gi'), ' ');
-  const pick = (s) => KINDS.find(([, re]) => re.test(clean(s)))?.[0] ?? null;
+  const pick = (s) => KINDS.find(([, re]) => re.test(withoutFigures(s)))?.[0] ?? null;
   const kind = pick(head) ?? (tagged ? pick(summary) : null);
   return kind && wanted(kind, head, summary) ? kind : null;
 }
