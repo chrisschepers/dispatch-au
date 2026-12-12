@@ -444,7 +444,10 @@ function KaartMetMeldingen() {
   // en de kaart in beeld is (vliegtuigen.ts).
   // Premium sinds 25-11 (KaartLagenScreen): zonder Premium geen vliegtuigen
   // en geen vaartuigen op de kaart, en ook niets ophalen.
-  const luchtAan = premium && Object.values(keuze.lucht).some(Boolean);
+  // Sinds 12-12 gratis (keuze Chris): de helikopters en blusvliegtuigen met
+  // hun route zijn wat de app laat zien en delen. Volgen blijft Premium
+  // (vluchten van 7 dagen, tankermelding); boten en wegen ook.
+  const luchtAan = Object.values(keuze.lucht).some(Boolean);
   const luchtBeeld = useLuchtBeeld(luchtAan && inBeeld);
   const toestellen = React.useMemo(
     () => (luchtAan && luchtBeeld ? inLagen(luchtBeeld.vliegtuigen, keuze.lucht) : []),

@@ -16,7 +16,7 @@
  * kaart (KaartScreen).
  */
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { StapelParams } from '../navigatie';
@@ -24,8 +24,10 @@ import { haalMelding } from '../api';
 import { useLuchtBeeld } from '../vliegtuigen';
 import { haalVluchten } from '../vluchten';
 import { usePremium } from '../premiumPoort';
+import { useInstellingen } from '../instellingen';
+import { huidigeGebruiker, werkPushFilterBij } from '../push';
 import {
-  rolTekst, hoogteTekst, snelheidTekst, minutenStil, zonderSignaal, type Toestel, type Vliegtuig,
+  GROEP_VAN_ROL, rolTekst, hoogteTekst, snelheidTekst, minutenStil, zonderSignaal, type Toestel, type Vliegtuig,
 } from '../vliegtuigData';
 import {
   toestandTekst, vluchtDuur, vluchtAfloop, heeftSpoor, grootLabel, landingGeheim, type Vluchten,
@@ -39,6 +41,7 @@ import { Icoon } from '../components/Icoon';
 import { ToestelRondje, kleurVan } from '../components/VliegtuigMarker';
 import { SpoorKaart } from '../components/SpoorKaart';
 import { RitRij } from '../components/RitRij';
+import { Schakelaar } from '../components/Schakelaar';
 import type { IcoonNaam } from '../iconen';
 
 type Nav = NativeStackNavigationProp<StapelParams, 'Vliegtuig'>;
@@ -67,6 +70,7 @@ export default function VliegtuigScreen() {
   // Vluchten: niet voor politie (die volgt de backend niet). Opnieuw ophalen
   // als de vlucht of de toestand verandert; faalt het, dan geen blok.
   const { premium, vraag } = usePremium();
+  const { inst, zet } = useInstellingen();
   const [vluchten, setVluchten] = useState<Vluchten | null>(null);
   const [gekozen, setGekozen] = useState<string | null>(params.vlucht ?? null);
   const volgbaar = t.role !== 'police';
@@ -126,6 +130,30 @@ export default function VliegtuigScreen() {
       // Melding niet meer in de feed: dan blijft het blad gewoon staan.
     } finally {
       setOpenen(null);
+    }
+  }
+
+  /**
+   * Tankermelding (12-12, keuze Chris): de toestellen zien is gratis, de
+   * melding als een grote tanker opstijgt is Premium. Op het blad van een
+   * blustoestel, want daar is de interesse het grootst. Zelfde regel als in
+   * Instellingen: meteen en gecontroleerd naar de server, anders terug.
+   */
+  const blustoestel = GROEP_VAN_ROL[t.role] === 'blussen';
+  const tankerAan = premium && inst.notificaties && inst.blusvliegtuigen;
+  async function wisselTanker(aan: boolean) {
+    if (!premium) { vraag('vliegtuigen'); return; }
+    if (!inst.notificaties) {
+      Alert.alert('Alerts are off', 'Switch on alerts in Settings first, then this one can follow.');
+      return;
+    }
+    zet('blusvliegtuigen', aan);
+    try {
+      if (!(await huidigeGebruiker())) throw new Error('not registered');
+      await werkPushFilterBij({ ...inst, blusvliegtuigen: aan });
+    } catch {
+      zet('blusvliegtuigen', !aan);
+      Alert.alert('That did not work', 'This did not reach the server. Check your connection and try again.');
     }
   }
 
@@ -227,6 +255,33 @@ export default function VliegtuigScreen() {
           {openen === dichtbij.id
             ? <ActivityIndicator color={C.textMuted} />
             : isIOS ? <Icoon naam="chevron" grootte={18} kleur={C.textMuted} gewicht="semibold" /> : null}
+        </Drukbaar>
+      ) : null}
+
+      {blustoestel ? (
+        <Drukbaar
+          style={[kaartStijl, styles.brand]}
+          markeer
+          rol={premium ? 'switch' : 'button'}
+          aan={premium ? tankerAan : undefined}
+          onPress={() => { void wisselTanker(!tankerAan); }}
+          label="Alert me when a large air tanker takes off"
+          hint={premium ? 'When one heads to a bushfire within your Fire radius' : 'Needs Premium. Shows what Premium adds'}
+        >
+          <Icoon naam="blusvliegtuig" grootte={20} kleur={C.brandweer} style={styles.rijIcoon} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.brandTitel}>Alert me when a large air tanker takes off</Text>
+            <Text style={styles.brandSub}>
+              {premium ? 'When one heads to a bushfire within your Fire radius' : 'Watching is free. Alerts come with Premium.'}
+            </Text>
+          </View>
+          {premium ? (
+            <View pointerEvents="none">
+              <Schakelaar value={tankerAan} onValueChange={() => {}} verborgenVoorLezer />
+            </View>
+          ) : (
+            <Icoon naam="slot" grootte={16} kleur={C.textSecondary} />
+          )}
         </Drukbaar>
       ) : null}
 

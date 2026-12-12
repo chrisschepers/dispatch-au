@@ -1,3 +1,20 @@
+# Winkelteksten voor de versie met gratis helikopters (12-12-2026)
+
+Keuze Chris 12-12: helikopters en blusvliegtuigen met hun route zijn gratis
+op de kaart; volgen blijft Premium (tankermelding, vluchten van 7 dagen, alle
+toestellen bij een brand, boten). Plaatsen pas met die build en na akkoord.
+Wijzigingen ten opzichte van de huidige winkeltekst:
+
+- FREE, nieuwe regel bovenaan: `• Rescue helicopters and water bombers live on the map, with the route they are flying`
+- PREMIUM, de vliegtuigregel wordt: `• Follow the aircraft: an alert when a large air tanker takes off, every flight of the past week with the fires it worked on, and all aircraft at a fire`
+- PREMIUM, nieuwe regel: `• Rescue boats live on the water`
+- PREMIUM, volgorde: eerst "An alert for every incident near you", dan het volgen, dan "No ads".
+- Promotional text (170): `Rescue helicopters and water bombers are now free on the map, with the route they fly. Premium adds an alert for every incident and when a large air tanker takes off.`
+- Abonnementsomschrijving (55): `Every incident, tanker alerts, no ads, 5 extra places`
+- What's New: `Rescue helicopters and water bombers are now free for everyone: see them live on the map with the route they are flying. Premium adds an alert when a large air tanker takes off and every flight of the past week.`
+
+---
+
 # Winkelteksten voor de versie met gebieden, plekken en Premium
 
 Concept van 19-11-2026, **nog nergens geplaatst**. Hoort bij de eerste build

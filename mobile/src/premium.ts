@@ -26,27 +26,28 @@ export interface PremiumFunctie {
 }
 
 /**
- * The order is the order on the paywall. No ads on top (20-11, keuze Chris:
- * the ads in the free version are there to make Premium attractive), then the
- * strongest reason.
+ * The order is the order on the paywall: the strongest reason to keep paying
+ * on top (12-12, keuze Chris), then following aircraft and boats, then no ads
+ * (the ads in the free version are there to make Premium attractive, 20-11).
  */
 export const PREMIUM_FUNCTIES: PremiumFunctie[] = [
-  // Bovenaan sinds 05-12 (wens Chris: "mooi verkoopargument"): live zien
-  // waar de helikopters en blusvliegtuigen van de hulpdiensten nu zijn.
+  // Sinds 12-12 (keuze Chris) zijn de helikopters en blusvliegtuigen met hun
+  // route gratis; ze zijn wat de app laat zien en delen. Bovenaan staat nu
+  // waar mensen elk jaar voor blijven betalen: een melding bij elk incident.
+  {
+    sleutel: 'incidenten', icoon: 'meldingen',
+    titel: 'An alert for every incident',
+    tekst: 'Fire trucks, crashes, storm damage and hazmat near you, often before there is an official warning.',
+  },
   {
     sleutel: 'vliegtuigen', icoon: 'blusvliegtuig',
-    titel: 'Live rescue helicopters and water bombers',
-    tekst: 'See where rescue and police helicopters, water bombers and the Flying Doctor are right now, live on the map. Plus rescue boats, which aircraft work a fire, and an alert when a large air tanker takes off.',
+    titel: 'Follow the aircraft and rescue boats',
+    tekst: 'Watching the helicopters and water bombers on the map is free. Premium adds an alert when a large air tanker takes off, every flight of the last 7 days with the fires it worked on, all aircraft at a fire, and rescue boats live on the water.',
   },
   {
     sleutel: 'reclame', icoon: 'geenReclame',
     titel: 'No ads',
     tekst: 'The whole app without ads, between the incidents and under them.',
-  },
-  {
-    sleutel: 'incidenten', icoon: 'meldingen',
-    titel: 'An alert for every incident',
-    tekst: 'Fire trucks, crashes, storm damage and hazmat near you, often before there is an official warning.',
   },
   {
     sleutel: 'plekken', icoon: 'plaats',
