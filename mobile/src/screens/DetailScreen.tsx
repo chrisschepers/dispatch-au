@@ -41,9 +41,9 @@ import type { StapelParams, TabParams } from '../navigatie';
 import { useInhoudMaat } from '../inhoudMaat';
 import { mengKleur, opKleur } from '../kleur';
 import { haalBrandToestellen } from '../vluchten';
-import { brandToestelStand, grootLabel, type BrandToestel } from '../vluchtData';
-import { rolTekst } from '../vliegtuigData';
-import { ToestelRondje } from '../components/VliegtuigMarker';
+import { brandToestelStand, grootLabel, samenvattingTekst, type BrandSamenvatting, type BrandToestel } from '../vluchtData';
+import { activiteitTekst, rolTekst } from '../vliegtuigData';
+import { ToestelRondje, kleurVan } from '../components/VliegtuigMarker';
 import { usePremium } from '../premiumPoort';
 import { haalWegenBij } from '../wegen';
 import { wegSoortVoor, wegNaam, wegZin, uniekeWegen, WEG_BRON, WEG_ICOON, WEG_KLEUR, type Weg } from '../wegData';
@@ -79,6 +79,19 @@ async function navigeer(lat: number, lon: number, label: string) {
 /** Street View on the web, when Apple Look Around has nothing here. */
 function openStraatbeeld(lat: number, lon: number) {
   Linking.openURL(`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lon}`).catch(() => {});
+}
+
+/** Sporen voor het kaartje: wie nu werkt en wie de laatste 3 uur langskwam. */
+function brandSporen(toestellen: BrandToestel[]) {
+  const grens = Date.now() - 3 * 3_600_000;
+  return toestellen
+    .filter((b) => b.working || (Date.parse(b.lastNear ?? '') || 0) >= grens)
+    .slice(0, 12)
+    .map((b) => ({
+      sleutel: `${b.toestel.hex}-${b.flightId ?? ''}`,
+      kleur: kleurVan(b.toestel),
+      punten: b.spoor.slice(-240),
+    }));
 }
 
 export default function DetailScreen() {
@@ -160,13 +173,16 @@ export default function DetailScreen() {
   // dan blijft het blok weg.
   const [toestellen, setToestellen] = useState<BrandToestel[]>([]);
   const [toestelBron, setToestelBron] = useState<string | null>(null);
+  const [samenvatting, setSamenvatting] = useState<BrandSamenvatting | null>(null);
   const isBrand = begin.discipline === 'Fire' && begin.kind !== 'warning';
   useEffect(() => {
     if (!isBrand) return;
     let levend = true;
     const haal = () => {
       if (!navigation.isFocused()) return;
-      haalBrandToestellen(begin.id).then((t) => { if (levend) { setToestellen(t.toestellen); setToestelBron(t.bron); } }).catch(() => {});
+      haalBrandToestellen(begin.id).then((t) => {
+        if (levend) { setToestellen(t.toestellen); setToestelBron(t.bron); setSamenvatting(t.samenvatting); }
+      }).catch(() => {});
     };
     haal();
     const timer = setInterval(haal, 60_000);
@@ -373,7 +389,12 @@ export default function DetailScreen() {
             });
           }}
         >
-          <MiniKaart lat={lat} lon={lon} kleur={v.kleur} gebied={v.afgelopen ? null : melding.geometry} niveau={niveauVan(melding)} />
+          <MiniKaart
+            lat={lat} lon={lon} kleur={v.kleur} gebied={v.afgelopen ? null : melding.geometry} niveau={niveauVan(melding)}
+            // De sporen van de blustoestellen boven deze brand (12-12): wie nu
+            // werkt, en wie de laatste drie uur langskwam. Premium, zoals de lijst.
+            sporen={premium ? brandSporen(toestellen) : []}
+          />
           {/* Straatbeeld linksboven, zoals in de grote app. Alleen als de pin
               op een straat staat: een foto van "midden in de plaats" zegt
               niets en wekt de indruk dat het dáár is. */}
@@ -489,6 +510,14 @@ export default function DetailScreen() {
       {toestellen.length > 0 && (
         <View style={[kaartStijl, styles.blok]}>
           <Text style={styles.blokKop} accessibilityRole="header">Aircraft at this fire</Text>
+          {/* Waterbombardement (12-12): hoeveel toestellen nu, hoeveel rondes.
+              Gratis, zoals de toestellen op de kaart. */}
+          {samenvattingTekst(samenvatting) ? (
+            <View style={styles.rij} accessible>
+              <Icoon naam="blusvliegtuig" grootte={18} kleur={C.brandweer} style={styles.rijIcoon} />
+              <Text style={[styles.rijTitel, { flex: 1 }]}>{samenvattingTekst(samenvatting)}</Text>
+            </View>
+          ) : null}
           {/* Premium sinds 25-11 (zoals de kaartlagen): zonder Premium alleen
               hoeveel toestellen er waren, met een tik naar de betaalmuur. */}
           {!premium ? (
@@ -500,7 +529,7 @@ export default function DetailScreen() {
             </Drukbaar>
           ) : toestellen.map((b, i) => {
             const soort = [grootLabel(b.toestel), rolTekst(b.toestel), b.toestel.model].filter(Boolean).join(' · ');
-            const stand = brandToestelStand(b);
+            const stand = [brandToestelStand(b), activiteitTekst(b.activiteit, b.toestel.rotor)].filter(Boolean).join(' · ');
             return (
               <Drukbaar
                 key={b.toestel.hex}

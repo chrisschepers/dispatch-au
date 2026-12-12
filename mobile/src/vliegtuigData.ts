@@ -83,11 +83,39 @@ export type VliegToestand = 'airborne' | 'at_base' | 'landed_elsewhere' | 'lande
 const TOESTANDEN: readonly VliegToestand[] = ['airborne', 'at_base', 'landed_elsewhere', 'landed', 'unknown'];
 
 /** De brand waar een blustoestel nu aan werkt. */
+/**
+ * Wat een blustoestel bij een brand doet (backend/activity.mjs, 12-12): water
+ * bombarderen met een geschat aantal rondes, of rondcirkelen boven de brand.
+ */
+export type Activiteit =
+  | { soort: 'bombing'; rondes: number; laatste: string | null }
+  | { soort: 'circling' };
+
+export function parseActiviteit(v: unknown): Activiteit | null {
+  if (!v || typeof v !== 'object') return null;
+  const a = v as Record<string, unknown>;
+  if (a.kind === 'circling') return { soort: 'circling' };
+  if (a.kind !== 'bombing') return null;
+  const n = typeof a.runs === 'number' && Number.isFinite(a.runs) ? Math.round(a.runs) : 0;
+  if (n < 1 || n > 500) return null;
+  return { soort: 'bombing', rondes: n, laatste: alsMoment(a.lastRunAt) };
+}
+
+/** "Water bombing · about 12 runs", "1 run", "Circling over the fire". Rondes zijn een schatting. */
+export function activiteitTekst(a: Activiteit | null, rotor: boolean): string | null {
+  if (!a) return null;
+  if (a.soort === 'circling') return 'Circling over the fire';
+  const rondes = a.rondes === 1 ? '1 run' : `about ${a.rondes} runs`;
+  return rotor ? `Water bombing · ${rondes}` : `Bombing runs · ${rondes}`;
+}
+
 export interface Werkplek {
   id: string;
   title: string;
   location: string;
   since: string | null;
+  /** Wat hij deze vlucht bij de brand doet; null als er (nog) niets te zien is. */
+  activiteit: Activiteit | null;
 }
 
 /** Wat een toestel ís, los van waar het nu vliegt; ook bekend uit een vlucht of bij een brand. */
@@ -164,6 +192,7 @@ function werkplek(v: unknown): Werkplek | null {
     title: tekst(b.title, 200) ?? 'Fire',
     location: tekst(b.location, 300) ?? '',
     since: alsMoment(b.since),
+    activiteit: parseActiviteit(b.activity),
   };
 }
 

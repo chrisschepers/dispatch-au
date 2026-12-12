@@ -14,7 +14,8 @@ import {
   alsMoment, parseSpoor, duurTekst, minutenTussen, klok, type SpoorPunt,
 } from './spoor.ts';
 import {
-  GROEP_VAN_ROL, parseToestel, parseToestand, type Toestel, type VliegRol, type VliegToestand,
+  GROEP_VAN_ROL, parseActiviteit, parseToestel, parseToestand,
+  type Activiteit, type Toestel, type VliegRol, type VliegToestand,
 } from './vliegtuigData.ts';
 
 /** Zoveel minuten spoor houdt een reddings- of medisch toestel dat nog vliegt. */
@@ -59,7 +60,39 @@ export interface BrandToestel {
   lastNear: string | null;
   /** In het laatste half uur bij de brand gezien en nog in de lucht. */
   working: boolean;
+  /** Water bombarderen of rondcirkelen (backend/activity.mjs). */
+  activiteit: Activiteit | null;
   spoor: SpoorPunt[];
+}
+
+/** Waterbombardement op deze brand: toestellen nu bezig, rondes in 24 uur, de laatste. */
+export interface BrandSamenvatting {
+  nu: number;
+  rondes: number;
+  laatste: string | null;
+}
+
+function parseSamenvatting(v: unknown): BrandSamenvatting | null {
+  if (!v || typeof v !== 'object') return null;
+  const s = v as Record<string, unknown>;
+  const rondes = typeof s.runs === 'number' && Number.isFinite(s.runs) ? Math.round(s.runs) : 0;
+  if (rondes < 1 || rondes > 5000) return null;
+  const nu = typeof s.bombingNow === 'number' && Number.isFinite(s.bombingNow) ? Math.max(0, Math.round(s.bombingNow)) : 0;
+  return { nu, rondes, laatste: alsMoment(s.lastRunAt) };
+}
+
+/**
+ * "2 aircraft water bombing now · about 40 runs in the last 24 hours" of
+ * "About 40 water bombing runs in the last 24 hours · last at 3:42 pm".
+ */
+export function samenvattingTekst(s: BrandSamenvatting | null): string | null {
+  if (!s) return null;
+  const rondes = s.rondes === 1 ? '1 run' : `about ${s.rondes} runs`;
+  if (s.nu > 0) {
+    return `${s.nu === 1 ? '1 aircraft' : `${s.nu} aircraft`} water bombing now · ${rondes} in the last 24 hours`;
+  }
+  const zin = s.rondes === 1 ? '1 water bombing run' : `About ${s.rondes} water bombing runs`;
+  return `${zin} in the last 24 hours${s.laatste ? ` · last at ${klok(s.laatste)}` : ''}`;
 }
 
 /**
@@ -67,7 +100,7 @@ export interface BrandToestel {
  * rij met een andere rol hoort hier niet en valt weg, zodat een reddings- of
  * politietoestel nooit via een brand in beeld komt.
  */
-export function parseBrandToestellen(json: unknown): { toestellen: BrandToestel[]; bron: string | null } {
+export function parseBrandToestellen(json: unknown): { toestellen: BrandToestel[]; bron: string | null; samenvatting: BrandSamenvatting | null } {
   const j = (json && typeof json === 'object' ? json : {}) as Record<string, unknown>;
   const rijen = Array.isArray(j.aircraft) ? j.aircraft.slice(0, 100) : [];
   const toestellen: BrandToestel[] = [];
@@ -84,13 +117,14 @@ export function parseBrandToestellen(json: unknown): { toestellen: BrandToestel[
       since: alsMoment(a.since),
       lastNear: alsMoment(a.lastNear),
       working: a.working === true,
+      activiteit: parseActiviteit(a.activity),
       spoor: parseSpoor(a.track, 't-lat-lon'),
     });
   }
   // Wie nu werkt bovenaan, daarna wie er het laatst was.
   toestellen.sort((x, y) => Number(y.working) - Number(x.working)
     || (Date.parse(y.lastNear ?? '') || 0) - (Date.parse(x.lastNear ?? '') || 0));
-  return { toestellen, bron: tekst(j.attribution, 300) };
+  return { toestellen, bron: tekst(j.attribution, 300), samenvatting: parseSamenvatting(j.summary) };
 }
 
 /** "Working now" of "Was here until 3:42 pm". */
@@ -106,6 +140,7 @@ export interface VluchtBrand {
   title: string;
   location: string;
   working: boolean;
+  activiteit: Activiteit | null;
 }
 
 export interface Vlucht {
@@ -166,6 +201,7 @@ export function parseVluchten(json: unknown): Vluchten | null {
           title: tekst(b.title, 200) ?? 'Fire',
           location: tekst(b.location, 300) ?? '',
           working: b.working === true,
+          activiteit: parseActiviteit(b.activity),
         });
       }
     }

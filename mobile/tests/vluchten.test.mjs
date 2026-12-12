@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   parseVluchten, parseBrandToestellen, toestandTekst, vluchtAfloop, vluchtDuur, heeftSpoor, grootLabel,
-  landingGeheim, brandToestelStand, staart, kaartSpoor, STAART_MIN,
+  landingGeheim, brandToestelStand, staart, kaartSpoor, STAART_MIN, samenvattingTekst,
 } from '../src/vluchtData.ts';
-import { parseLuchtBeeld, parseToestand } from '../src/vliegtuigData.ts';
+import { parseLuchtBeeld, parseToestand, parseActiviteit, activiteitTekst } from '../src/vliegtuigData.ts';
 
 const NU = Date.parse('2026-11-13T12:00:00Z');
 const toestel = (o = {}) => ({
@@ -120,7 +120,7 @@ test('firefighting flights keep their track and name the fires they worked on', 
   const [f] = v.vluchten;
   assert.equal(f.spoor.length, 4); // the two bad points are gone, the text one is a number
   assert.equal(f.spoor[3].lat, -20);
-  assert.deepEqual(f.branden, [{ id: 'nsw:incident:1', title: 'Bush Fire', location: 'Cookes Rd, Armidale', working: false }]);
+  assert.deepEqual(f.branden, [{ id: 'nsw:incident:1', title: 'Bush Fire', location: 'Cookes Rd, Armidale', working: false, activiteit: null }]);
   assert.equal(f.landing, null); // base/elsewhere is only a thing for rescue and medical
   assert.equal(vluchtAfloop(f), 'Landed');
   assert.equal(vluchtDuur(f, NU), '42 min');
@@ -204,4 +204,29 @@ test('the map trail: the flight in the air now, whole for firefighting aircraft'
   const geland = parseVluchten({ aircraft: bommenwerper(), flights: [vlucht({ state: 'landed', endedAt: '2026-11-13T09:00:00Z' })] });
   assert.deepEqual(kaartSpoor(geland), []);
   assert.deepEqual(kaartSpoor(null), []);
+});
+
+test('water bombing: activity and the fire summary are read and said as estimates', () => {
+  assert.equal(parseActiviteit(null), null);
+  assert.equal(parseActiviteit({ kind: 'other' }), null);
+  assert.equal(parseActiviteit({ kind: 'bombing', runs: 0 }), null);
+  assert.deepEqual(parseActiviteit({ kind: 'circling' }), { soort: 'circling' });
+  const a = parseActiviteit({ kind: 'bombing', runs: 12.4, lastRunAt: '2026-12-12T03:35:40Z' });
+  assert.equal(a.rondes, 12);
+  assert.equal(activiteitTekst(a, true), 'Water bombing · about 12 runs');
+  assert.equal(activiteitTekst({ soort: 'bombing', rondes: 1, laatste: null }, false), 'Bombing runs · 1 run');
+  assert.equal(activiteitTekst({ soort: 'circling' }, true), 'Circling over the fire');
+  assert.equal(activiteitTekst(null, true), null);
+
+  const r = parseBrandToestellen({
+    aircraft: [],
+    summary: { bombingNow: 2, runs: 41, lastRunAt: '2026-12-12T05:00:00Z' },
+  });
+  assert.deepEqual(r.samenvatting, { nu: 2, rondes: 41, laatste: '2026-12-12T05:00:00Z' });
+  assert.equal(samenvattingTekst(r.samenvatting), '2 aircraft water bombing now · about 41 runs in the last 24 hours');
+  assert.match(samenvattingTekst({ nu: 0, rondes: 41, laatste: '2026-12-12T05:00:00Z' }), /^About 41 water bombing runs in the last 24 hours · last at /);
+  assert.equal(samenvattingTekst({ nu: 1, rondes: 1, laatste: null }), '1 aircraft water bombing now · 1 run in the last 24 hours');
+  // An older backend without a summary: nothing.
+  assert.equal(parseBrandToestellen({ aircraft: [] }).samenvatting, null);
+  assert.equal(samenvattingTekst(null), null);
 });

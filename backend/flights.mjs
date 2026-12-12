@@ -30,7 +30,11 @@
 // more between two flights, twice within 30 days. A stop at a hospital is
 // short. The learnt places stay inside this module.
 
+import { activityAt } from './activity.mjs';
+
 const DAY_MS = 86_400_000;
+/** One water-bombing alert per fire in this window (push.mjs keeps it too). */
+export const BOMBING_EVENT_MS = 12 * 3_600_000;
 export const HISTORY_MS = 7 * DAY_MS;
 
 export const TRACK_ROLES = new Set([
@@ -127,7 +131,7 @@ function bearing(a, b) {
 const spot = (fire) => ({ lat: fire.point[0], lon: fire.point[1] });
 
 /** Radius of the burnt area in km when the agency gives a size, at most 15. */
-function fireRadiusKm(fire) {
+export function fireRadiusKm(fire) {
   const ha = Number(fire.sizeHa);
   return ha > 0 ? Math.min(15, Math.sqrt(ha / 100 / Math.PI)) : 0;
 }
@@ -206,6 +210,10 @@ export class FlightTracker {
     this.bases = new Map();
     /** Without a database: every flight, newest last. */
     this.memory = [];
+    /** Activity per flight and fire (activity.mjs), until the track grows. */
+    this.activities = new Map();
+    /** id -> { lat, lon, radiusKm } of an active fire; set by AircraftService. */
+    this.fireLookup = () => null;
     if (!db) return;
     db.exec(`
       CREATE TABLE IF NOT EXISTS aircraft_flights(id TEXT PRIMARY KEY, hex TEXT NOT NULL, started_at INTEGER NOT NULL, ended_at INTEGER, payload TEXT NOT NULL);
@@ -395,6 +403,7 @@ export class FlightTracker {
         missed: 0,
         track: [],
         links: [],
+        rotor: !!a.rotor,
       };
       if (
         PRIVATE_ROLES.has(a.role) &&
@@ -426,6 +435,9 @@ export class FlightTracker {
             location: fire.location ?? null,
             since: first.at,
             lastNear: at,
+            // For runs and circling (activity.mjs), also after the fire has gone.
+            point: Array.isArray(fire.point) ? fire.point.slice(0, 2) : null,
+            radiusKm: fireRadiusKm(fire),
           });
           f.near = null;
         }
@@ -464,8 +476,58 @@ export class FlightTracker {
         }
       }
     }
+    // Water bombing started at a fire (12-12): the first time a link of this
+    // flight shows runs, once per fire per BOMBING_EVENT_MS across flights.
+    if (LINK_ROLES.has(a.role)) {
+      const link = f.links.findLast((l) => at - l.lastNear <= WORKING_MS);
+      f.bombed ??= [];
+      if (link && !f.bombed.includes(link.incidentId)) {
+        const act = this.activity(f, link);
+        const fire = fires.find((x) => x.id === link.incidentId);
+        if (act?.kind === 'bombing' && fire) {
+          f.bombed.push(link.incidentId);
+          const last = this.bombingEvents?.get(fire.id);
+          // A large air tanker already had its own alert for this flight.
+          if (!f.pushed && (!last || at - last > BOMBING_EVENT_MS)) {
+            (this.bombingEvents ??= new Map()).set(fire.id, at);
+            events.push({
+              type: 'water-bombing',
+              flightId: f.id,
+              hex,
+              name: aircraftName(a),
+              rotor: !!a.rotor,
+              fire,
+            });
+          }
+        }
+      }
+    }
     this.#save(f);
     return events;
+  }
+
+  /**
+   * What this flight did at the fire of `link` (activity.mjs), cached until
+   * the track or the link changes. Rescue, medical and police: never.
+   */
+  activity(f, link) {
+    if (!link || PRIVATE_ROLES.has(f.role) || !LINK_ROLES.has(f.role)) return null;
+    const key = `${f.id}|${link.incidentId}`;
+    const stamp = `${f.track.length}|${link.lastNear}`;
+    const hit = this.activities.get(key);
+    if (hit?.stamp === stamp) return hit.value;
+    const known = this.fireLookup(link.incidentId);
+    const fire = link.point
+      ? { lat: link.point[0], lon: link.point[1] }
+      : known
+        ? { lat: known.lat, lon: known.lon }
+        : null;
+    const radius = link.radiusKm ?? known?.radiusKm ?? 0;
+    const rotor = f.rotor ?? f.role === 'helitak';
+    const value = activityAt(f.track, link, fire, rotor, radius);
+    if (this.activities.size > 4000) this.activities.clear();
+    this.activities.set(key, { stamp, value });
+    return value;
   }
 
   #point(f, p, at) {
@@ -561,6 +623,7 @@ export class FlightTracker {
       since: iso(l.since),
       lastNear: iso(l.lastNear),
       working: !f.endedAt && now - l.lastNear <= WORKING_MS,
+      activity: this.activity(f, l),
     }));
     return out;
   }
@@ -612,6 +675,7 @@ export class FlightTracker {
           lastNear: iso(link.lastNear),
           working: !f.endedAt && now - link.lastNear <= WORKING_MS,
           airborne: !f.endedAt,
+          activity: this.activity(f, link),
           track: f.track,
         };
       });

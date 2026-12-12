@@ -273,6 +273,21 @@ export function airTankerMessage(event) {
   };
 }
 
+/**
+ * Water bombing started at a fire (activity.mjs, 12-12-2026): "Water bombing
+ * at the fire near X" / "Helitak 270 is water bombing it".
+ */
+export function waterBombingMessage(event) {
+  const place = suburb(event.fire.location);
+  return {
+    title: place ? `Water bombing at the fire near ${place}` : 'Water bombing at a fire near you',
+    body: event.rotor
+      ? `${event.name} is water bombing the fire`
+      : `${event.name} has made its first run over the fire`,
+    data: { incidentId: event.fire.id, aircraft: event.hex },
+  };
+}
+
 // ── APNs ────────────────────────────────────────────────────────────────────
 
 export function apnsConfigured(env = process.env) {
@@ -904,6 +919,55 @@ export class PushService {
     );
     return { sent: items.length };
   }
+  /**
+   * Water bombing started at a fire (event from flights.mjs). Same switch and
+   * same choice as the air tankers (`airTankers`, shown in the app as "Water
+   * bombers"), only to devices whose filter fits the fire, and once per fire
+   * in 12 hours: claimed here before anything is sent.
+   */
+  async waterBombing(event, now = Date.now()) {
+    if (!airTankerPushOn(this.env)) return { sent: 0, reason: 'off' };
+    if (!event?.fire?.id) return { sent: 0, reason: 'invalid' };
+    const key = `water:${event.fire.id}`;
+    const row = this.db
+      .prepare('SELECT sent_at FROM push_air WHERE flight_id=?')
+      .get(key);
+    if (row && now - Date.parse(String(row.sent_at)) < 12 * 3_600_000)
+      return { sent: 0, reason: 'already sent' };
+    this.db
+      .prepare(
+        'INSERT INTO push_air VALUES (?,?) ON CONFLICT(flight_id) DO UPDATE SET sent_at=excluded.sent_at',
+      )
+      .run(key, new Date(now).toISOString());
+    const msg = waterBombingMessage(event);
+    const items = [];
+    for (const d of this.devices()) {
+      if (d.filter.airTankers !== true || !fitsPlace(d, event.fire)) continue;
+      items.push({
+        device: d.id,
+        token: d.push_token,
+        sound: d.filter.sound,
+        critical: false,
+        msg,
+      });
+    }
+    if (!items.length) return { sent: 0, reason: 'nobody' };
+    const dead = await this.send(items);
+    const clear = this.db.prepare(
+      'UPDATE devices SET push_token=NULL WHERE push_token=?',
+    );
+    for (const t of dead) clear.run(t);
+    console.log(
+      JSON.stringify({
+        push: 'water bombing',
+        incident: event.fire.id,
+        alerts: items.length,
+        dead: dead.length,
+      }),
+    );
+    return { sent: items.length };
+  }
+
   async send(items) {
     if (this.sendOverride) return this.sendOverride(items);
     const expo = items.filter((i) => i.token.startsWith('ExponentPushToken'));
