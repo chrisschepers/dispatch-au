@@ -58,7 +58,7 @@ export function MiniKaart({ lat, lon, kleur, gebied, niveau = 0, sporen = [] }: 
           key={s.sleutel}
           coordinates={s.punten.map((p) => ({ latitude: p.lat, longitude: p.lon }))}
           strokeColor={s.kleur}
-          strokeWidth={2}
+          strokeWidth={1.5}
           lineCap="round"
           lineJoin="round"
         />

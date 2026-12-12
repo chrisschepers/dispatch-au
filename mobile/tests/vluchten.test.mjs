@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   parseVluchten, parseBrandToestellen, toestandTekst, vluchtAfloop, vluchtDuur, heeftSpoor, grootLabel,
-  landingGeheim, brandToestelStand, staart, kaartSpoor, STAART_MIN, samenvattingTekst,
+  landingGeheim, brandToestelStand, staart, kaartSpoor, STAART_MIN, samenvattingTekst, inzetTekst, inzetTijd,
 } from '../src/vluchtData.ts';
 import { parseLuchtBeeld, parseToestand, parseActiviteit, activiteitTekst } from '../src/vliegtuigData.ts';
 
@@ -229,4 +229,39 @@ test('water bombing: activity and the fire summary are read and said as estimate
   // An older backend without a summary: nothing.
   assert.equal(parseBrandToestellen({ aircraft: [] }).samenvatting, null);
   assert.equal(samenvattingTekst(null), null);
+});
+
+test('aircraft at a fire: one row per aircraft, its flights and runs added up', () => {
+  const rij = (o) => ({
+    hex: '7c445a', registration: 'VH-XXX', callsign: 'HELITAK 270', name: 'Helitak 270', role: 'helitak',
+    operator: null, rotor: true, class: null, type: 'B412', model: 'Bell 412', large: false,
+    flightId: 'f', working: false, airborne: false, track: [], ...o,
+  });
+  const { toestellen } = parseBrandToestellen({
+    aircraft: [
+      rij({ flightId: 'f3', since: '2026-12-12T06:55:00Z', lastNear: '2026-12-12T07:31:00Z', activity: { kind: 'bombing', runs: 13 } }),
+      rij({ flightId: 'f2', since: '2026-12-12T04:17:00Z', lastNear: '2026-12-12T06:00:00Z', activity: { kind: 'bombing', runs: 4 } }),
+      rij({ flightId: 'f1', since: '2026-12-12T01:03:00Z', lastNear: '2026-12-12T01:20:00Z', activity: null }),
+      rij({ hex: '7c6b97', name: 'Helitak 203', flightId: 'g1', since: '2026-12-12T07:43:00Z', lastNear: '2026-12-12T08:20:00Z', activity: { kind: 'circling' } }),
+      rij({ hex: '7c0181', name: 'Bomber 799', role: 'bomber', rotor: false, flightId: 'h1', since: '2026-12-12T07:49:00Z', lastNear: '2026-12-12T07:49:00Z', activity: null }),
+    ],
+  });
+  assert.equal(toestellen.length, 3);
+  const h270 = toestellen.find((t) => t.toestel.hex === '7c445a');
+  // The row keeps the newest flight (to open its track), the totals cover all three.
+  assert.equal(h270.flightId, 'f3');
+  assert.equal(h270.vluchten, 3);
+  assert.equal(h270.rondes, 17);
+  assert.equal(h270.eerste, '2026-12-12T01:03:00Z');
+  assert.equal(inzetTekst(h270), 'About 17 water runs · 3 flights');
+  assert.match(inzetTijd(h270), / – /);
+  assert.match(inzetTijd({ ...h270, working: true }), / – now$/);
+  const h203 = toestellen.find((t) => t.toestel.hex === '7c6b97');
+  assert.equal(inzetTekst(h203), 'Circling over the fire');
+  const b799 = toestellen.find((t) => t.toestel.hex === '7c0181');
+  assert.equal(inzetTekst(b799), null);
+  assert.equal(inzetTekst({ rondes: 1, vluchten: 1, cirkelde: false }), '1 water run');
+  assert.equal(inzetTekst({ rondes: 0, vluchten: 2, cirkelde: false }), '2 flights over the fire');
+  // One moment only: no range.
+  assert.doesNotMatch(inzetTijd(b799), /–/);
 });
