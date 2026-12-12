@@ -27,7 +27,7 @@ import { usePremium } from '../premiumPoort';
 import { useInstellingen } from '../instellingen';
 import { huidigeGebruiker, werkPushFilterBij } from '../push';
 import {
-  GROEP_VAN_ROL, rolTekst, hoogteTekst, snelheidTekst, minutenStil, zonderSignaal, type Toestel, type Vliegtuig,
+  GROEP_VAN_ROL, activiteitTekst, rolTekst, hoogteTekst, snelheidTekst, minutenStil, zonderSignaal, type Toestel, type Vliegtuig,
 } from '../vliegtuigData';
 import {
   toestandTekst, vluchtDuur, vluchtAfloop, heeftSpoor, grootLabel, landingGeheim, type Vluchten,
@@ -228,6 +228,13 @@ export default function VliegtuigScreen() {
             <Text style={styles.brandTitel} numberOfLines={2}>
               {[werk.title, werk.location].filter(Boolean).join(', ')}
             </Text>
+            {/* Wat hij er doet (12-12): water bombarderen met een geschat aantal
+                rondes deze vlucht, of rondcirkelen. Gratis, zoals het toestel zelf. */}
+            {activiteitTekst(werk.activiteit, t.rotor) ? (
+              <Text style={[styles.brandSub, { color: C.accentTekst, fontWeight: F.weightSemibold }]}>
+                {activiteitTekst(werk.activiteit, t.rotor)}
+              </Text>
+            ) : null}
             {werk.since ? <Text style={styles.brandSub}>{`Since ${klok(werk.since)}`}</Text> : null}
           </View>
           {openen === werk.id
@@ -265,14 +272,16 @@ export default function VliegtuigScreen() {
           rol={premium ? 'switch' : 'button'}
           aan={premium ? tankerAan : undefined}
           onPress={() => { void wisselTanker(!tankerAan); }}
-          label="Alert me when a large air tanker takes off"
-          hint={premium ? 'When one heads to a bushfire within your Fire radius' : 'Needs Premium. Shows what Premium adds'}
+          label="Water bomber alerts"
+          hint={premium ? 'When water bombing starts or a large air tanker takes off, for a bushfire within your Fire radius' : 'Needs Premium. Shows what Premium adds'}
         >
           <Icoon naam="blusvliegtuig" grootte={20} kleur={C.brandweer} style={styles.rijIcoon} />
           <View style={{ flex: 1 }}>
-            <Text style={styles.brandTitel}>Alert me when a large air tanker takes off</Text>
+            <Text style={styles.brandTitel}>Water bomber alerts</Text>
             <Text style={styles.brandSub}>
-              {premium ? 'When one heads to a bushfire within your Fire radius' : 'Watching is free. Alerts come with Premium.'}
+              {premium
+                ? 'When water bombing starts or a large air tanker takes off, for a bushfire within your Fire radius'
+                : 'Know when water bombing starts near you. Watching is free, alerts come with Premium.'}
             </Text>
           </View>
           {premium ? (
@@ -320,7 +329,7 @@ export default function VliegtuigScreen() {
                   >
                     <Icoon naam="brand" grootte={15} kleur={C.brandweer} />
                     <Text style={styles.vluchtBrandTekst} numberOfLines={2}>
-                      {[b.title, b.location].filter(Boolean).join(', ')}
+                      {[b.title, b.location, activiteitTekst(b.activiteit, t.rotor)].filter(Boolean).join(', ')}
                     </Text>
                     {openen === b.id ? <ActivityIndicator size="small" color={C.textMuted} /> : null}
                   </Drukbaar>

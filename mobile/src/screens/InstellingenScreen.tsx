@@ -357,9 +357,9 @@ export default function InstellingenScreen() {
                     Fire, dus alleen zinvol met de gewone meldingen aan. */}
                 <Rij
                   icoon="blusvliegtuig" tegelKleur="#E85A16" scheiding
-                  titel="Large air tankers taking off"
+                  titel="Water bombers"
                   sub={inst.disciplines.includes('Fire')
-                    ? 'When one heads to a bushfire within your Fire radius'
+                    ? 'When water bombing starts or a large air tanker takes off, for a bushfire within your Fire radius'
                     : 'Switch on Fire under "Alerts for" to get these'}
                   schakelaar={{ aan: premium && inst.blusvliegtuigen, wissel: metSlot('vliegtuigen', toggleBlusvliegtuigen) }}
                   opSlot={!premium}

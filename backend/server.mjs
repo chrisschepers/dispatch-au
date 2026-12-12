@@ -500,8 +500,13 @@ async function main() {
     // goes back to polling only while someone looks.
     tracking: trackingOn(),
     // Large air tanker on its way: only sent with AIR_TANKER_PUSH on.
+    // Water bombing started at a fire: same switch and same choice.
     onEvent: (event) =>
-      event.type === "air-tanker" ? push.airTanker(event) : null,
+      event.type === "air-tanker"
+        ? push.airTanker(event)
+        : event.type === "water-bombing"
+          ? push.waterBombing(event)
+          : null,
   });
   // Rescue and police vessels; also polls slowly when nobody looks, for trips.
   const vessels = new VesselService({ db: store.db });

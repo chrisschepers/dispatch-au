@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import MapView, { Marker, Polygon } from 'react-native-maps';
+import MapView, { Marker, Polygon, Polyline } from 'react-native-maps';
 import type { Geometry } from 'geojson';
 import { kaartVlakken, omvang, vlakKleur } from '../gebied';
 import { kaartStijlVoor, appleKaartVoor } from '../kaartstijl';
@@ -13,10 +13,12 @@ import { T, type Palet } from '../theme';
 import { useThema, useStijlen } from '../thema';
 import { KAART_BESCHIKBAAR } from '../kaartBeschikbaar';
 
-export function MiniKaart({ lat, lon, kleur, gebied, niveau = 0 }: {
+export function MiniKaart({ lat, lon, kleur, gebied, niveau = 0, sporen = [] }: {
   lat: number; lon: number; kleur: string;
   /** Het gebied van de waarschuwing; het kaartje zoomt dan zo ver uit dat het past. */
   gebied?: Geometry | null; niveau?: number;
+  /** Sporen van blustoestellen boven deze brand (12-12), in hun eigen kleur. */
+  sporen?: Array<{ sleutel: string; kleur: string; punten: Array<{ lat: number; lon: number }> }>;
 }) {
   const C = useThema();
   const styles = useStijlen(maak_styles);
@@ -50,6 +52,16 @@ export function MiniKaart({ lat, lon, kleur, gebied, niveau = 0 }: {
     >
       {vlakken.map((v, i) => (
         <Polygon key={i} coordinates={v.coordinates} holes={v.holes} strokeColor={k.rand} fillColor={k.vulling} strokeWidth={2} />
+      ))}
+      {sporen.filter((s) => s.punten.length >= 2).map((s) => (
+        <Polyline
+          key={s.sleutel}
+          coordinates={s.punten.map((p) => ({ latitude: p.lat, longitude: p.lon }))}
+          strokeColor={s.kleur}
+          strokeWidth={2}
+          lineCap="round"
+          lineJoin="round"
+        />
       ))}
       <Marker coordinate={{ latitude: lat, longitude: lon }} anchor={{ x: 0.5, y: 0.5 }}>
         <View style={[styles.pin, { backgroundColor: kleur }]} />

@@ -42,7 +42,7 @@ export const PREMIUM_FUNCTIES: PremiumFunctie[] = [
   {
     sleutel: 'vliegtuigen', icoon: 'blusvliegtuig',
     titel: 'Follow the aircraft and rescue boats',
-    tekst: 'Watching the helicopters and water bombers on the map is free. Premium adds an alert when a large air tanker takes off, every flight of the last 7 days with the fires it worked on, all aircraft at a fire, and rescue boats live on the water.',
+    tekst: 'Watching the helicopters and water bombers on the map is free. Premium adds an alert when water bombing starts near you or a large air tanker takes off, every aircraft at a fire with its track over the fire, every flight of the last 7 days, and rescue boats live on the water.',
   },
   {
     sleutel: 'reclame', icoon: 'geenReclame',

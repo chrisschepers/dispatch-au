@@ -40,8 +40,10 @@ import {
   TRACK_ROLES,
   WORKING_MS,
   aircraftName,
+  fireRadiusKm,
   isLargeAirTanker,
 } from "./flights.mjs";
+import { fireSummary } from "./activity.mjs";
 
 const API = "https://api.adsb.lol/v2/hex/";
 // Reserve since 17-11-2026: adsb.fi (permission from adsb.fi to Chris, also
@@ -281,6 +283,15 @@ export class AircraftService {
       }
     }
     this.tracker = tracking ? new FlightTracker({ db, log }) : null;
+    if (this.tracker) {
+      // For runs and circling of flights linked before the fire point was kept.
+      this.tracker.fireLookup = (id) => {
+        const fire = this.activeFires().find((x) => x.id === id);
+        return Array.isArray(fire?.point)
+          ? { lat: fire.point[0], lon: fire.point[1], radiusKm: fireRadiusKm(fire) }
+          : null;
+      };
+    }
     if (fleet) this.#useFleet(fleet, 0);
     else {
       // The newest of the last good rebuild and the bundled file.
@@ -711,7 +722,14 @@ export class AircraftService {
       const a = this.fleet.get(link.hex);
       if (a) aircraft.push({ ...this.#describe(a), ...link });
     }
-    return { incidentId, aircraft, attribution: this.attribution };
+    // Water bombing on this fire (activity.mjs): aircraft at it now, runs in
+    // the last day, the last run. Null when nothing was seen.
+    return {
+      incidentId,
+      aircraft,
+      summary: fireSummary(aircraft),
+      attribution: this.attribution,
+    };
   }
 
   snapshot(now = Date.now()) {
@@ -747,6 +765,8 @@ export class AircraftService {
               title: link.title,
               location: link.location,
               since: new Date(link.since).toISOString(),
+              // Water bombing (runs this flight) or circling over the fire.
+              activity: this.tracker.activity(flight, link),
             }
           : null,
       });

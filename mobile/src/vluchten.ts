@@ -5,7 +5,7 @@
  * mislukt het ophalen, dan null: het blok blijft weg, zonder foutmelding.
  */
 import { API_BASE } from './api';
-import { parseBrandToestellen, parseVluchten, type BrandToestel, type Vluchten } from './vluchtData';
+import { parseBrandToestellen, parseVluchten, type BrandSamenvatting, type BrandToestel, type Vluchten } from './vluchtData';
 
 async function haalJson(pad: string): Promise<unknown | null> {
   if (!/^https:\/\//.test(API_BASE)) return null;
@@ -19,9 +19,9 @@ async function haalJson(pad: string): Promise<unknown | null> {
 }
 
 /** De blustoestellen die de laatste 24 uur bij deze brand waren; leeg als er niets is. */
-export async function haalBrandToestellen(incidentId: string): Promise<{ toestellen: BrandToestel[]; bron: string | null }> {
+export async function haalBrandToestellen(incidentId: string): Promise<{ toestellen: BrandToestel[]; bron: string | null; samenvatting: BrandSamenvatting | null }> {
   const json = await haalJson(`/v1/incidents/${encodeURIComponent(incidentId)}/aircraft`);
-  return json == null ? { toestellen: [], bron: null } : parseBrandToestellen(json);
+  return json == null ? { toestellen: [], bron: null, samenvatting: null } : parseBrandToestellen(json);
 }
 
 /** De vluchten van de laatste 7 dagen; null voor een toestel dat niet gevolgd wordt. */
