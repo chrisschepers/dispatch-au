@@ -41,8 +41,9 @@ import type { StapelParams, TabParams } from '../navigatie';
 import { useInhoudMaat } from '../inhoudMaat';
 import { mengKleur, opKleur } from '../kleur';
 import { haalBrandToestellen } from '../vluchten';
-import { brandToestelStand, grootLabel, samenvattingTekst, type BrandSamenvatting, type BrandToestel } from '../vluchtData';
-import { activiteitTekst, rolTekst } from '../vliegtuigData';
+import { grootLabel, inzetTekst, inzetTijd, samenvattingTekst, type BrandSamenvatting, type BrandToestel } from '../vluchtData';
+import { rolTekst } from '../vliegtuigData';
+import { klok } from '../spoor';
 import { ToestelRondje, kleurVan } from '../components/VliegtuigMarker';
 import { usePremium } from '../premiumPoort';
 import { haalWegenBij } from '../wegen';
@@ -81,16 +82,41 @@ function openStraatbeeld(lat: number, lon: number) {
   Linking.openURL(`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lon}`).catch(() => {});
 }
 
-/** Sporen voor het kaartje: wie nu werkt en wie de laatste 3 uur langskwam. */
+/** Is dit moment vandaag (op de klok van het toestel)? */
+function vandaag(iso: string): boolean {
+  return new Date(iso).toDateString() === new Date().toDateString();
+}
+
+/** Een cijfer met een gekleurd icoontje, zoals de tegeltjes in Instellingen. */
+function Tegel({ icoon, kleur, waarde, label }: { icoon: IcoonNaam; kleur: string; waarde: string; label: string }) {
+  const styles = useStijlen(maak_styles);
+  return (
+    <View style={styles.tegel}>
+      <View style={[styles.tegelIcoon, { backgroundColor: kleur }]}>
+        <Icoon naam={icoon} grootte={14} kleur="#fff" />
+      </View>
+      <Text style={styles.tegelWaarde} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{waarde}</Text>
+      <Text style={styles.tegelLabel} numberOfLines={2}>{label}</Text>
+    </View>
+  );
+}
+
+/**
+ * Sporen voor het kaartje. Werkt er nu iemand: de toestellen die nu werken
+ * (hooguit 4). Anders de laatste 3 toestellen van de afgelopen 24 uur, zodat
+ * je de volgende ochtend nog ziet waar ze vlogen. Alleen het laatste uur van
+ * elk spoor en half doorzichtig: met meer wordt het kaartje één oranje vlek.
+ * De lijst komt met wie nu werkt bovenaan, daarna de nieuwste.
+ */
 function brandSporen(toestellen: BrandToestel[]) {
-  const grens = Date.now() - 3 * 3_600_000;
+  const nu = toestellen.some((b) => b.working);
   return toestellen
-    .filter((b) => b.working || (Date.parse(b.lastNear ?? '') || 0) >= grens)
-    .slice(0, 12)
+    .filter((b) => !nu || b.working)
+    .slice(0, nu ? 4 : 3)
     .map((b) => ({
       sleutel: `${b.toestel.hex}-${b.flightId ?? ''}`,
-      kleur: kleurVan(b.toestel),
-      punten: b.spoor.slice(-240),
+      kleur: `${kleurVan(b.toestel)}B3`,
+      punten: b.spoor.slice(-60),
     }));
 }
 
@@ -505,52 +531,104 @@ export default function DetailScreen() {
         </View>
       ) : null}
 
-      {/* Blustoestellen bij deze brand. Tik = het blad van het toestel, met
-          het spoor van zijn vlucht hier op een kaartje. */}
+      {/* Luchtinzet bij deze brand (12-12, wens Chris: "met iets meer design,
+          zoals het alarmeringsverloop"): drie tegels met de cijfers, dan per
+          toestel een regel in een verloop, met zijn eigen rondje. De cijfers
+          zijn gratis; welke toestellen en waar ze vlogen is Premium. */}
       {toestellen.length > 0 && (
         <View style={[kaartStijl, styles.blok]}>
           <Text style={styles.blokKop} accessibilityRole="header">Aircraft at this fire</Text>
-          {/* Waterbombardement (12-12): hoeveel toestellen nu, hoeveel rondes.
-              Gratis, zoals de toestellen op de kaart. */}
-          {samenvattingTekst(samenvatting) ? (
-            <View style={styles.rij} accessible>
-              <Icoon naam="blusvliegtuig" grootte={18} kleur={C.brandweer} style={styles.rijIcoon} />
-              <Text style={[styles.rijTitel, { flex: 1 }]}>{samenvattingTekst(samenvatting)}</Text>
+
+          {samenvatting && samenvatting.nu > 0 ? (
+            <View style={styles.luchtNu} accessible accessibilityLabel={`${samenvatting.nu === 1 ? '1 aircraft is' : `${samenvatting.nu} aircraft are`} water bombing now`}>
+              <View style={styles.luchtNuStip} />
+              <Text style={styles.luchtNuTekst}>
+                {samenvatting.nu === 1 ? '1 aircraft water bombing now' : `${samenvatting.nu} aircraft water bombing now`}
+              </Text>
             </View>
           ) : null}
-          {/* Premium sinds 25-11 (zoals de kaartlagen): zonder Premium alleen
-              hoeveel toestellen er waren, met een tik naar de betaalmuur. */}
+
+          <View
+            style={styles.tegels}
+            accessible
+            accessibilityLabel={[
+              samenvattingTekst(samenvatting),
+              `${toestellen.length === 1 ? '1 aircraft' : `${toestellen.length} aircraft`} in the last 24 hours`,
+            ].filter(Boolean).join('. ')}
+          >
+            {samenvatting ? (
+              <Tegel icoon="druppel" kleur="#1D7FE0" waarde={samenvatting.rondes === 1 ? '1' : `~${samenvatting.rondes}`} label="Water runs" />
+            ) : null}
+            <Tegel icoon="blusvliegtuig" kleur="#E85A16" waarde={String(toestellen.length)} label="Aircraft" />
+            {samenvatting?.laatste ? (
+              <Tegel icoon="wacht" kleur="#6B7280" waarde={klok(samenvatting.laatste)} label={vandaag(samenvatting.laatste) ? 'Last run' : 'Last run, yesterday'} />
+            ) : null}
+          </View>
+
           {!premium ? (
-            <Drukbaar style={styles.rij} markeer onPress={() => vraag('vliegtuigen')} hint="Shows what Premium adds">
-              <Icoon naam="slot" grootte={18} kleur={C.textSecondary} style={styles.rijIcoon} />
-              <Text style={[styles.rijSub, { flex: 1 }]}>
-                {toestellen.length === 1 ? '1 aircraft' : `${toestellen.length} aircraft`} worked this fire in the last 24 hours. See which, and where they flew, with Premium.
-              </Text>
-            </Drukbaar>
-          ) : toestellen.map((b, i) => {
-            const soort = [grootLabel(b.toestel), rolTekst(b.toestel), b.toestel.model].filter(Boolean).join(' · ');
-            const stand = [brandToestelStand(b), activiteitTekst(b.activiteit, b.toestel.rotor)].filter(Boolean).join(' · ');
-            return (
-              <Drukbaar
-                key={b.toestel.hex}
-                style={[styles.rij, i > 0 && styles.scheiding]}
-                markeer
-                onPress={() => navigation.navigate('Vliegtuig', { toestel: b.toestel, vlucht: b.flightId, spoor: b.spoor })}
-                label={`${b.naam}, ${soort}, ${stand}`}
-                hint="Shows this aircraft and its track"
-              >
-                <ToestelRondje v={{ role: b.toestel.role, rotor: b.toestel.rotor, track: null }} maat={30} stil={!b.working} draai={false} />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.rijTitel}>{b.naam}</Text>
-                  <Text style={styles.rijSub}>{soort}</Text>
-                  <Text style={[styles.rijSub, b.working && { color: C.accentTekst, fontWeight: F.weightSemibold }]}>{stand}</Text>
+            // Zonder Premium: de rondjes van de toestellen als voorproefje.
+            <Drukbaar style={styles.luchtSlot} markeer onPress={() => vraag('vliegtuigen')} hint="Shows what Premium adds">
+              <View style={styles.luchtSlotKop}>
+                <View style={styles.rondjes}>
+                  {toestellen.slice(0, 6).map((b, i) => (
+                    <View key={b.toestel.hex} style={[styles.rondje, { marginLeft: i === 0 ? 0 : -10, zIndex: 10 - i }]}>
+                      <ToestelRondje v={{ role: b.toestel.role, rotor: b.toestel.rotor, track: null }} maat={30} draai={false} />
+                    </View>
+                  ))}
+                  <View style={styles.slotBol}>
+                    <Icoon naam="slot" grootte={13} kleur={C.textSecondary} />
+                  </View>
                 </View>
                 {isIOS && <Icoon naam="chevron" grootte={18} kleur={C.textMuted} gewicht="semibold" />}
-              </Drukbaar>
-            );
-          })}
-          <Text style={[styles.rijSub, { marginTop: 8 }]}>
-            Aircraft seen working over this fire in the last 24 hours. {toestelBron ?? 'Aircraft positions: adsb.lol (ODbL).'}
+              </View>
+              <Text style={[styles.rijSub, { marginTop: 0 }]}>
+                See which aircraft, their water runs and where they flew over the fire with Premium.
+              </Text>
+            </Drukbaar>
+          ) : (
+            <View style={styles.luchtLijst}>
+              {toestellen.map((b, i) => {
+                const soort = [grootLabel(b.toestel), rolTekst(b.toestel), b.toestel.model].filter(Boolean).join(' · ');
+                const inzet = inzetTekst(b);
+                const tijd = inzetTijd(b);
+                return (
+                  <Drukbaar
+                    key={b.toestel.hex}
+                    style={styles.tlRij}
+                    markeer
+                    onPress={() => navigation.navigate('Vliegtuig', { toestel: b.toestel, vlucht: b.flightId, spoor: b.spoor })}
+                    label={[b.naam, soort, b.working ? 'working now' : null, tijd, inzet].filter(Boolean).join(', ')}
+                    hint="Shows this aircraft and its track"
+                  >
+                    <View style={styles.luchtKolom}>
+                      {/* Altijd in volle kleur: of hij nu werkt staat in het label ernaast. */}
+                      <ToestelRondje v={{ role: b.toestel.role, rotor: b.toestel.rotor, track: null }} maat={30} draai={false} />
+                      {i < toestellen.length - 1 && <View style={styles.tlLijn} />}
+                    </View>
+                    <View style={styles.tlInhoud}>
+                      <View style={styles.luchtKop}>
+                        <Text style={styles.tlTijd}>{tijd}</Text>
+                        {b.working ? (
+                          <View style={styles.nuChip}><Text style={styles.nuChipTekst}>Working now</Text></View>
+                        ) : null}
+                      </View>
+                      <Text style={styles.luchtNaam}>{b.naam}</Text>
+                      <Text style={styles.rijSub}>{soort}</Text>
+                      {inzet ? (
+                        <View style={styles.luchtInzet}>
+                          <Icoon naam={b.rondes > 0 ? 'druppel' : 'toestand'} grootte={13} kleur={C.accentTekst} />
+                          <Text style={styles.luchtInzetTekst}>{inzet}</Text>
+                        </View>
+                      ) : null}
+                    </View>
+                    {isIOS && <Icoon naam="chevron" grootte={18} kleur={C.textMuted} gewicht="semibold" style={{ marginTop: 6 }} />}
+                  </Drukbaar>
+                );
+              })}
+            </View>
+          )}
+          <Text style={styles.rijSub}>
+            Seen working over this fire in the last 24 hours. Runs are estimated from the flight track. {toestelBron ?? 'Aircraft positions: adsb.lol (ODbL).'}
           </Text>
         </View>
       )}
@@ -721,4 +799,45 @@ const maak_styles = (C: Palet) => StyleSheet.create({
   // tekst die iets zegt. textMuted blijft voor chevrons en plaatshouders.
   rijSub: { ...T.klein, color: C.textSecondary, marginTop: 2 },
   nummer: { fontSize: T.klein.fontSize, color: C.textSecondary, fontVariant: ['tabular-nums'] },
+  // Luchtinzet (12-12): tegels met de cijfers en een verloop per toestel.
+  tegels: { flexDirection: 'row', gap: 8, marginBottom: 14 },
+  tegel: {
+    flex: 1, backgroundColor: C.chipBg, borderRadius: 14, borderCurve: 'continuous',
+    paddingHorizontal: 10, paddingVertical: 12,
+  },
+  tegelIcoon: {
+    width: 26, height: 26, borderRadius: 7, borderCurve: 'continuous',
+    alignItems: 'center', justifyContent: 'center', marginBottom: 8,
+  },
+  tegelWaarde: {
+    fontSize: 20, lineHeight: 25, fontWeight: F.weightBold, color: C.textPrimary,
+    fontVariant: ['tabular-nums'], letterSpacing: -0.3,
+  },
+  tegelLabel: { ...T.klein, color: C.textSecondary, marginTop: 1 },
+  luchtNu: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    backgroundColor: C.accentSoft, borderRadius: 12, borderCurve: 'continuous',
+    paddingHorizontal: 12, paddingVertical: 10, marginBottom: 10,
+  },
+  luchtNuStip: { width: 8, height: 8, borderRadius: 4, backgroundColor: C.accent },
+  luchtNuTekst: { ...T.rij, color: C.accentTekst, flex: 1, fontWeight: F.weightSemibold },
+  luchtSlot: { gap: 8, paddingVertical: 4, marginBottom: 12 },
+  luchtSlotKop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  rondjes: { flexDirection: 'row', alignItems: 'center' },
+  rondje: { borderRadius: 17, borderWidth: 2, borderColor: C.card },
+  slotBol: {
+    width: 34, height: 34, borderRadius: 17, marginLeft: -10,
+    backgroundColor: C.chipBg, borderWidth: 2, borderColor: C.card,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  luchtLijst: { marginBottom: 2 },
+  luchtKolom: { alignItems: 'center', width: 30 },
+  luchtKop: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  luchtNaam: { ...T.rij, color: C.textPrimary, fontWeight: F.weightSemibold },
+  luchtInzet: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4 },
+  luchtInzetTekst: { ...T.klein, color: C.accentTekst, fontWeight: F.weightSemibold, flex: 1 },
+  nuChip: {
+    backgroundColor: C.accentSoft, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, marginBottom: 2,
+  },
+  nuChipTekst: { fontSize: 11, fontWeight: F.weightSemibold, color: C.accentTekst },
 });

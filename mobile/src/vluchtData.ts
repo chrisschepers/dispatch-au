@@ -63,6 +63,33 @@ export interface BrandToestel {
   /** Water bombarderen of rondcirkelen (backend/activity.mjs). */
   activiteit: Activiteit | null;
   spoor: SpoorPunt[];
+  /** Over al zijn vluchten bij deze brand in de laatste 24 uur (12-12). */
+  vluchten: number;
+  /** Geschatte rondes over die vluchten samen; 0 als er geen gezien zijn. */
+  rondes: number;
+  /** Cirkelde boven de brand zonder water te halen. */
+  cirkelde: boolean;
+  /** Wanneer hij er voor het eerst was. */
+  eerste: string | null;
+}
+
+/**
+ * Eén regel in het verloop van de luchtinzet: "About 47 water runs · 8 flights",
+ * "Circling over the fire", of null als er niets over te zeggen is.
+ */
+export function inzetTekst(b: Pick<BrandToestel, 'rondes' | 'vluchten' | 'cirkelde'>): string | null {
+  const over = b.vluchten > 1 ? ` · ${b.vluchten} flights` : '';
+  if (b.rondes > 0) return `${b.rondes === 1 ? '1 water run' : `About ${b.rondes} water runs`}${over}`;
+  if (b.cirkelde) return `Circling over the fire${b.vluchten > 1 ? ` · ${b.vluchten} flights` : ''}`;
+  return b.vluchten > 1 ? `${b.vluchten} flights over the fire` : null;
+}
+
+/** "9:26 am – 6:33 pm", of alleen het begin als hij er nog is. */
+export function inzetTijd(b: Pick<BrandToestel, 'eerste' | 'since' | 'lastNear' | 'working'>): string {
+  const van = b.eerste ?? b.since;
+  if (!van) return b.lastNear ? klok(b.lastNear) : '';
+  if (b.working) return `${klok(van)} – now`;
+  return b.lastNear && klok(b.lastNear) !== klok(van) ? `${klok(van)} – ${klok(b.lastNear)}` : klok(van);
 }
 
 /** Waterbombardement op deze brand: toestellen nu bezig, rondes in 24 uur, de laatste. */
@@ -104,22 +131,39 @@ export function parseBrandToestellen(json: unknown): { toestellen: BrandToestel[
   const j = (json && typeof json === 'object' ? json : {}) as Record<string, unknown>;
   const rijen = Array.isArray(j.aircraft) ? j.aircraft.slice(0, 100) : [];
   const toestellen: BrandToestel[] = [];
-  const gezien = new Set<string>();
+  const gezien = new Map<string, BrandToestel>();
   for (const r of rijen) {
     const toestel = parseToestel(r);
-    if (!toestel || gezien.has(toestel.hex) || GROEP_VAN_ROL[toestel.role] !== 'blussen') continue;
-    gezien.add(toestel.hex);
+    if (!toestel || GROEP_VAN_ROL[toestel.role] !== 'blussen') continue;
     const a = r as Record<string, unknown>;
-    toestellen.push({
+    const activiteit = parseActiviteit(a.activity);
+    const since = alsMoment(a.since);
+    // Een toestel staat één keer in de lijst (zijn nieuwste vluchtje); de
+    // andere vluchten bij deze brand tellen mee in rondes en vluchten.
+    const eerder = gezien.get(toestel.hex);
+    if (eerder) {
+      eerder.vluchten += 1;
+      if (activiteit?.soort === 'bombing') eerder.rondes += activiteit.rondes;
+      if (activiteit?.soort === 'circling') eerder.cirkelde = true;
+      if (since && (!eerder.eerste || since < eerder.eerste)) eerder.eerste = since;
+      continue;
+    }
+    const nieuw: BrandToestel = {
       toestel,
       naam: tekst(a.name, 40) ?? toestel.callsign,
       flightId: tekst(a.flightId, 40),
-      since: alsMoment(a.since),
+      since,
       lastNear: alsMoment(a.lastNear),
       working: a.working === true,
-      activiteit: parseActiviteit(a.activity),
+      activiteit,
       spoor: parseSpoor(a.track, 't-lat-lon'),
-    });
+      vluchten: 1,
+      rondes: activiteit?.soort === 'bombing' ? activiteit.rondes : 0,
+      cirkelde: activiteit?.soort === 'circling',
+      eerste: since,
+    };
+    gezien.set(toestel.hex, nieuw);
+    toestellen.push(nieuw);
   }
   // Wie nu werkt bovenaan, daarna wie er het laatst was.
   toestellen.sort((x, y) => Number(y.working) - Number(x.working)
