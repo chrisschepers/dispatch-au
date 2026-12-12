@@ -50,7 +50,7 @@ export default function KaartLagenScreen() {
   const keuze = useKaartKeuze();
   const { premium, vraag } = usePremium();
   const opSlot = !premium;
-  // Zonder Premium staat elke laag uit, ook een die tijdens de proef aan stond;
+  // Zonder Premium staan water en wegen uit, ook als ze tijdens de proef aan stonden;
   // de keuze zelf blijft bewaard voor als iemand (weer) Premium neemt.
   const wissel = (zet: (v: boolean) => void, reden: 'vliegtuigen' | 'wegen' = 'vliegtuigen') => (v: boolean) => {
     if (!premium) { vraag(reden); return; }
@@ -62,7 +62,8 @@ export default function KaartLagenScreen() {
   const beeld = useLuchtBeeld(true);
   const groepen = beschikbareGroepen(beeld?.rollen ?? null);
   const aantal = (g: LuchtGroep) => beeld?.vliegtuigen.filter((v) => GROEP_VAN_ROL[v.role] === g).length ?? null;
-  const iets = premium && groepen.some((g) => keuze.lucht[g.key]);
+  // Lucht is gratis sinds 12-12 (keuze Chris); water en wegen blijven Premium.
+  const iets = groepen.some((g) => keuze.lucht[g.key]);
   // Vaartuigen: ook hier ophalen, voor de lagen die er zijn en het aantal per laag.
   const water = useVaartBeeld(true);
   const waterLagen = beschikbareWaterLagen(water);
@@ -106,10 +107,10 @@ export default function KaartLagenScreen() {
             key={g.key}
             groep={g}
             telling={aantal(g.key)}
-            aan={premium && keuze.lucht[g.key]}
+            aan={keuze.lucht[g.key]}
             scheiding={i > 0}
-            opSlot={opSlot}
-            onWissel={wissel((v) => zetKaartKeuze({ lucht: { ...keuze.lucht, [g.key]: v } }))}
+            opSlot={false}
+            onWissel={(v) => zetKaartKeuze({ lucht: { ...keuze.lucht, [g.key]: v } })}
           />
         ))}
       </View>
