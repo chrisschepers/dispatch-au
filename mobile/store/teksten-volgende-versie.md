@@ -8,7 +8,9 @@ Wijzigingen ten opzichte van de huidige winkeltekst:
 - FREE, nieuwe regel bovenaan: `• Rescue helicopters and water bombers live on the map, with the route they are flying`
 - PREMIUM, de vliegtuigregel wordt: `• Follow the aircraft: an alert when a large air tanker takes off, every flight of the past week with the fires it worked on, and all aircraft at a fire`
 - PREMIUM, nieuwe regel: `• Rescue boats live on the water`
-- PREMIUM, volgorde: eerst "An alert for every incident near you", dan het volgen, dan "No ads".
+- PREMIUM, nieuwe regel (13-12, incident volgen): `• Follow one incident: an alert at every change of a fire you care about, wherever it is`
+- PREMIUM, volgorde: eerst "An alert for every incident near you", dan "Follow one incident", dan de toestellen, dan "No ads".
+- What's New, extra zin (13-12): `New in Premium: follow one incident and get an alert at every change, and see on the map which aircraft is water bombing right now.`
 - Promotional text (170): `Rescue helicopters and water bombers are now free on the map, with the route they fly. Premium adds an alert for every incident and when a large air tanker takes off.`
 - Abonnementsomschrijving (55): `Every incident, tanker alerts, no ads, 5 extra places`
 - What's New: `Rescue helicopters and water bombers are now free for everyone: see them live on the map with the route they are flying. Premium adds an alert when a large air tanker takes off and every flight of the past week.`

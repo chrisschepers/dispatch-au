@@ -5,7 +5,7 @@
  */
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, Share, Image, Linking, Platform, Pressable, useWindowDimensions,
+  View, Text, StyleSheet, ScrollView, Share, Image, Linking, Platform, Pressable, Alert, useWindowDimensions,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { MiniKaart } from '../components/MiniKaart';
@@ -39,7 +39,10 @@ import { ICONEN, type IcoonNaam } from '../iconen';
 import { bronVan, domeinVan } from '../bronnen';
 import type { StapelParams, TabParams } from '../navigatie';
 import { useInhoudMaat } from '../inhoudMaat';
-import { mengKleur, opKleur } from '../kleur';
+import { leesbaar, mengKleur, opKleur } from '../kleur';
+import { metGevolgd, zonderGevolgd, MAX_GEVOLGD } from '../premium';
+import { huidigeGebruiker, werkPushFilterBij } from '../push';
+import { PUSH_BESCHIKBAAR } from '../pushBeschikbaar';
 import { haalBrandToestellen } from '../vluchten';
 import { grootLabel, inzetTekst, inzetTijd, samenvattingTekst, type BrandSamenvatting, type BrandToestel } from '../vluchtData';
 import { rolTekst } from '../vliegtuigData';
@@ -51,6 +54,8 @@ import { wegSoortVoor, wegNaam, wegZin, uniekeWegen, WEG_BRON, WEG_ICOON, WEG_KL
 
 /** De site van de app; staat onder elk gedeeld incident. */
 const APP_SITE = 'https://emergenciesnearme.online';
+/** De kleur van "volgen", dezelfde als op het Premium-scherm (premium.ts). */
+const VOLG_KLEUR = '#12A4B4';
 
 type Rt = RouteProp<{ Detail: { melding: Melding; vanAlert?: boolean } }, 'Detail'>;
 // Detail zit in de stapel van een tabblad, en het kaartje springt naar een
@@ -140,7 +145,7 @@ export default function DetailScreen() {
   // altijd naar wit, wat in het donker een lichte rand om de vlam gaf.
   const tegelFond = mengKleur(v.kleur, C.bg, 0x18 / 255);
   const [verloop, setVerloop] = useState<VerloopRegel[]>([]);
-  const { inst } = useInstellingen();
+  const { inst, zet } = useInstellingen();
   const [mijnPlek, setMijnPlek] = useState<{ lat: number; lon: number } | null>(null);
   // Pas tonen als het plaatje er echt is: bij 404 (geen beeld, of functie
   // uit op de server) blijft de hoek van het kaartje gewoon leeg.
@@ -299,6 +304,47 @@ export default function DetailScreen() {
     }
   }
   const afstand = mijnPlek ? afstandTekst(afstandKm(mijnPlek.lat, mijnPlek.lon, melding)) : null;
+
+  // Eén incident volgen (13-12, Premium): elke verandering geeft een melding,
+  // waar het incident ook is (backend/push.mjs, followUpdates). Zelfde gang
+  // als de tankerschakelaar: zonder Premium het aanbod, zonder meldingen eerst
+  // die aanzetten, en terugdraaien als de server het niet heeft.
+  const gevolgd = inst.gevolgd ?? [];
+  const volgtDit = premium && gevolgd.some((g) => g.id === melding.id);
+  async function wisselVolgen() {
+    if (!premium) { vraag('volgen'); return; }
+    if (!inst.notificaties) {
+      Alert.alert('Alerts are off', 'Switch on alerts in Settings first, then you can follow an incident.');
+      return;
+    }
+    const nieuw = volgtDit
+      ? zonderGevolgd(gevolgd, melding.id)
+      : metGevolgd(gevolgd, {
+        id: melding.id, titel: v.titel, plaats: plaatsRegel(melding.location, melding.city) ?? '',
+        sinds: new Date().toISOString(),
+      });
+    if (!nieuw) {
+      Alert.alert(`You follow ${MAX_GEVOLGD} incidents`, 'Stop following one first. You find them at the top of Nearby.');
+      return;
+    }
+    zet('gevolgd', nieuw);
+    try {
+      if (!(await huidigeGebruiker())) throw new Error('not registered');
+      await werkPushFilterBij({ ...inst, gevolgd: nieuw });
+    } catch {
+      zet('gevolgd', gevolgd);
+      Alert.alert('That did not work', 'This did not reach the server. Check your connection and try again.');
+    }
+  }
+
+  // "Premium had je hiervoor gewaarschuwd" (13-12): alleen als dat klopt. Het
+  // incident loopt nog, is geen officiële waarschuwing (die krijgt iedereen),
+  // ligt binnen je eigen straal en hoort bij een dienst die je volgt. Niet
+  // als je hier via een melding kwam: dan ben je gewaarschuwd.
+  const kmVanMij = mijnPlek ? afstandKm(mijnPlek.lat, mijnPlek.lon, melding) : null;
+  const gemist = PUSH_BESCHIKBAAR && !premium && vanAlert !== true && !v.afgelopen
+    && niveauVan(melding) === 0 && kmVanMij != null && kmVanMij <= inst.straalKm
+    && (inst.disciplines.length === 0 || inst.disciplines.includes(melding.discipline));
   const plaatsNaam = melding.city ? nettePlaats(melding.city) : null;
   // De bron van precies deze rij als de feed die noemt (verkeer, WA), anders
   // de bron van de staat.
@@ -364,6 +410,20 @@ export default function DetailScreen() {
       <Text style={styles.sub} selectable>
         {[plaatsRegel(melding.location, melding.city), tijdTekst(melding.timestamp)].filter(Boolean).join(' · ')}
       </Text>
+
+      {gemist ? (
+        <Drukbaar
+          style={styles.gemist}
+          rol="button"
+          label="Premium would have alerted you to this"
+          hint="Shows what Premium adds"
+          onPress={() => vraag('incidenten')}
+        >
+          <Icoon naam="meldingen" grootte={15} kleur={C.accentTekst} />
+          <Text style={styles.gemistTekst}>Premium would have alerted you to this</Text>
+          <Icoon naam="chevron" grootte={12} kleur={C.accentTekst} />
+        </Drukbaar>
+      ) : null}
 
       {/* Opschaling. De brandweer schaalt op van middel naar groot, zeer groot
           en GRIP; dat is precies het verschil tussen "er staat wat te roken" en
@@ -494,6 +554,41 @@ export default function DetailScreen() {
       {/* What the agency publishes: who, the status, how many resources.
           Met de bron en het overheidsdomein erbij: Google Play wil dat elke
           melding herleidbaar is tot de officiële site (afwijzing 26-10). */}
+      {PUSH_BESCHIKBAAR && (!v.afgelopen || volgtDit) ? (
+        <Drukbaar
+          style={[kaartStijl, styles.blok, styles.volg]}
+          markeer
+          rol={premium ? 'switch' : 'button'}
+          aan={premium ? volgtDit : undefined}
+          label={volgtDit ? 'Following this incident' : 'Follow this incident'}
+          hint={premium ? 'An alert at every change of this incident' : 'Needs Premium. Shows what Premium adds'}
+          onPress={() => { void wisselVolgen(); }}
+        >
+          <View style={[styles.volgTegel, { backgroundColor: volgtDit ? VOLG_KLEUR : mengKleur(VOLG_KLEUR, C.card, 0.16) }]}>
+            <Icoon
+              naam={volgtDit ? 'volgenAan' : 'volgen'}
+              grootte={20}
+              kleur={volgtDit ? opKleur(VOLG_KLEUR) : leesbaar(VOLG_KLEUR, C.card, 3)}
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.volgTitel}>{volgtDit ? 'Following this incident' : 'Follow this incident'}</Text>
+            <Text style={styles.rijSub}>
+              {volgtDit
+                ? 'You get an alert at every change. Tap to stop.'
+                : premium
+                  ? 'An alert at every change: warning level, status, water bombing.'
+                  : 'An alert at every change, wherever you are. Comes with Premium.'}
+            </Text>
+          </View>
+          {!premium ? (
+            <Icoon naam="slot" grootte={16} kleur={C.textSecondary} />
+          ) : volgtDit ? (
+            <Icoon naam="inbegrepen" grootte={22} kleur={leesbaar(VOLG_KLEUR, C.card, 3)} />
+          ) : null}
+        </Drukbaar>
+      ) : null}
+
       <View style={[kaartStijl, styles.blok]}>
         <Text style={styles.blokKop} accessibilityRole="header">From the agency</Text>
         {vanDeDienst.map(({ icoon, titel, sub }, i) => (
@@ -787,6 +882,15 @@ const maak_styles = (C: Palet) => StyleSheet.create({
   // accentTekst: het gewone accent haalt op accentSoft geen 4.5:1.
   opschalingTekst: { ...T.rij, color: C.accentTekst, flex: 1 },
   buitenGebied: { ...T.klein, color: C.textSecondary, paddingHorizontal: 20, marginTop: 6 },
+  // Eén regel onder de plaats, geen blok: het is een wenk, geen waarschuwing.
+  gemist: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 4 },
+  gemistTekst: { ...T.klein, fontWeight: F.weightSemibold, color: C.accentTekst },
+  volg: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  volgTegel: {
+    width: 36, height: 36, borderRadius: 10, borderCurve: 'continuous',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  volgTitel: { ...T.rij, color: C.textPrimary },
   rijIcoon: { width: 24 },
   wegVak: {
     width: 24, height: 24, borderRadius: 6, borderCurve: 'continuous',

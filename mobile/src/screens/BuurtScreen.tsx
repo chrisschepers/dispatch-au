@@ -18,6 +18,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { haalMeldingenPerVenster, haalBrandgevaar, type Melding } from '../api';
+import { GevolgdBlok } from '../components/GevolgdBlok';
 import { ratingKleur, ratingTekst, isErnstig, gevaarZin, type Brandgevaar, type DagGevaar } from '../brandgevaar';
 import { periodeVan } from '../vertaal';
 import { afstandKm } from '../afstand';
@@ -339,6 +340,8 @@ export default function BuurtScreen() {
           {gevaar.bron ? <Text style={styles.gevaarBron}>Source: {gevaar.bron}</Text> : null}
         </Drukbaar>
       ) : null}
+      {/* Wat je volgt (Premium, 13-12), waar het ook is. */}
+      <GevolgdBlok onOpen={(m) => navigation.navigate('Detail', { melding: m })} />
       {/* Je plekken naast elkaar, alleen als je er meer dan één hebt. */}
       {extraPlekken.length > 0 && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsRij} contentContainerStyle={styles.chips}>

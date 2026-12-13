@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   PREMIUM_FUNCTIES, functiesVoor, titelVoor, effectief, geldigePlekken, metPlek, isPremium, MAX_EXTRA_PLEKKEN,
+  geldigGevolgd, metGevolgd, zonderGevolgd, MAX_GEVOLGD,
   ALLE_DIENSTSLEUTELS,
 } from '../src/premium.ts';
 import { readFileSync } from 'node:fs';
@@ -66,8 +67,9 @@ test('the paywall puts the reason someone came for on top', () => {
   // Sinds 12-12: de helikopters zien is gratis, dus de meldingen bovenaan,
   // dan volgen (vliegtuigen en boten), dan geen reclame.
   assert.equal(functiesVoor(undefined)[0].sleutel, 'incidenten');
-  assert.equal(functiesVoor(undefined)[1].sleutel, 'vliegtuigen');
-  assert.equal(functiesVoor(undefined)[2].sleutel, 'reclame');
+  assert.equal(functiesVoor(undefined)[1].sleutel, 'volgen');
+  assert.equal(functiesVoor(undefined)[2].sleutel, 'vliegtuigen');
+  assert.equal(functiesVoor(undefined)[3].sleutel, 'reclame');
   assert.equal(titelVoor('reclame', true), 'Remove ads with Premium');
   assert.match(titelVoor('plekken', true), /extra places is part of Premium/);
   assert.equal(titelVoor('intro', true), 'Try Premium free');
@@ -89,4 +91,22 @@ test('RevenueCat paywall: only when it could not be shown does the own wall open
   for (const r of ['CANCELLED', 'PURCHASED', 'RESTORED']) assert.equal(rcUitkomst(r), 'getoond');
   assert.equal(rcUitkomst('NOT_PRESENTED'), 'heeft');
   for (const r of ['ERROR', undefined, null, 'iets nieuws']) assert.equal(rcUitkomst(r), 'niet');
+});
+
+test('following an incident: no doubles, a full list says so, and free follows nothing', () => {
+  const g = (n) => ({ id: `nsw:incident:${n}`, titel: 'Bush Fire', plaats: 'Appin', sinds: '2026-12-13T01:00:00Z' });
+  const een = metGevolgd([], g(1));
+  assert.equal(een.length, 1);
+  assert.equal(metGevolgd(een, g(1)).length, 1);
+  // The newest on top.
+  assert.equal(metGevolgd(een, g(2))[0].id, 'nsw:incident:2');
+  const vol = Array.from({ length: MAX_GEVOLGD }, (_, i) => g(i));
+  assert.equal(metGevolgd(vol, g(99)), null);
+  assert.equal(zonderGevolgd(vol, 'nsw:incident:3').length, MAX_GEVOLGD - 1);
+  assert.deepEqual(geldigGevolgd([{ id: 7 }, null, { id: '' }, g(1), g(1)]).map((x) => x.id), ['nsw:incident:1']);
+  assert.deepEqual(geldigGevolgd(undefined), []);
+  const inst = { disciplines: ['Fire'], alleenGroot: false, straalPerDienst: {}, gripAlarm: false, blusvliegtuigen: false,
+    verkeersongevallen: false, brandgevaarMelding: false, geluidPerDienst: {}, extraPlekken: [], gevolgd: [g(1), g(2)] };
+  assert.equal(effectief(inst, true).gevolgd.length, 2);
+  assert.deepEqual(effectief(inst, false).gevolgd, []);
 });

@@ -96,6 +96,9 @@ export const ICONEN = {
   blusvliegtuig: { ios: 'airplane.departure', android: 'airplane-takeoff' },
   // Waterbombardement (12-12).
   druppel: { ios: 'drop.fill', android: 'water' },
+  // Eén incident volgen (13-12): open oog = volgen, gevuld = je volgt het.
+  volgen: { ios: 'eye', android: 'eye-outline' },
+  volgenAan: { ios: 'eye.fill', android: 'eye' },
   weg: { ios: 'car.fill', android: 'road-variant' },
 } as const satisfies Record<string, { ios: SFSymbol; android: MciNaam }>;
 

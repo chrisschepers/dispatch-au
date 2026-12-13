@@ -11,7 +11,7 @@
  */
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { Plek } from './premium';
+import type { Plek, Gevolgd } from './premium';
 
 export interface Instellingen {
   volgLocatie: boolean;          // true = live volgen bij openen
@@ -65,6 +65,11 @@ export interface Instellingen {
    */
   extraPlekken: Plek[];
   /**
+   * Premium: incidenten die je volgt (13-12). Elke verandering geeft een
+   * melding, waar het incident ook is. Hooguit tien (premium.ts).
+   */
+  gevolgd: Gevolgd[];
+  /**
    * Uiterlijk: 'automatisch' volgt de telefoon, 'licht'/'donker' zetten het
    * vast. Standaard automatisch, want wie zijn toestel 's avonds op donker
    * zet wil dat hier ook (wens Chris 24-08).
@@ -91,6 +96,7 @@ const STANDAARD: Instellingen = {
   verkeersongevallen: false,
   brandgevaarMelding: false,
   extraPlekken: [],
+  gevolgd: [],
   thema: 'automatisch',          // volgt standaard het thema van de telefoon
   pro: false,
   userId: null,
