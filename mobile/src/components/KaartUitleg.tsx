@@ -22,7 +22,7 @@ import { MAX_SMAL } from '../inhoudMaat';
 import { Drukbaar } from './Drukbaar';
 import { Icoon } from './Icoon';
 import { ZwevendVlak } from './ZwevendVlak';
-import { HeliIcoon, VliegtuigIcoon } from './VliegtuigMarker';
+import { HeliIcoon, VliegtuigIcoon, WaterDruppel } from './VliegtuigMarker';
 import { KLEUR_BLUS, KLEUR_REDDING } from './KaartVerhaal';
 
 /** Ver genoeg om het kaartje helemaal onder de rand te laten beginnen. */
@@ -72,7 +72,7 @@ export function KaartUitleg({ onSluit }: { onSluit: () => void }) {
           />
           <Rij
             titel="Aircraft, live"
-            tekst="Water bombers and rescue helicopters. Tap one to see its route."
+            tekst="Tap one to see its route. A blue drop means it is water bombing now."
             beeld={
               <View style={styles.stapel}>
                 <View style={[styles.rondje, styles.rondjeKlein, { backgroundColor: KLEUR_REDDING }]}>
@@ -81,6 +81,7 @@ export function KaartUitleg({ onSluit }: { onSluit: () => void }) {
                 <View style={[styles.rondje, styles.rondjeKlein, styles.voorop, { backgroundColor: KLEUR_BLUS }]}>
                   <VliegtuigIcoon size={16} kleur={opKleur(KLEUR_BLUS)} />
                 </View>
+                <View style={styles.druppel}><WaterDruppel maat={15} /></View>
               </View>
             }
           />
@@ -150,6 +151,7 @@ const maak_styles = (C: Palet) => StyleSheet.create({
   },
   rondjeKlein: { width: 30, height: 30, borderRadius: 15 },
   voorop: { marginLeft: -10 },
+  druppel: { position: 'absolute', top: -5, right: -5 },
   stapel: { flexDirection: 'row', alignItems: 'center' },
   vlakje: { width: 24, height: 24, borderRadius: 7, borderCurve: 'continuous', borderWidth: 2 },
   tegel: { borderRadius: 10, borderCurve: 'continuous', borderWidth: 0, backgroundColor: C.chipBg },

@@ -34,7 +34,7 @@ import { useKaartUitleg, toonUitlegEersteKeer, sluitUitleg } from '../kaartUitle
 import { KaartUitleg } from '../components/KaartUitleg';
 import { usePremium } from '../premiumPoort';
 import { useLuchtBeeld } from '../vliegtuigen';
-import { inLagen, zonderSignaal, type Vliegtuig } from '../vliegtuigData';
+import { inLagen, zonderSignaal, gooitWater, type Vliegtuig } from '../vliegtuigData';
 import { VliegtuigMarker, kleurVan } from '../components/VliegtuigMarker';
 import { haalVluchten } from '../vluchten';
 import { kaartSpoor } from '../vluchtData';
@@ -470,9 +470,16 @@ function KaartMetMeldingen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [toestellen, luchtBeeld],
   );
+  // Wie nu water gooit krijgt een druppel op zijn rondje (13-12). Niet
+  // zonder signaal: dan weten we niet wat hij nu doet.
+  const waterVan = React.useMemo(
+    () => new Map(toestellen.map((v) => [v.hex, !zonderSignaal(v) && gooitWater(v)])),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [toestellen, luchtBeeld],
+  );
   // Zelfde puls als de pins: Android tekent het toestel opnieuw na een
   // nieuwe positie, koers of signaalstand.
-  const luchtSleutel = toestellen.map((v) => `${v.hex}:${v.lat}:${v.lon}:${v.track}:${stilVan.get(v.hex) ? 's' : ''}`).join('|');
+  const luchtSleutel = toestellen.map((v) => `${v.hex}:${v.lat}:${v.lon}:${v.track}:${stilVan.get(v.hex) ? 's' : ''}${waterVan.get(v.hex) ? 'w' : ''}`).join('|');
   const [luchtHerteken, setLuchtHerteken] = useState(true);
   useEffect(() => {
     if (Platform.OS !== 'android') return;
@@ -752,6 +759,7 @@ function KaartMetMeldingen() {
             key={`lucht-${v.hex}`}
             v={v}
             stil={stilVan.get(v.hex) ?? false}
+            water={waterVan.get(v.hex) ?? false}
             tracksViewChanges={Platform.OS === 'android' ? luchtHerteken : false}
             onPress={openToestel}
           />
