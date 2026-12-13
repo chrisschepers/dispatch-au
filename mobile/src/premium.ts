@@ -42,7 +42,9 @@ export const PREMIUM_FUNCTIES: PremiumFunctie[] = [
   {
     sleutel: 'vliegtuigen', icoon: 'blusvliegtuig',
     titel: 'Follow the aircraft and rescue boats',
-    tekst: 'Watching the helicopters and water bombers on the map is free. Premium adds an alert when water bombing starts near you or a large air tanker takes off, every aircraft at a fire with its track over the fire, every flight of the last 7 days, and rescue boats live on the water.',
+    // Kort gehouden (13-12): op de telefoon was dit blok twee keer zo hoog als
+    // de rest. Dat kijken gratis is, staat al in de kop van het scherm.
+    tekst: 'An alert when water bombing starts near you, every aircraft at a fire with its track, a week of flights, and rescue boats live.',
   },
   {
     sleutel: 'reclame', icoon: 'geenReclame',
