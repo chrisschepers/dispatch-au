@@ -30,6 +30,8 @@ import { BrandendIcoon, BotsingIcoon, VlammenIcoon, type BrandendObject } from '
 import { opKaart, feedUren, filterActief, periodeVoluit, isAfgelopen, niveauVan } from '../kaartFilter';
 import { kaartVlakken, vlakKleur, heeftVlak } from '../gebied';
 import { useKaartKeuze } from '../kaartKeuze';
+import { useKaartUitleg, toonUitlegEersteKeer, sluitUitleg } from '../kaartUitleg';
+import { KaartUitleg } from '../components/KaartUitleg';
 import { usePremium } from '../premiumPoort';
 import { useLuchtBeeld } from '../vliegtuigen';
 import { inLagen, zonderSignaal, type Vliegtuig } from '../vliegtuigData';
@@ -216,6 +218,15 @@ function KaartMetMeldingen() {
   );
   // Vanuit een melding gekomen? Dan daarop inzoomen in plaats van op de buurt.
   const params = useRoute<RouteProp<StapelParams, 'Kaart'>>().params ?? {};
+  // De eerste keer op de kaart: een kaartje met wat je ziet en waar je op
+  // kunt tikken (kaartUitleg.ts). Even wachten, zodat je eerst de kaart ziet.
+  // Niet als je vanuit een melding komt: dan kijk je naar die ene plek.
+  const uitleg = useKaartUitleg();
+  useEffect(() => {
+    if (!inBeeld || params.id) return;
+    const klok = setTimeout(() => { void toonUitlegEersteKeer(); }, 1200);
+    return () => clearTimeout(klok);
+  }, [inBeeld, params.id]);
   const mapRef = useRef<MapView>(null);
   /** De hele feed (alles wat loopt plus het venster); het filter komt hieronder. */
   const [alle, setAlle] = useState<Melding[]>([]);
@@ -768,6 +779,7 @@ function KaartMetMeldingen() {
           <LagenKnop aan={luchtAan || waterAan || wegenAan || keuze.kaartType === 'hybrid'} onPress={() => navigation.navigate('KaartLagen')} />
           <MijnPlekKnop aan={!!mijnPlek} onPress={naarMij} />
         </View>
+        {uitleg && inBeeld ? <KaartUitleg onSluit={sluitUitleg} /> : null}
       </KnoppenLaag>
     </View>
   );

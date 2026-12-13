@@ -1,6 +1,6 @@
 /**
  * Startscherm (wens Chris 27-09, naar het voorbeeld van Alarmeringen P2000):
- * zeven stappen, elk met een telefoontje dat laat zien wat je krijgt. Na de
+ * acht stappen, elk met een telefoontje dat laat zien wat je krijgt. Na de
  * laatste stap volgt de proefperiode (BetaalmuurScreen), in dezelfde opmaak.
  *
  * Volgorde met een reden:
@@ -26,7 +26,7 @@ import { registreerVoorPushMetInstellingen } from '../push';
 import { PUSH_BESCHIKBAAR } from '../pushBeschikbaar';
 import { IntroSchil } from '../components/intro/IntroSchil';
 import {
-  SchermLijst, SchermStraal, SchermVergrendel, SchermDiensten, SchermDetail, SchermNieuws,
+  SchermLijst, SchermStraal, SchermVergrendel, SchermDiensten, SchermDetail, SchermNieuws, SchermKaart,
 } from '../components/intro/Schermpjes';
 
 interface Props { klaar: () => void }
@@ -71,6 +71,16 @@ const ALLE_STAPPEN: Stap[] = [
       : 'Choose how far to look for each service: a bushfire 50 km away matters, a road crash usually only nearby.',
     knop: 'Continue',
     scherm: <SchermDiensten metMeldingen={PUSH_BESCHIKBAAR} />,
+    overslaanbaar: true,
+  },
+  // De kaart met de toestellen is waar de app om bekend is en sinds 12-12
+  // gratis; tot 13-12 kwam hij in de rondleiding niet voor.
+  {
+    titel: 'Watch the response live',
+    tekst: 'Water bombers and rescue helicopters fly on the map as it happens. Tap one to see the route it has flown.',
+    knop: 'Continue',
+    scherm: <SchermKaart />,
+    donker: true,
     overslaanbaar: true,
   },
   {
