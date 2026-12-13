@@ -14,6 +14,7 @@ import React, { useEffect, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { Marker } from 'react-native-maps';
 import Svg, { Ellipse, Line, Path, Rect } from 'react-native-svg';
+import { Icoon } from './Icoon';
 import { opKleur } from '../kleur';
 import {
   GROEP_VAN_ROL, LUCHT_GROEPEN, rolTekst, hoogteTekst, vooruit, VOORUIT_MAX_S, VOORUIT_MIN_KTS,
@@ -100,10 +101,28 @@ function usePlek(v: Vliegtuig, stil: boolean): { latitude: number; longitude: nu
   return vliegt ? vooruit(v, leeftijdSec(v.seenAt)) : { latitude: v.lat, longitude: v.lon };
 }
 
-function VliegtuigMarkerInner({ v, stil, tracksViewChanges, onPress }: {
+/** Het blauw van water: op de witte druppelbol leest het als water, niet als brand. */
+const WATER = '#0A84FF';
+
+/**
+ * De druppel op een toestel dat nu water gooit (13-12): een wit bolletje met
+ * een blauwe druppel, rechtsboven op het rondje. Ook in de uitleg van de
+ * kaart (KaartUitleg.tsx), zodat je hem herkent.
+ */
+export function WaterDruppel({ maat = 17 }: { maat?: number }) {
+  return (
+    <View style={[styles.druppel, { width: maat, height: maat, borderRadius: maat / 2 }]}>
+      <Icoon naam="druppel" grootte={Math.round(maat * 0.62)} kleur={WATER} />
+    </View>
+  );
+}
+
+function VliegtuigMarkerInner({ v, stil, water = false, tracksViewChanges, onPress }: {
   v: Vliegtuig;
   /** Geen recente positie (zonderSignaal); de kaart rekent dat uit bij elke verversing. */
   stil: boolean;
+  /** Gooit nu water (gooitWater); de kaart rekent dat uit bij elke verversing. */
+  water?: boolean;
   tracksViewChanges: boolean;
   onPress: (v: Vliegtuig) => void;
 }) {
@@ -122,13 +141,26 @@ function VliegtuigMarkerInner({ v, stil, tracksViewChanges, onPress }: {
       // opnieuw te tekenen; flat = koers blijft kloppen als de kaart draait.
       {...(android && v.track != null ? { rotation: v.track, flat: true } : {})}
       accessibilityRole="button"
-      accessibilityLabel={[v.callsign, rolTekst(v), hoogte, stil ? 'no recent signal' : null].filter(Boolean).join(', ')}
+      accessibilityLabel={[v.callsign, rolTekst(v), water ? 'water bombing now' : null, hoogte, stil ? 'no recent signal' : null].filter(Boolean).join(', ')}
       accessibilityHint="Shows this aircraft"
       onPress={(e) => { e.stopPropagation(); onPress(v); }}
     >
       {/* 44 × 44 tikvlak (HIG) om het rondje. */}
       <View collapsable={false} style={styles.tikvlak}>
         <ToestelRondje v={v} stil={stil} draai={!android} />
+        {water ? (
+          // Android draait de hele marker met de koers mee; terugdraaien
+          // houdt de druppel rechtsboven en rechtop. iOS draait alleen het
+          // rondje, daar staat dit vlak al stil.
+          <View
+            style={[
+              styles.druppelVlak,
+              android && v.track != null ? { transform: [{ rotate: `${-v.track}deg` }] } : null,
+            ]}
+          >
+            <WaterDruppel />
+          </View>
+        ) : null}
       </View>
     </Marker>
   );
@@ -136,7 +168,7 @@ function VliegtuigMarkerInner({ v, stil, tracksViewChanges, onPress }: {
 
 /** Alleen opnieuw tekenen als er voor dit toestel iets veranderde. */
 export const VliegtuigMarker = React.memo(VliegtuigMarkerInner, (a, b) =>
-  a.tracksViewChanges === b.tracksViewChanges && a.stil === b.stil
+  a.tracksViewChanges === b.tracksViewChanges && a.stil === b.stil && a.water === b.water
   && a.onPress === b.onPress
   && a.v.lat === b.v.lat && a.v.lon === b.v.lon && a.v.track === b.v.track
   && a.v.seenAt === b.v.seenAt && a.v.role === b.v.role
@@ -148,6 +180,12 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
     borderWidth: 2, borderColor: '#fff',
     boxShadow: '0px 1px 3px rgba(0, 0, 0, 0.35)',
+  },
+  // Over het hele tikvlak, zodat terugdraaien om het midden van de marker gaat.
+  druppelVlak: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'flex-end' },
+  druppel: {
+    alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff',
+    boxShadow: '0px 1px 2px rgba(0, 0, 0, 0.35)',
   },
   // Laatst bekende plek, geen live signaal.
   stil: { opacity: 0.55 },

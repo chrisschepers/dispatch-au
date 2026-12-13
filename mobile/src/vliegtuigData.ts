@@ -109,6 +109,28 @@ export function activiteitTekst(a: Activiteit | null, rotor: boolean): string | 
   return rotor ? `Water bombing · ${rondes}` : `Bombing runs · ${rondes}`;
 }
 
+/**
+ * Hoe lang na de laatste waterronde een toestel op de kaart nog "gooit nu
+ * water" heet. Ruim genoeg voor een helikopter die pendelt (een ronde per
+ * paar minuten) en voor een vliegtuig dat tussendoor bijvult; kort genoeg
+ * dat een toestel dat alleen nog boven de brand hangt de druppel kwijtraakt.
+ */
+export const WATER_NU_MIN = 30;
+
+/**
+ * Gooit dit toestel nu water (13-12): het werkt aan een brand, de backend
+ * ziet waterrondes, en de laatste was kort geleden. Zonder tijdstip van de
+ * laatste ronde geloven we de backend: die noemt het dan ook "nu".
+ */
+export function gooitWater(v: Pick<Vliegtuig, 'workingOn'>, nu = Date.now()): boolean {
+  const a = v.workingOn?.activiteit;
+  if (a?.soort !== 'bombing') return false;
+  if (!a.laatste) return true;
+  const t = Date.parse(a.laatste);
+  if (!Number.isFinite(t)) return true;
+  return nu - t <= WATER_NU_MIN * 60_000;
+}
+
 export interface Werkplek {
   id: string;
   title: string;

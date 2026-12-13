@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   parseLuchtBeeld, beschikbareGroepen, inLagen, zonderSignaal, minutenStil, rolTekst,
   hoogteTekst, snelheidTekst, vooruit, VOORUIT_MAX_S, STANDAARD_LUCHT, GROEP_VAN_ROL, LUCHT_GROEPEN,
+  gooitWater, WATER_NU_MIN,
 } from '../src/vliegtuigData.ts';
 
 const NU = Date.parse('2026-11-08T22:00:00Z');
@@ -114,4 +115,16 @@ test('hovering, on the ground or without a clock: the last position as it is', (
   assert.deepEqual(vooruit(rij({ track: null }), 10), hier);
   assert.deepEqual(vooruit(rij(), null), hier);
   assert.deepEqual(vooruit(rij(), -5), hier);
+});
+
+test('an aircraft is water bombing now only while it works a fire and the last run is recent', () => {
+  const plek = (activiteit) => ({ workingOn: { id: 'nsw:1', title: 'Bush Fire', location: 'Appin', since: null, activiteit } });
+  const voor = (min) => new Date(NU - min * 60_000).toISOString();
+  assert.equal(gooitWater(plek({ soort: 'bombing', rondes: 7, laatste: voor(4) }), NU), true);
+  assert.equal(gooitWater(plek({ soort: 'bombing', rondes: 7, laatste: voor(WATER_NU_MIN + 1) }), NU), false);
+  // No time of the last run: the backend calls this "now" as well.
+  assert.equal(gooitWater(plek({ soort: 'bombing', rondes: 2, laatste: null }), NU), true);
+  assert.equal(gooitWater(plek({ soort: 'circling' }), NU), false);
+  assert.equal(gooitWater(plek(null), NU), false);
+  assert.equal(gooitWater({ workingOn: null }, NU), false);
 });
