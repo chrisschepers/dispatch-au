@@ -40,10 +40,12 @@ import { usePremium } from '../premiumPoort';
 import { useWegen } from '../wegen';
 import { WEG_BRON } from '../wegData';
 import { Icoon } from '../components/Icoon';
+import { toonUitleg } from '../kaartUitleg';
 
 type Nav = NativeStackNavigationProp<StapelParams, 'KaartLagen'>;
 
 export default function KaartLagenScreen() {
+  const C = useThema();
   const styles = useStijlen(maak_styles);
   const kaartStijl = useKaartStijl();
   const navigation = useNavigation<Nav>();
@@ -166,6 +168,17 @@ export default function KaartLagenScreen() {
           </Text>
         </>
       ) : null}
+
+      {/* De uitleg van de eerste keer, om terug te vinden (kaartUitleg.ts). */}
+      <Drukbaar
+        style={styles.uitleg}
+        rol="button"
+        label="How the map works"
+        onPress={() => { toonUitleg(); navigation.goBack(); }}
+      >
+        <Icoon naam="toestand" grootte={18} kleur={C.accentTekst} />
+        <Text style={styles.uitlegTekst}>How the map works</Text>
+      </Drukbaar>
     </ScrollView>
   );
 
@@ -256,4 +269,9 @@ const maak_styles = (C: Palet) => StyleSheet.create({
   sub: { ...T.klein, color: C.textSecondary, marginTop: 2 },
   waarschuwing: { ...T.klein, color: C.textPrimary, marginTop: 10, marginHorizontal: 4 },
   voet: { ...T.klein, color: C.textSecondary, marginTop: 8, marginHorizontal: 4 },
+  uitleg: {
+    alignSelf: 'center', minHeight: isIOS ? 44 : 48, marginTop: 20, paddingHorizontal: 16, borderRadius: 24,
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+  },
+  uitlegTekst: { fontSize: 15, fontWeight: F.weightSemibold, color: C.accentTekst },
 });

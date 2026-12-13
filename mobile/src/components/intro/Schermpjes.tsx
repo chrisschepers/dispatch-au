@@ -25,6 +25,7 @@ import { MeldingRij } from '../MeldingRij';
 import { Icoon, DienstIcoon } from '../Icoon';
 import type { IcoonNaam } from '../../iconen';
 import { NepKaart } from './NepKaart';
+import { KaartVerhaal } from '../KaartVerhaal';
 import { SCHERM_B, SCHERM_H } from './Toestel';
 
 const minuten = (n: number) => new Date(Date.now() - n * 60_000).toISOString();
@@ -261,6 +262,27 @@ export function SchermLijst() {
         ))}
       </View>
       <TabBalk actief="buurt" />
+    </View>
+  );
+}
+
+/**
+ * De kaart met de vliegende toestellen, voor de kaartstap (13-12): het
+ * verhaal uit de advertentievideo, bewegend (KaartVerhaal.tsx), met de
+ * filterpil en de tabbalk van de echte kaart eroverheen.
+ */
+export function SchermKaart() {
+  return (
+    <View style={[s.scherm, { backgroundColor: '#1F5F63' }]}>
+      <View style={StyleSheet.absoluteFill}>
+        <KaartVerhaal opzet="staand" breedte={SCHERM_B} />
+      </View>
+      <View style={s.kaartPil}>
+        <Icoon naam="filter" grootte={14} kleur={C.textSecondary} />
+        <Text style={s.kaartPilTekst}>Active now · All services</Text>
+        <View style={s.kaartPilTeller}><Text style={s.kaartPilAantal}>24</Text></View>
+      </View>
+      <TabBalk actief="kaart" />
     </View>
   );
 }
@@ -622,6 +644,17 @@ const s = StyleSheet.create({
     borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5,
   },
   pilStip: { width: 7, height: 7, borderRadius: 4, backgroundColor: C.success },
+  // De filterpil van de kaart (KaartScreen), op de maat van het telefoontje.
+  kaartPil: {
+    position: 'absolute', top: 56, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 7,
+    backgroundColor: 'rgba(255,255,255,0.96)', borderRadius: 999, paddingLeft: 12, paddingRight: 6, paddingVertical: 6,
+  },
+  kaartPilTekst: { fontSize: 13, fontWeight: F.weightSemibold, color: C.textPrimary },
+  kaartPilTeller: {
+    minWidth: 24, height: 22, borderRadius: 11, paddingHorizontal: 6,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: C.chipBg,
+  },
+  kaartPilAantal: { fontSize: 11.5, fontWeight: F.weightSemibold, color: C.textSecondary },
   pilTekst: { fontSize: 12, fontWeight: F.weightSemibold, color: C.textPrimary },
   subkop: { ...T.klein, fontSize: 12, color: C.textSecondary, paddingHorizontal: 18, marginTop: 10 },
   chips: { flexDirection: 'row', gap: 6, paddingHorizontal: 14, marginTop: 10 },
