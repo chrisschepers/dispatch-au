@@ -19,16 +19,18 @@
  * Restore and manage are always there: someone on a new phone, or who wants
  * to cancel, must be able to do that here, even when the store returns nothing.
  */
-import React from 'react';
-import { View, Text, StyleSheet, Alert, Linking, Platform } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { View, Text, StyleSheet, Alert, Linking, Platform, Animated, Easing } from 'react-native';
 import { useAbonnement } from '../abonnement';
-import { F } from '../theme';
+import { F, mindeBeweging } from '../theme';
+import { opKleur } from '../kleur';
 import { periodeTekst, perPeriode } from '../abonnementRegels';
 import { Drukbaar } from '../components/Drukbaar';
 import { Icoon } from '../components/Icoon';
 import type { IcoonNaam } from '../iconen';
 import { IntroSchil, INTRO } from '../components/intro/IntroSchil';
 import { SchermProef, SchermLijst } from '../components/intro/Schermpjes';
+import { PremiumBeeld } from '../components/PremiumBeeld';
 import { functiesVoor, titelVoor, type PremiumReden } from '../premium';
 
 const SITE = 'https://emergenciesnearme.online';
@@ -79,15 +81,23 @@ export default function BetaalmuurScreen({ reden, onSluit, overzicht }: {
   const lijst = (
     <View style={styles.functies}>
       {functies.map((f, i) => (
-        <View key={f.sleutel} style={[styles.functie, !overzicht && i === 0 && reden === f.sleutel && styles.functieUitgelicht]}>
-          <View style={styles.functieIcoon}>
-            <Icoon naam={f.icoon} grootte={20} kleur="#ffffff" />
+        <Inkomer
+          key={f.sleutel}
+          plek={i}
+          style={[
+            styles.functie,
+            !overzicht && i === 0 && reden === f.sleutel && [styles.functieUitgelicht, { borderColor: f.kleur }],
+          ]}
+        >
+          {/* Elk voordeel zijn eigen kleur; het icoon wit of donker, wat het best leest. */}
+          <View style={[styles.functieIcoon, { backgroundColor: f.kleur }]}>
+            <Icoon naam={f.icoon} grootte={20} kleur={opKleur(f.kleur)} />
           </View>
           <View style={styles.functieTekstVak}>
             <Text style={styles.functieTitel}>{f.titel}</Text>
             <Text style={styles.functieTekst}>{f.tekst}</Text>
           </View>
-        </View>
+        </Inkomer>
       ))}
     </View>
   );
@@ -96,6 +106,7 @@ export default function BetaalmuurScreen({ reden, onSluit, overzicht }: {
     return (
       <IntroSchil
         scherm={<SchermLijst />}
+        beeld={<PremiumBeeld label="Premium is on" />}
         titel="You have Premium"
         tekst={
           <View>
@@ -120,6 +131,7 @@ export default function BetaalmuurScreen({ reden, onSluit, overzicht }: {
   return (
     <IntroSchil
       scherm={<SchermProef prijsZin={prijsZin} proefTekst={proef ?? 'The trial'} />}
+      beeld={<PremiumBeeld />}
       titel={titel}
       tekst={
         <View>
@@ -184,6 +196,36 @@ export default function BetaalmuurScreen({ reden, onSluit, overzicht }: {
   );
 }
 
+/**
+ * Een rij die bij het openen van het scherm zacht omhoog komt, de ene net na
+ * de andere. Eén keer, bij het openen; daarna staat alles stil. Bij "minder
+ * beweging" staat de rij er meteen.
+ */
+function Inkomer({ plek, style, children }: {
+  plek: number; style: React.ComponentProps<typeof Animated.View>['style']; children: React.ReactNode;
+}) {
+  const v = useRef(new Animated.Value(mindeBeweging ? 1 : 0)).current;
+  useEffect(() => {
+    if (mindeBeweging) return;
+    const a = Animated.timing(v, {
+      toValue: 1, duration: 320, delay: 140 + plek * 55,
+      easing: Easing.bezier(0.23, 1, 0.32, 1), useNativeDriver: true,
+    });
+    a.start();
+    return () => a.stop();
+  }, [v, plek]);
+  return (
+    <Animated.View
+      style={[
+        style,
+        { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] },
+      ]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
 function Regel({ icoon, tekst }: { icoon: IcoonNaam; tekst: string }) {
   return (
     <View style={styles.regel}>
@@ -202,10 +244,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'flex-start', gap: 12,
     backgroundColor: INTRO.vlak, borderRadius: 14, borderCurve: 'continuous', padding: 12,
   },
-  functieUitgelicht: { borderWidth: 1.5, borderColor: INTRO.knopRand },
+  functieUitgelicht: { borderWidth: 1.5 },
   functieIcoon: {
-    width: 34, height: 34, borderRadius: 9, borderCurve: 'continuous',
-    backgroundColor: INTRO.knop, alignItems: 'center', justifyContent: 'center',
+    width: 36, height: 36, borderRadius: 10, borderCurve: 'continuous',
+    alignItems: 'center', justifyContent: 'center',
   },
   functieTekstVak: { flex: 1 },
   functieTitel: { fontSize: 15.5, fontWeight: F.weightSemibold, color: INTRO.tekst },

@@ -23,6 +23,8 @@ export interface PremiumFunctie {
   icoon: 'geenReclame' | 'meldingen' | 'plaats' | 'blusvliegtuig' | 'weg' | 'perDienst' | 'noodwaarschuwing';
   titel: string;
   tekst: string;
+  /** Kleur van het icoonvlakje (13-12, wens Chris: kleurrijker). */
+  kleur: string;
 }
 
 /**
@@ -35,39 +37,39 @@ export const PREMIUM_FUNCTIES: PremiumFunctie[] = [
   // route gratis; ze zijn wat de app laat zien en delen. Bovenaan staat nu
   // waar mensen elk jaar voor blijven betalen: een melding bij elk incident.
   {
-    sleutel: 'incidenten', icoon: 'meldingen',
+    sleutel: 'incidenten', icoon: 'meldingen', kleur: '#E5372C',
     titel: 'An alert for every incident',
     tekst: 'Fire trucks, crashes, storm damage and hazmat near you, often before there is an official warning.',
   },
   {
-    sleutel: 'vliegtuigen', icoon: 'blusvliegtuig',
+    sleutel: 'vliegtuigen', icoon: 'blusvliegtuig', kleur: '#E85A16',
     titel: 'Follow the aircraft and rescue boats',
     // Kort gehouden (13-12): op de telefoon was dit blok twee keer zo hoog als
     // de rest. Dat kijken gratis is, staat al in de kop van het scherm.
     tekst: 'An alert when water bombing starts near you, every aircraft at a fire with its track, a week of flights, and rescue boats live.',
   },
   {
-    sleutel: 'reclame', icoon: 'geenReclame',
+    sleutel: 'reclame', icoon: 'geenReclame', kleur: '#8E5BD9',
     titel: 'No ads',
     tekst: 'The whole app without ads, between the incidents and under them.',
   },
   {
-    sleutel: 'plekken', icoon: 'plaats',
+    sleutel: 'plekken', icoon: 'plaats', kleur: '#2F7CF6',
     titel: `Watch ${MAX_EXTRA_PLEKKEN} extra places`,
     tekst: 'Home, the beach house, your parents, the farm. In any state, which the official apps cannot do.',
   },
   {
-    sleutel: 'wegen', icoon: 'weg',
+    sleutel: 'wegen', icoon: 'weg', kleur: '#F5B324',
     titel: 'Road closures on the map',
     tekst: 'Roads closed by fire, flood and crashes on the map, and the traffic impact of a crash near you. Roads closed at a warning stay free.',
   },
   {
-    sleutel: 'straal', icoon: 'perDienst',
+    sleutel: 'straal', icoon: 'perDienst', kleur: '#2FA868',
     titel: 'Your own distance per service',
     tekst: 'Bushfires from 100 km, road crashes only within 10. Fewer alerts, and none you did not want.',
   },
   {
-    sleutel: 'landelijk', icoon: 'noodwaarschuwing',
+    sleutel: 'landelijk', icoon: 'noodwaarschuwing', kleur: '#E0356F',
     titel: 'Emergency Warnings anywhere in Australia',
     tekst: 'Hear about the highest warning level wherever it is, also far from your own places.',
   },

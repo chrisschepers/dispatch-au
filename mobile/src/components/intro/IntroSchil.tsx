@@ -47,6 +47,12 @@ export const INTRO = {
 interface Props {
   /** Voorbeeldscherm in het toestel. */
   scherm: React.ReactNode;
+  /**
+   * Een eigen beeld in plaats van het toestel (het Premium-scherm). Het
+   * toestel krijgt de ruimte die overblijft, en bij een lange tekst is dat
+   * niets; dit beeld heeft zijn eigen hoogte en schuift mee met de tekst.
+   */
+  beeld?: React.ReactNode;
   /** Voorbeeldscherm heeft zelf een donkere grond (vergrendelscherm). */
   schermDonker?: boolean;
   titel: string;
@@ -69,7 +75,7 @@ interface Props {
 }
 
 export function IntroSchil({
-  scherm, schermDonker, titel, tekst, extra, stap, aantal, knop, onKnop,
+  scherm, beeld, schermDonker, titel, tekst, extra, stap, aantal, knop, onKnop,
   bezig, knopUit, onTerug, onOverslaan, onder, sleutel,
 }: Props) {
   const { fontScale } = useWindowDimensions();
@@ -155,11 +161,18 @@ export function IntroSchil({
             // Lichte schuifbalk: de standaard donkere valt weg op zwart.
             indicatorStyle="white"
           >
-            <Animated.View style={[styles.toestelVak, { opacity: zicht }]} onLayout={opMaat}>
-              {toonToestel ? (
-                <Toestel breedte={toestelBreedte(vak.b, vak.h)} donker={schermDonker}>{scherm}</Toestel>
-              ) : null}
-            </Animated.View>
+            {beeld ? (
+              // Versiering, net als het toestel: bij grote tekst gaat de uitleg voor.
+              fontScale < 1.5 ? (
+                <Animated.View style={[styles.beeldVak, { opacity: zicht }]}>{beeld}</Animated.View>
+              ) : null
+            ) : (
+              <Animated.View style={[styles.toestelVak, { opacity: zicht }]} onLayout={opMaat}>
+                {toonToestel ? (
+                  <Toestel breedte={toestelBreedte(vak.b, vak.h)} donker={schermDonker}>{scherm}</Toestel>
+                ) : null}
+              </Animated.View>
+            )}
 
             <Animated.View style={[styles.tekstVak, { opacity: zicht }]}>
               <Text style={styles.titel} accessibilityRole="header">{titel}</Text>
@@ -220,6 +233,9 @@ const styles = StyleSheet.create({
   schuif: { flex: 1 },
   schuifInhoud: { flexGrow: 1 },
   toestelVak: { flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center' },
+  beeldVak: {
+    width: '100%', maxWidth: MAX_SMAL, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 2,
+  },
   tekstVak: {
     width: '100%', maxWidth: MAX_SMAL, alignSelf: 'center',
     paddingHorizontal: 26, paddingTop: 22,
