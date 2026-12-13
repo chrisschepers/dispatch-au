@@ -10,8 +10,8 @@
  * Bij "minder beweging" niet: dan verspringt hij per verversing. Zonder
  * signaal (STIL_NA_MIN) wordt het rondje gedempt: laatst bekende plek.
  */
-import React, { useEffect, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import { Marker } from 'react-native-maps';
 import Svg, { Ellipse, Line, Path, Rect } from 'react-native-svg';
 import { Icoon } from './Icoon';
@@ -117,6 +117,51 @@ export function WaterDruppel({ maat = 17 }: { maat?: number }) {
   );
 }
 
+/**
+ * Vallende druppels onder een toestel dat nu water gooit (13-12, wens Chris:
+ * "animatie met die druppel"). Twee druppels die om beurten onder het rondje
+ * vandaan vallen en vervagen, in een rustige lus.
+ *
+ * Alleen iOS: daar is de marker een echte view die kan bewegen. Op Android is
+ * een marker een plaatje dat de kaart af en toe opnieuw tekent; daar blijft
+ * het bij de stilstaande druppel. Niet bij "minder beweging".
+ */
+function VallendeDruppels() {
+  const rustig = useMinderBeweging();
+  const klok = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (rustig) { klok.setValue(0); return; }
+    const lus = Animated.loop(
+      Animated.timing(klok, { toValue: 1, duration: 1500, easing: Easing.linear, useNativeDriver: true }),
+    );
+    lus.start();
+    return () => lus.stop();
+  }, [rustig, klok]);
+  if (rustig) return null;
+  // De tweede druppel loopt een halve lus achter; elk valt in het eerste
+  // deel van zijn beurt en is daarna even weg.
+  const val = (van: number) => {
+    const p = [van, van + 0.04, van + 0.34, van + 0.4];
+    return {
+      opacity: klok.interpolate({ inputRange: p, outputRange: [0, 1, 0.9, 0], extrapolate: 'clamp' }),
+      transform: [
+        { translateY: klok.interpolate({ inputRange: [van, van + 0.4], outputRange: [0, 15], extrapolate: 'clamp' }) },
+        { scale: klok.interpolate({ inputRange: [van, van + 0.4], outputRange: [1, 0.7], extrapolate: 'clamp' }) },
+      ],
+    };
+  };
+  return (
+    <View style={styles.val} pointerEvents="none">
+      <Animated.View style={[styles.valDruppel, { left: -9 }, val(0.05)]}>
+        <Icoon naam="druppel" grootte={12} kleur={WATER} />
+      </Animated.View>
+      <Animated.View style={[styles.valDruppel, { left: 1 }, val(0.55)]}>
+        <Icoon naam="druppel" grootte={12} kleur={WATER} />
+      </Animated.View>
+    </View>
+  );
+}
+
 function VliegtuigMarkerInner({ v, stil, water = false, tracksViewChanges, onPress }: {
   v: Vliegtuig;
   /** Geen recente positie (zonderSignaal); de kaart rekent dat uit bij elke verversing. */
@@ -161,6 +206,7 @@ function VliegtuigMarkerInner({ v, stil, water = false, tracksViewChanges, onPre
             <WaterDruppel />
           </View>
         ) : null}
+        {water && !android ? <VallendeDruppels /> : null}
       </View>
     </Marker>
   );
@@ -187,6 +233,10 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff',
     boxShadow: '0px 1px 2px rgba(0, 0, 0, 0.35)',
   },
+  // Onder het midden van het rondje, net buiten de rand: daar beginnen de
+  // vallende druppels.
+  val: { position: 'absolute', left: '50%', top: 34, width: 0, height: 0 },
+  valDruppel: { position: 'absolute', top: 0 },
   // Laatst bekende plek, geen live signaal.
   stil: { opacity: 0.55 },
 });

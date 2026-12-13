@@ -29,6 +29,20 @@ const EINDBEELD = 0.9;
 
 const ROOD = '#E5372C';
 const GEEL = '#FFD21E';
+/** Lichtblauw: op de donkere kaart leest dat als water. */
+const WATER = '#8FD6FF';
+/**
+ * De druppels uit het blusvliegtuig: wanneer ze loslaten (op de klok) en waar
+ * ze ten opzichte van het midden van de brand landen. VAL is hoe lang een
+ * druppel onderweg is: 0.06 van de lus is bijna een halve seconde.
+ */
+const VAL = 0.06;
+const DRUPPELS = [
+  { vanaf: 0.405, dx: 4, dy: -2 },
+  { vanaf: 0.425, dx: -3, dy: 3 },
+  { vanaf: 0.445, dx: 1, dy: 0 },
+  { vanaf: 0.465, dx: -5, dy: -3 },
+];
 export const KLEUR_BLUS = LUCHT_GROEPEN.find((g) => g.key === 'blussen')?.kleur ?? '#E85A16';
 export const KLEUR_REDDING = LUCHT_GROEPEN.find((g) => g.key === 'redding')?.kleur ?? '#F5B324';
 
@@ -119,7 +133,8 @@ const LIGGEND: Opzet = {
   pinnen: [{ x: 54, y: 58 }, { x: 236, y: 30 }, { x: 286, y: 108 }, { x: 26, y: 136 }],
   ik: { x: 120, y: 134 },
   brand: { x: 152, y: 112 },
-  blus: baan({ x: 334, y: 4 }, { x: 250, y: 72 }, { x: 180, y: 96 }, 0.05, 0.42, 11),
+  // Het toestel stopt een eindje vóór de brand, zodat je het water ziet vallen.
+  blus: baan({ x: 334, y: 4 }, { x: 258, y: 66 }, { x: 194, y: 84 }, 0.05, 0.42, 11),
   redding: baan({ x: -14, y: 166 }, { x: 84, y: 150 }, { x: 250, y: 148 }, 0.5, 0.84, 14),
   chip: { x: 10, y: 10 },
 };
@@ -145,7 +160,7 @@ const STAAND: Opzet = {
   pinnen: [{ x: 58, y: 190 }, { x: 256, y: 198 }, { x: 284, y: 430 }, { x: 40, y: 452 }, { x: 204, y: 566 }],
   ik: { x: 118, y: 360 },
   brand: { x: 160, y: 326 },
-  blus: baan({ x: 346, y: 92 }, { x: 276, y: 250 }, { x: 200, y: 300 }, 0.05, 0.42, 12),
+  blus: baan({ x: 346, y: 92 }, { x: 280, y: 240 }, { x: 208, y: 288 }, 0.05, 0.42, 12),
   redding: baan({ x: -18, y: 524 }, { x: 90, y: 472 }, { x: 250, y: 462 }, 0.5, 0.84, 14),
   chip: { x: 74, y: 408 },
 };
@@ -211,14 +226,35 @@ export function KaartVerhaal({ opzet, breedte }: {
       stip,
       // Het water valt: een ring die vanaf de brand uitdijt en vervaagt.
       plons: {
-        opacity: t.interpolate({ inputRange: [0.42, 0.44, 0.56], outputRange: [0, 0.9, 0], extrapolate: 'clamp' }),
-        transform: [{ scale: t.interpolate({ inputRange: [0.42, 0.56], outputRange: [0.35, 2.3], extrapolate: 'clamp' }) }],
+        opacity: t.interpolate({ inputRange: [0.465, 0.485, 0.61], outputRange: [0, 0.9, 0], extrapolate: 'clamp' }),
+        transform: [{ scale: t.interpolate({ inputRange: [0.465, 0.61], outputRange: [0.35, 2.3], extrapolate: 'clamp' }) }],
       },
+      // Het water zelf (13-12, wens Chris): druppels die uit het toestel
+      // vallen en op de brand landen, de een net na de ander. Elke druppel
+      // begint bij het toestel, landt een eindje uit het midden van de brand
+      // en wordt onderweg iets kleiner, alsof hij van hoogte komt.
+      druppels: DRUPPELS.map((d) => {
+        const van = { x: o.blus.x[o.blus.x.length - 1]!, y: o.blus.y[o.blus.y.length - 1]! };
+        const tot = { x: o.brand.x + d.dx * o.maat, y: o.brand.y + d.dy * o.maat };
+        const maat = 14 * m;
+        const duur = [d.vanaf, d.vanaf + VAL];
+        return {
+          opacity: t.interpolate({
+            inputRange: [d.vanaf, d.vanaf + 0.006, d.vanaf + VAL - 0.004, d.vanaf + VAL + 0.006],
+            outputRange: [0, 1, 1, 0], extrapolate: 'clamp',
+          }),
+          transform: [
+            { translateX: t.interpolate({ inputRange: duur, outputRange: [van.x * s - maat / 2, tot.x * s - maat / 2], extrapolate: 'clamp' }) },
+            { translateY: t.interpolate({ inputRange: duur, outputRange: [van.y * s - maat / 2, tot.y * s - maat / 2], extrapolate: 'clamp' }) },
+            { scale: t.interpolate({ inputRange: duur, outputRange: [1.15, 0.75], extrapolate: 'clamp' }) },
+          ],
+        };
+      }),
       chip: {
-        opacity: t.interpolate({ inputRange: [0.44, 0.48], outputRange: [0, 1], extrapolate: 'clamp' }),
+        opacity: t.interpolate({ inputRange: [0.48, 0.52], outputRange: [0, 1], extrapolate: 'clamp' }),
         transform: [
-          { translateY: t.interpolate({ inputRange: [0.44, 0.5], outputRange: [5, 0], extrapolate: 'clamp' }) },
-          { scale: t.interpolate({ inputRange: [0.44, 0.5], outputRange: [0.94, 1], extrapolate: 'clamp' }) },
+          { translateY: t.interpolate({ inputRange: [0.48, 0.54], outputRange: [5, 0], extrapolate: 'clamp' }) },
+          { scale: t.interpolate({ inputRange: [0.48, 0.54], outputRange: [0.94, 1], extrapolate: 'clamp' }) },
         ],
       },
       gloed: {
@@ -322,6 +358,12 @@ export function KaartVerhaal({ opzet, breedte }: {
           </Animated.View>
         </Animated.View>
 
+        {lagen.druppels.map((stijl, i) => (
+          <Animated.View key={`d${i}`} style={[styles.druppel, { width: 14 * m, height: 14 * m }, stijl]}>
+            <Icoon naam="druppel" grootte={Math.round(14 * m)} kleur={WATER} />
+          </Animated.View>
+        ))}
+
         <Animated.View
           style={[
             styles.chip,
@@ -361,6 +403,7 @@ const styles = StyleSheet.create({
     position: 'absolute', flexDirection: 'row', alignItems: 'center',
     backgroundColor: 'rgba(18,18,20,0.92)',
   },
+  druppel: { position: 'absolute', left: 0, top: 0, alignItems: 'center', justifyContent: 'center' },
   chipRondje: { alignItems: 'center', justifyContent: 'center' },
   chipTekst: { fontWeight: F.weightBold, color: '#ffffff' },
 });
