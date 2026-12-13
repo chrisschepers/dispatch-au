@@ -571,8 +571,50 @@ const DEFAULT_FILTER = {
   roadCrashes: false,
   // An alert when tomorrow brings a Total Fire Ban or Extreme fire danger.
   fireDanger: false,
+  // Incidents this device follows (13-12-2026): ids, at most MAX_FOLLOWS.
+  // Every change of such an incident is sent, wherever it is.
+  follows: [],
 };
 export const MAX_PLACES = 5;
+export const MAX_FOLLOWS = 10;
+/** A followed incident counts as ended once it has been out of the feed this long. */
+const FOLLOW_ENDED_MS = 20 * 60_000;
+/** Statuses that mean it is over (the same words the app uses). */
+const OVER = /\b(safe|complete|completed|closed)\b/i;
+
+/**
+ * The alert for someone who follows this incident (13-12-2026). `kind` is
+ * what changed: the warning level went 'up' or 'down', the 'status' changed,
+ * it 'ended' (left the feed), or it is 'active' again.
+ */
+export function followMessage(row, kind) {
+  const place = suburb(row.location);
+  const what = `${row.title}${place ? ` in ${place}` : ''}`;
+  const title =
+    kind === 'up'
+      ? `Now ${row.level}: ${what}`
+      : kind === 'down'
+        ? row.level
+          ? `Downgraded to ${row.level}: ${what}`
+          : `Warning lifted: ${what}`
+        : kind === 'ended'
+          ? `Ended: ${what}`
+          : kind === 'active'
+            ? `Active again: ${what}`
+            : OVER.test(row.status ?? '')
+              ? `${row.status}: ${what}`
+              : `Update: ${what}`;
+  const street = row.location?.split(',').slice(0, -1).join(',').trim() || null;
+  const body = [
+    kind === 'status' && !OVER.test(row.status ?? '') ? `Now ${row.status}` : null,
+    street,
+    kind === 'ended' ? 'No longer listed by the agency' : null,
+    'You follow this incident',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return { title, body, data: { incidentId: row.id } };
+}
 
 export class PushService {
   constructor(db, { env = process.env, send } = {}) {
@@ -587,6 +629,7 @@ export class PushService {
       CREATE TABLE IF NOT EXISTS push_seen(incident_id TEXT PRIMARY KEY, region TEXT NOT NULL, rank INTEGER NOT NULL, seen_at TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS push_sent(device TEXT NOT NULL, incident_id TEXT NOT NULL, rank INTEGER NOT NULL, sent_at TEXT NOT NULL, PRIMARY KEY(device, incident_id, rank));
       CREATE TABLE IF NOT EXISTS push_air(flight_id TEXT PRIMARY KEY, sent_at TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS push_follow(incident_id TEXT PRIMARY KEY, region TEXT NOT NULL, level TEXT NOT NULL, status TEXT NOT NULL, title TEXT NOT NULL, location TEXT NOT NULL, seen_at TEXT NOT NULL, ended INTEGER NOT NULL DEFAULT 0);
     `);
   }
 
@@ -700,6 +743,16 @@ export class PushService {
         })
         .filter(Boolean)
         .slice(0, MAX_PLACES);
+    // Only when the app sends it: an older app knows no follows and must
+    // not wipe them.
+    if (Array.isArray(body.follows))
+      f.follows = [
+        ...new Set(
+          body.follows.filter(
+            (v) => typeof v === 'string' && v.length > 0 && v.length <= 160,
+          ),
+        ),
+      ].slice(0, MAX_FOLLOWS);
     if (typeof body.sound === 'string' && /^[a-z]{2,12}$/.test(body.sound))
       f.sound = body.sound;
     const place = validPlace(body.lat, body.lon);
@@ -769,6 +822,13 @@ export class PushService {
     this.db
       .prepare('DELETE FROM push_sent WHERE sent_at<?')
       .run(new Date(now - 7 * 86400_000).toISOString());
+    // Followed incidents have their own alerts, apart from the filter.
+    // Whoever already gets the ordinary alert for a higher level (it fits
+    // their own filter) does not get a second one for following it.
+    const ordinary = new Map(events.map((ev) => [ev.row.id, ev]));
+    await this.followUpdates(region, rows, now, ordinary).catch((error) => {
+      console.warn(JSON.stringify({ push: 'follow failed', region, error: String(error?.message ?? error) }));
+    });
     if (!events.length) return { events: 0, sent: 0 };
 
     // One event, one alert. NSW lists a Watch and Act twice: as the incident
@@ -824,6 +884,83 @@ export class PushService {
         dead: dead.length,
       }),
     );
+    return { events: events.length, sent: items.length };
+  }
+
+  /**
+   * Followed incidents (13-12-2026): every change of an incident someone
+   * follows goes to that device, wherever the incident is and whatever its
+   * filter says. A change is a higher or lower warning level, another
+   * status, leaving the feed, or coming back. The first time an incident is
+   * seen here only its state is stored: following something is not news.
+   */
+  async followUpdates(region, rows, now = Date.now(), ordinary = new Map()) {
+    const followers = new Map();
+    for (const d of this.devices()) {
+      if (d.filter.notificationsEnabled !== true) continue;
+      for (const id of d.filter.follows ?? []) {
+        if (!followers.has(id)) followers.set(id, []);
+        followers.get(id).push(d);
+      }
+    }
+    // Nobody follows it any more, or it ended a week ago: forget it.
+    this.db
+      .prepare('DELETE FROM push_follow WHERE seen_at<?')
+      .run(new Date(now - 7 * 86400_000).toISOString());
+    if (!followers.size) return { events: 0, sent: 0 };
+
+    const at = new Date(now).toISOString();
+    const get = this.db.prepare('SELECT * FROM push_follow WHERE incident_id=?');
+    const put = this.db.prepare(`INSERT INTO push_follow VALUES (?,?,?,?,?,?,?,0)
+      ON CONFLICT(incident_id) DO UPDATE SET region=excluded.region, level=excluded.level,
+        status=excluded.status, title=excluded.title, location=excluded.location,
+        seen_at=excluded.seen_at, ended=0`);
+    const same = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
+    const events = [];
+    const inFeed = new Set();
+    for (const row of rows) {
+      if (!followers.has(row.id) || inFeed.has(row.id)) continue;
+      inFeed.add(row.id);
+      const prev = get.get(row.id);
+      put.run(row.id, region, row.level ?? '', row.status ?? '', row.title ?? '', row.location ?? '', at);
+      if (!prev) continue;
+      const was = levelRank(prev.level);
+      const is = levelRank(row.level);
+      if (prev.ended) events.push({ row, kind: 'active' });
+      else if (is !== was) events.push({ row, kind: is > was ? 'up' : 'down' });
+      else if (row.status && !same(row.status, prev.status)) events.push({ row, kind: 'status' });
+    }
+    // Out of this region's feed for a while: it is over. A short gap is not.
+    const end = this.db.prepare('UPDATE push_follow SET ended=1 WHERE incident_id=?');
+    for (const id of followers.keys()) {
+      if (inFeed.has(id)) continue;
+      const prev = get.get(id);
+      if (!prev || prev.region !== region || prev.ended) continue;
+      if (now - Date.parse(String(prev.seen_at)) < FOLLOW_ENDED_MS) continue;
+      end.run(id);
+      events.push({
+        row: { id, title: prev.title, location: prev.location, level: prev.level || null, status: prev.status || null },
+        kind: 'ended',
+      });
+    }
+    if (!events.length) return { events: 0, sent: 0 };
+
+    const items = [];
+    for (const ev of events) {
+      const msg = followMessage(ev.row, ev.kind);
+      const usual = ev.kind === 'up' ? ordinary.get(ev.row.id) : null;
+      for (const d of followers.get(ev.row.id) ?? []) {
+        if (usual && fits(d, usual.row, { upgrade: usual.upgrade })) continue;
+        items.push({ device: d.id, token: d.push_token, sound: d.filter.sound, critical: false, msg });
+      }
+    }
+    if (!items.length) return { events: events.length, sent: 0 };
+    const dead = await this.send(items);
+    if (dead.length) {
+      const clear = this.db.prepare('UPDATE devices SET push_token=NULL WHERE push_token=?');
+      for (const t of dead) clear.run(t);
+    }
+    console.log(JSON.stringify({ push: 'follow', region, events: events.length, alerts: items.length, dead: dead.length }));
     return { events: events.length, sent: items.length };
   }
 
@@ -942,7 +1079,12 @@ export class PushService {
     const msg = waterBombingMessage(event);
     const items = [];
     for (const d of this.devices()) {
-      if (d.filter.airTankers !== true || !fitsPlace(d, event.fire)) continue;
+      // Also for whoever follows this fire, wherever they are (13-12-2026).
+      const follows =
+        d.filter.notificationsEnabled === true &&
+        (d.filter.follows ?? []).includes(event.fire.id);
+      if (!follows && (d.filter.airTankers !== true || !fitsPlace(d, event.fire)))
+        continue;
       items.push({
         device: d.id,
         token: d.push_token,

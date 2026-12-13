@@ -92,6 +92,7 @@ function filterVelden(inst: Instellingen) {
     roadCrashes: e.verkeersongevallen,
     fireDanger: e.brandgevaarMelding,
     places: e.extraPlekken.map((p) => ({ name: p.naam, lat: p.lat, lon: p.lon })),
+    follows: (e.gevolgd ?? []).map((g) => g.id),
   };
 }
 

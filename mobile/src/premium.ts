@@ -15,12 +15,18 @@ export const MAX_EXTRA_PLEKKEN = 5;
 
 export interface Plek { naam: string; lat: number; lon: number }
 
-export type PremiumReden = 'intro' | 'reclame' | 'incidenten' | 'plekken' | 'straal' | 'landelijk' | 'vliegtuigen' | 'wegen' | 'geluid' | 'verlopen';
+/** Incidents you follow; the backend keeps the same number (MAX_FOLLOWS). */
+export const MAX_GEVOLGD = 10;
+
+/** Een incident dat je volgt. Titel en plaats erbij, voor als het uit de feed is. */
+export interface Gevolgd { id: string; titel: string; plaats: string; sinds: string }
+
+export type PremiumReden = 'intro' | 'reclame' | 'incidenten' | 'volgen' | 'plekken' | 'straal' | 'landelijk' | 'vliegtuigen' | 'wegen' | 'geluid' | 'verlopen';
 
 export interface PremiumFunctie {
   sleutel: Exclude<PremiumReden, 'intro' | 'verlopen'>;
   /** Naam in iconen.ts. */
-  icoon: 'geenReclame' | 'meldingen' | 'plaats' | 'blusvliegtuig' | 'weg' | 'perDienst' | 'noodwaarschuwing';
+  icoon: 'geenReclame' | 'meldingen' | 'volgen' | 'plaats' | 'blusvliegtuig' | 'weg' | 'perDienst' | 'noodwaarschuwing';
   titel: string;
   tekst: string;
   /** Kleur van het icoonvlakje (13-12, wens Chris: kleurrijker). */
@@ -40,6 +46,13 @@ export const PREMIUM_FUNCTIES: PremiumFunctie[] = [
     sleutel: 'incidenten', icoon: 'meldingen', kleur: '#E5372C',
     titel: 'An alert for every incident',
     tekst: 'Fire trucks, crashes, storm damage and hazmat near you, often before there is an official warning.',
+  },
+  // Eén incident volgen (13-12, keuze Chris): nieuw, dus er gaat niets af
+  // van de gratis versie, en het slotje staat op het drukste scherm.
+  {
+    sleutel: 'volgen', icoon: 'volgen', kleur: '#12A4B4',
+    titel: 'Follow one incident',
+    tekst: 'An alert at every change of a fire you care about: a higher warning, water bombing, under control. Wherever it is.',
   },
   {
     sleutel: 'vliegtuigen', icoon: 'blusvliegtuig', kleur: '#E85A16',
@@ -107,6 +120,8 @@ export interface MeldingInstellingen {
   brandgevaarMelding: boolean;
   geluidPerDienst: Record<string, string>;
   extraPlekken: Plek[];
+  /** Incidenten die je volgt (Premium, 13-12). Ontbreekt in oudere opslag. */
+  gevolgd?: Gevolgd[];
 }
 
 /**
@@ -116,7 +131,7 @@ export interface MeldingInstellingen {
  * phone, so everything is back the moment someone subscribes (again).
  */
 export function effectief<T extends MeldingInstellingen>(inst: T, premium: boolean): T {
-  if (premium) return { ...inst, extraPlekken: geldigePlekken(inst.extraPlekken) };
+  if (premium) return { ...inst, extraPlekken: geldigePlekken(inst.extraPlekken), gevolgd: geldigGevolgd(inst.gevolgd) };
   return {
     ...inst,
     alleenGroot: true,
@@ -127,7 +142,41 @@ export function effectief<T extends MeldingInstellingen>(inst: T, premium: boole
     verkeersongevallen: false,
     geluidPerDienst: {},
     extraPlekken: [],
+    gevolgd: [],
   };
+}
+
+export function geldigGevolgd(lijst: unknown): Gevolgd[] {
+  if (!Array.isArray(lijst)) return [];
+  const gezien = new Set<string>();
+  const uit: Gevolgd[] = [];
+  for (const g of lijst) {
+    if (!g || typeof g.id !== 'string' || !g.id || g.id.length > 160 || gezien.has(g.id)) continue;
+    gezien.add(g.id);
+    uit.push({
+      id: g.id,
+      titel: typeof g.titel === 'string' ? g.titel.slice(0, 120) : '',
+      plaats: typeof g.plaats === 'string' ? g.plaats.slice(0, 120) : '',
+      sinds: typeof g.sinds === 'string' ? g.sinds : '',
+    });
+  }
+  return uit.slice(0, MAX_GEVOLGD);
+}
+
+/**
+ * Een incident erbij, nieuwste bovenaan. Null als de lijst vol is: dan moet
+ * de gebruiker eerst iets loslaten, want stil het oudste laten vallen zou
+ * de meldingen van een brand die nog woedt ongemerkt stoppen.
+ */
+export function metGevolgd(lijst: unknown, nieuw: Gevolgd): Gevolgd[] | null {
+  const schoon = geldigGevolgd(lijst);
+  if (schoon.some((g) => g.id === nieuw.id)) return schoon;
+  if (schoon.length >= MAX_GEVOLGD) return null;
+  return geldigGevolgd([nieuw, ...schoon]);
+}
+
+export function zonderGevolgd(lijst: unknown, id: string): Gevolgd[] {
+  return geldigGevolgd(lijst).filter((g) => g.id !== id);
 }
 
 export function geldigePlekken(plekken: unknown): Plek[] {

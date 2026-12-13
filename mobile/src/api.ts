@@ -390,6 +390,8 @@ export async function zetPushFilter(userId: string, filter: {
   fireDanger?: boolean;
   /** Extra plekken (Premium); altijd meesturen, ook leeg, zodat weghalen aankomt. */
   places?: Array<{ name: string; lat: number; lon: number }>;
+  /** Incidenten die je volgt (Premium); altijd meesturen, ook leeg, zodat loslaten aankomt. */
+  follows?: string[];
 }): Promise<void> {
   const res = await fetch(`${BASE}/v1/devices/${userId}/filter`, {
     method: 'PATCH', headers: headers(),
@@ -404,6 +406,7 @@ export async function zetPushFilter(userId: string, filter: {
       notificationsEnabled: filter.notificationsEnabled,
       airTankers: filter.airTankers ?? false,
       places: filter.places ?? [],
+      follows: filter.follows ?? [],
       roadCrashes: filter.roadCrashes ?? false,
       fireDanger: filter.fireDanger ?? false,
     }),
