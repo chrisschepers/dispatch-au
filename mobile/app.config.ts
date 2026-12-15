@@ -31,6 +31,10 @@ const config: ExpoConfig = {
     // Home screen label; the App Store name is "Emergencies Near Me: Australia".
     // `name` stays as is: it also names the native project and module.
     infoPlist: { ITSAppUsesNonExemptEncryption: false, CFBundleDisplayName: 'Emergencies' },
+    // Firebase app config (iOS app in project p2000alert-38d3c, 15-12-2026).
+    // Public app config like google-services.json, so it is in the repo.
+    // Used for Firebase Analytics only (src/meting.ts).
+    googleServicesFile: './GoogleService-Info.plist',
   },
   android: {
     package: 'com.chrisschepers.dispatchau',
@@ -63,6 +67,9 @@ const config: ExpoConfig = {
   },
   plugins: [
     './plugins/with-native-module-name.cjs',
+    // Firebase Analytics on iPhone (src/meting.ts); see the plugin for why it
+    // is not the stock @react-native-firebase/app plugin.
+    './plugins/with-firebase-ios.cjs',
     // iOS 27 stops the app at launch without the scene-based life cycle
     // (crash 1.0.3 (11) on the iPhone Duo). Expo 57 has none; this adds a
     // SceneDelegate like Expo 58. Drop it when upgrading to Expo 58.
@@ -71,6 +78,13 @@ const config: ExpoConfig = {
     './plugins/with-android-label.cjs',
     './plugins/with-tab-iconen.cjs',
     './plugins/with-android-accent.cjs',
+    // Firebase Analytics on iPhone, so Google Ads can measure installs and
+    // trials (15-12-2026, src/meting.ts). Firebase's Apple SDK only comes
+    // through Swift Package Manager and needs dynamic frameworks. Those do not
+    // link against the precompiled React Native core (pod install stops on
+    // "statically linked binaries"), so React Native builds from source.
+    '@react-native-firebase/analytics',
+    ['expo-build-properties', { ios: { useFrameworks: 'dynamic', buildReactNativeFromSource: true } }],
     'expo-font',
     // Launch screen, so there is no white template flash before the first
     // screen. iOS: a plain background in the colour of the first screen

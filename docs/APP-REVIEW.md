@@ -41,6 +41,20 @@ Tracking: **No**. Verzameld, niet gekoppeld aan identiteit, niet voor tracking:
 - **Purchases → Purchase History**: App Functionality (RevenueCat controleert het abonnement)
 - **Diagnostics**: niet verzameld
 
+### Wijziging met Firebase Analytics (iOS, vanaf de build na 1.5.0)
+
+Sinds de reclame (20-11) en Firebase Analytics (15-12, `src/meting.ts`) klopt
+het label hierboven niet meer. Doel van Firebase: meten welke Google Ads-advertentie
+tot een installatie of proef leidde. Toe te voegen in App Store Connect → App Privacy
+(alles "niet gekoppeld aan identiteit"):
+
+- **Identifiers → Device ID**: extra doelen *Analytics* en *Developer's Advertising or Marketing* (app-instance-ID, IDFV; IDFA alleen na "Allow").
+- **Usage Data → Product Interaction**: *Analytics*, *Developer's Advertising or Marketing* (first_open, sessies, start_trial/subscribe).
+- **Purchases → Purchase History**: extra doelen *Analytics*, *Developer's Advertising or Marketing* (Firebase logt in_app_purchase).
+- **Location → Coarse Location**: *Analytics* (Google leidt dit af uit het IP-adres).
+- **Diagnostics**: blijft niet verzameld (geen Crashlytics).
+- **Tracking**: de reclame met IDFA na ATT is al tracking; Firebase gebruikt de IDFA alleen na "Allow", dus onder dezelfde ATT-vraag. Zet bij *Device ID* en *Product Interaction* "Used to Track You" aan als dat voor de reclame nog niet zo staat.
+
 ## Beschrijving (en-AU)
 
 Sinds de Play-afwijzing van 26-10 met bronnen en de disclaimer bovenaan. De App Store-tekst gaat mee met de volgende iOS-versie; de beschrijving is in App Store Connect alleen met een nieuwe versie te wijzigen.
