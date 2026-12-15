@@ -11,7 +11,7 @@ h1{font-size:28px;margin:0 0 4px}h2{font-size:19px;margin:28px 0 6px}p,li{color:
 @media (prefers-color-scheme:dark){body{background:#000;color:#f2f2f7}p,li{color:#c7c7cc}}
 </style></head><body>
 <h1>Privacy policy</h1>
-<p class="d">Emergencies Near Me · last updated 20 November 2026</p>
+<p class="d">Emergencies Near Me · last updated 15 December 2026</p>
 
 <p>Emergencies Near Me shows emergency incidents published by Australian
 emergency services and can alert you about incidents near you. We collect as
@@ -65,6 +65,25 @@ location or settings with Google. See
 and <a href="https://policies.google.com/privacy">Google's privacy policy</a>.
 With Premium the app loads no ads at all.</p>
 
+<h2>Measuring our own ads (iPhone)</h2>
+<p>We advertise the app on Google. To know which of those ads lead to an
+install or a free trial, the iPhone app uses Google Analytics for Firebase.
+It records that the app was opened for the first time, app starts, and when
+a trial or subscription starts (with the in-app purchase Apple reports), together
+with a random app instance ID, the type of device, iOS and app version, and
+your IP address (from which Google derives an approximate location; the IP
+address itself is not stored by Google Analytics). The advertising
+identifier is only included if you chose "Allow" in Apple's tracking
+question. It does not receive your alert location, your settings or which
+incidents you look at.</p>
+<p>In Australia and other countries outside Europe this starts when you
+open the app. In Europe, the United Kingdom and Switzerland it only starts
+after you agree to personalised ads in Google's consent message. The Android
+app does not use it: Google Play reports installs to Google itself. See
+<a href="https://support.google.com/analytics/answer/6004245">how Google
+Analytics safeguards data</a> and
+<a href="https://policies.google.com/privacy">Google's privacy policy</a>.</p>
+
 <h2>Subscriptions</h2>
 <p>Payments are handled by Apple or Google. We use RevenueCat to check whether your
 subscription is active; it receives an anonymous app user ID and your
@@ -100,8 +119,8 @@ An article opens in your browser, at that site, only when you tap it.</li>
 <li><b>Links</b> to directions, Street View or an emergency service's website
 open in your maps app or browser, only when you tap them.</li>
 </ul>
-<p>Apart from the ads described above, the app has no analytics or
-crash-reporting tools. Apple and Google may
+<p>Apart from the ads and the ad measurement on iPhone described above, the
+app has no analytics or crash-reporting tools. Apple and Google may
 share anonymous crash reports with us if you allowed that in your phone's
 settings. Our website loads its font from Google Fonts.</p>
 <p>As with any internet service, our host and the services above see your IP

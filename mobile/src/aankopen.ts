@@ -5,6 +5,7 @@
  */
 import { Platform } from 'react-native';
 import { ENTITLEMENT, rcUitkomst, type RcUitkomst } from './abonnementRegels';
+import { meetAankoop } from './meting';
 
 /**
  * Public RevenueCat SDK key of the Emergencies Near Me project (Project →
@@ -73,6 +74,12 @@ export async function toonRevenueCatPaywall(): Promise<RcUitkomst> {
       requiredEntitlementIdentifier: ENTITLEMENT,
       displayCloseButton: true,
     });
+    if (r === 'PURCHASED') {
+      // Trial or paid start, for Google Ads (meting.ts).
+      laadPurchases()?.default.getCustomerInfo()
+        .then((info) => meetAankoop(info.entitlements.active[ENTITLEMENT]?.periodType))
+        .catch(() => {});
+    }
     return rcUitkomst(r);
   } catch {
     return 'niet';            // old build or native error: the own wall instead

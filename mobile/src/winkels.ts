@@ -11,6 +11,7 @@
 import { Linking, Platform } from 'react-native';
 import { ENTITLEMENT, beoordeelEntitlement, proefVanIntro, type Uitkomst } from './abonnementRegels';
 import { kopenMogelijk, laadPurchases, startAankopen } from './aankopen';
+import { meetAankoop } from './meting';
 
 export interface Product {
   /** Localised amount from the store, e.g. "$9.99". Never build it ourselves. */
@@ -121,6 +122,7 @@ function revenueCatWinkel(android: boolean): Winkel | null {
       try {
         const r = await P.purchasePackage(pakket);
         meld({ soort: 'uitkomst', u: uit(r.customerInfo), volledig: true });
+        meetAankoop(r.customerInfo.entitlements.active[ENTITLEMENT]?.periodType);
       } catch (e) {
         const c = code(e);
         if (c === rc.PURCHASES_ERROR_CODE.PURCHASE_CANCELLED_ERROR) meld({ soort: 'geannuleerd' });

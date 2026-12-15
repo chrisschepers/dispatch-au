@@ -24,6 +24,7 @@ import { Platform } from 'react-native';
 import { useAbonnement } from './abonnement';
 import { usePremium } from './premiumPoort';
 import { magPersonaliseren } from './reclameRegels';
+import { meetNaConsent } from './meting';
 
 type Ads = typeof import('react-native-google-mobile-ads');
 
@@ -129,6 +130,8 @@ export function zorgVoorToestemming(): Promise<Toestemming> {
     } catch {
       // No network or no message: non-personalised ads as usual.
     }
+    // Firebase Analytics follows the same answer (meetRegels.ts).
+    meetNaConsent({ gdpr, eersteKeuze });
     // Always after the consent message, whatever was chosen there.
     const att = await vraagTracking();
     try { await m.default().initialize(); } catch {}

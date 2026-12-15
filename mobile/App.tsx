@@ -19,6 +19,7 @@ import { T, PALET_LICHT, PALET_DONKER, type Palet } from './src/theme';
 import { vraagLocatiePermissie } from './src/locatie';
 import { laadInstallToken, zetNotificatieGedrag, meldInstallatie, registreerVoorPushMetInstellingen, werkPushFilterBij, zetPremiumVoorPush } from './src/push';
 import { laadAppConfig } from './src/appConfig';
+import { startMeting } from './src/meting';
 import IntroScreen from './src/screens/IntroScreen';
 import { PremiumPoort, usePremium } from './src/premiumPoort';
 import { AbonnementProvider, useAbonnement } from './src/abonnement';
@@ -177,6 +178,8 @@ function Binnenkant() {
   useEffect(() => {
     laadInstallToken();
     zetNotificatieGedrag();
+    // Firebase Analytics for Google Ads (iPhone; src/meting.ts decides when).
+    startMeting();
     // Kaarttijden uit de backend; zonder verbinding de ingebouwde waarden.
     laadAppConfig();
     // Installatie meteen aanmelden, ook zonder push. Anders telt het dashboard
