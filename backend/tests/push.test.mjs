@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import {
   PushService,
   apnsPayload,
+  apnsLevel,
   fits,
   hasArea,
   insideArea,
@@ -386,6 +387,44 @@ void test('a critical APNs alert asks for full volume through silent mode', () =
   assert.deepEqual(p.aps.sound, { critical: 1, name: 'pager.wav', volume: 1 });
   assert.equal(p.aps['interruption-level'], 'critical');
   assert.equal(p.incidentId, 'vic:1');
+});
+
+// 17-12-2026: without Apple's Critical Alerts entitlement iOS gets a
+// time-sensitive alert; only an app that says it may, gets a critical one.
+void test('time-sensitive on iOS unless the app has critical alerts', async () => {
+  const msg = { title: 'Emergency Warning: Bushfire', body: 'Leave now', data: {} };
+  const ts = apnsPayload(msg, 'pager', 'time-sensitive');
+  assert.equal(ts.aps.sound, 'pager.wav');
+  assert.equal(ts.aps['interruption-level'], 'time-sensitive');
+  assert.equal(apnsPayload(msg, 'pager', 'critical').aps['interruption-level'], 'critical');
+  assert.equal(apnsLevel(false, { criticalAlerts: true }), false);
+  assert.equal(apnsLevel(true, {}), 'time-sensitive');
+  assert.equal(apnsLevel(true, { criticalAlerts: true }), 'critical');
+
+  for (const [filter, want] of [
+    [{ radiusKm: 80, critical: true }, 'time-sensitive'],
+    [{ radiusKm: 80, critical: true, criticalAlerts: true }, 'critical'],
+  ]) {
+    const { push, sent } = service();
+    device(push, filter);
+    await push.process('act', { incidents: [row({ id: 'act:incident:0' })], warnings: [] }, now);
+    await push.process(
+      'act',
+      {
+        incidents: [
+          row({ id: 'act:incident:0' }),
+          row({ level: 'Watch and Act' }),
+          row({ id: 'act:incident:2', level: 'Emergency Warning' }),
+        ],
+        warnings: [],
+      },
+      now,
+    );
+    assert.deepEqual(
+      Object.fromEntries(sent.map((s) => [s.msg.data.incidentId, s.apns])),
+      { 'act:incident:1': false, 'act:incident:2': want },
+    );
+  }
 });
 
 // 19-11-2026: more than one watched place (a holiday house, a parent's home).

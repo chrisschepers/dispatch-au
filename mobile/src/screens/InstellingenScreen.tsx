@@ -10,7 +10,7 @@
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, Linking, Platform, Alert, Share, ToastAndroid, PlatformColor, Keyboard,
+  View, Text, StyleSheet, ScrollView, Linking, Platform, Alert, Share, ToastAndroid, PlatformColor, Keyboard, AppState,
   type ColorValue,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -23,6 +23,9 @@ import {
   registreerVoorPushMetInstellingen, huidigeGebruiker, werkPushFilterBij, zorgVoorGebruiker,
 } from '../push';
 import { PUSH_BESCHIKBAAR } from '../pushBeschikbaar';
+import {
+  maakKritiekKanaal, kanaalDoorNietStoren, openKanaalInstellingen, vraagKritiekToestemming, IOS_KRITIEK_IN_BUILD,
+} from '../noodalarm';
 import { T, F, isIOS, type Palet } from '../theme';
 import { useThema, useStijlen, useKaartStijl } from '../thema';
 import {
@@ -66,6 +69,18 @@ const VERSIE = (() => {
     return String(Constants.expoConfig?.version ?? '1.0.0');
   }
 })();
+
+/**
+ * Wat het noodalarm op deze telefoon doet. Eerlijk per platform: iOS zonder
+ * Apple's Critical Alerts-entitlement komt door Focus heen, niet door de
+ * stilschakelaar.
+ */
+const NOODALARM_UITLEG = 'Only for Emergency Warnings, the highest level, for your location or places you watch. '
+  + (Platform.OS === 'android'
+    ? 'Can sound through Do Not Disturb.'
+    : IOS_KRITIEK_IN_BUILD
+      ? 'Sounds even when your iPhone is on silent.'
+      : 'Gets through Focus and the notification summary.');
 
 type Nav = NativeStackNavigationProp<Record<string, undefined>>;
 
@@ -208,6 +223,56 @@ export default function InstellingenScreen() {
       );
     }
   }
+
+  /**
+   * Noodalarm (17-12-2026). Zelfde regel als de hoofdschakelaar: meteen en
+   * gecontroleerd naar de server, en anders terug met een uitleg. Op Android
+   * eerst het kanaal dispatch_kritiek, want de server stuurt de melding
+   * daarheen zodra `critical` aan staat.
+   */
+  async function toggleNoodalarm(aan: boolean) {
+    zet('noodalarm', aan);
+    try {
+      if (aan) {
+        await maakKritiekKanaal();
+        if (IOS_KRITIEK_IN_BUILD) await vraagKritiekToestemming();
+      }
+      if (!(await huidigeGebruiker())) throw new Error('not registered');
+      await werkPushFilterBij({ ...inst, noodalarm: aan });
+    } catch {
+      zet('noodalarm', !aan);
+      Alert.alert(
+        'That did not work',
+        aan
+          ? 'Turning this alarm on did not reach the server. Check your connection and try again.'
+          : 'Turning this alarm off did not reach the server, so you may still get it. '
+            + 'Check your connection and try again.',
+      );
+      return;
+    }
+    if (aan && Platform.OS === 'android' && (await kanaalDoorNietStoren()) !== true) {
+      Alert.alert(
+        'One more step',
+        'Android only lets this alarm through Do Not Disturb if you allow it. '
+          + 'Turn on "Override Do Not Disturb" for this alert.',
+        [
+          { text: 'Not now', style: 'cancel' },
+          { text: 'Open settings', onPress: () => { openKanaalInstellingen().catch(() => {}); } },
+        ],
+      );
+    }
+  }
+
+  // Android: of het noodalarm door Niet storen mag. Opnieuw kijken als je
+  // terugkomt uit de systeeminstellingen.
+  const [doorNietStoren, setDoorNietStoren] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !inst.noodalarm) return;
+    const kijk = () => { kanaalDoorNietStoren().then(setDoorNietStoren).catch(() => {}); };
+    kijk();
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') kijk(); });
+    return () => sub.remove();
+  }, [inst.noodalarm]);
 
   function toggleDienst(key: string) {
     zet('disciplines', wisselDienst(inst.disciplines, key));
@@ -353,6 +418,24 @@ export default function InstellingenScreen() {
                   sub="A Total Fire Ban, or Extreme and higher. New South Wales and the ACT for now"
                   schakelaar={{ aan: inst.brandgevaarMelding, wissel: (v) => zet('brandgevaarMelding', v) }}
                 />
+                {/* Noodalarm (17-12): gratis, net als de officiële
+                    waarschuwingen voor je eigen plek. Alleen het hoogste
+                    niveau, en nooit via "Emergency Warnings anywhere". */}
+                <Rij
+                  icoon="noodalarm" tegelKleur={systeemKleur('systemRed')} scheiding
+                  titel="Emergency Warning alarm"
+                  sub={NOODALARM_UITLEG}
+                  schakelaar={{ aan: inst.noodalarm, wissel: toggleNoodalarm }}
+                />
+                {Platform.OS === 'android' && inst.noodalarm && doorNietStoren !== true ? (
+                  <Rij
+                    icoon="meldingenUit" tegelKleur={systeemKleur('systemRed')} scheiding
+                    titel="Let it through Do Not Disturb"
+                    sub={'Turn on "Override Do Not Disturb" for this alarm'}
+                    onPress={() => { openKanaalInstellingen().catch(() => {}); }}
+                    rechts={<Icoon naam="chevron" grootte={20} kleur={C.textMuted} gewicht="semibold" />}
+                  />
+                ) : null}
                 {/* Grote blusvliegtuigen (13-11): volgt je eigen filter voor
                     Fire, dus alleen zinvol met de gewone meldingen aan. */}
                 <Rij

@@ -388,6 +388,10 @@ export async function zetPushFilter(userId: string, filter: {
   roadCrashes?: boolean;
   /** Melding bij een Total Fire Ban of brandgevaar Extreme en hoger. */
   fireDanger?: boolean;
+  /** Noodalarm: een Emergency Warning voor je eigen plek mag door stil heen. */
+  critical?: boolean;
+  /** Alleen iOS: Apple's Critical Alerts mogen (entitlement + toestemming). */
+  criticalAlerts?: boolean;
   /** Extra plekken (Premium); altijd meesturen, ook leeg, zodat weghalen aankomt. */
   places?: Array<{ name: string; lat: number; lon: number }>;
   /** Incidenten die je volgt (Premium); altijd meesturen, ook leeg, zodat loslaten aankomt. */
@@ -409,6 +413,8 @@ export async function zetPushFilter(userId: string, filter: {
       follows: filter.follows ?? [],
       roadCrashes: filter.roadCrashes ?? false,
       fireDanger: filter.fireDanger ?? false,
+      critical: filter.critical ?? false,
+      criticalAlerts: filter.criticalAlerts ?? false,
     }),
   });
   if (!res.ok) throw new Error(`filter → ${res.status}`);

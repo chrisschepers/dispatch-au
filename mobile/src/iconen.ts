@@ -53,6 +53,7 @@ export const ICONEN = {
   meldingenUit: { ios: 'bell.slash.fill', android: 'bell-off-outline' },
   alleenWaarschuwingen: { ios: 'bolt.fill', android: 'lightning-bolt' },
   noodwaarschuwing: { ios: 'exclamationmark.octagon.fill', android: 'alert-octagon' },
+  noodalarm: { ios: 'bell.and.waves.left.and.right.fill', android: 'alarm-light' },
   perDienst: { ios: 'slider.horizontal.3', android: 'tune-variant' },
   abonnement: { ios: 'creditcard.fill', android: 'credit-card-outline' },
   geenReclame: { ios: 'nosign', android: 'advertisements-off' },
