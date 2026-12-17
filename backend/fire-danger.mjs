@@ -5,9 +5,17 @@
 // - NSW Rural Fire Service, fdrToban.xml: CC BY 4.0, listed on the RFS feeds
 //   page and on data.nsw.gov.au. It carries the 20 NSW fire areas and the ACT.
 //
-// Not in here, on purpose: Victoria (CFA's feed is "personal, non-commercial
-// use only"; the same figures sit in the VicEmergency feed, whose commercial
-// use is not confirmed), South Australia (the feed has no licence of its own,
+// - Victoria, Country Fire Authority (since 17-12-2026): CFA publishes its
+//   "Total Fire Bans & Fire Danger Ratings" feeds on data.vic.gov.au under
+//   CC BY 4.0 (dataset cfa-data-feeds-for-incidents-total-fire-bans-fire-
+//   danger-ratings-and-latest-news, organisation CFA). CFA's own RSS sits
+//   behind a Cloudflare challenge, so the same CFA figures are read from
+//   properties.conditions of the VicEmergency feed the incidents already come
+//   from. District boundaries: Vicmap Admin "CFA Total Fire Ban District
+//   Polygon" (© State of Victoria, CC BY 4.0), simplified to ±200 m in
+//   vic-fire-districts.json (9 districts, aligned to council boundaries).
+//
+// Not in here, on purpose: South Australia (the feed has no licence of its own,
 // data.sa.gov.au marks CFS data and the district boundaries CC BY-NC-ND),
 // Queensland, Western Australia, Tasmania and the Northern Territory, and
 // anything fetched from the Bureau of Meteorology.
@@ -17,6 +25,7 @@ import { XMLParser } from 'fast-xml-parser';
 import { EntityDecoder, XML } from '@nodable/entities';
 import { SyntaxValidator } from 'fast-xml-validator';
 import { skipCounter } from './skipped.mjs';
+import { readFileSync } from 'node:fs';
 import { places as bundledPlaces } from './places.mjs';
 
 /** The AFDRS ratings, lowest first. */
@@ -42,6 +51,21 @@ export const fireDangerSources = {
       '© State of New South Wales (NSW Rural Fire Service). For current information go to www.rfs.nsw.gov.au.',
     licenseUrl:
       'https://www.rfs.nsw.gov.au/news-and-media/stay-up-to-date/feeds',
+  },
+  'vic-cfa': {
+    name: 'Country Fire Authority',
+    states: ['vic'],
+    timeZone: 'Australia/Melbourne',
+    interval: 30 * 60_000,
+    staleAfter: 3 * 3600_000,
+    url: 'https://emergency.vic.gov.au/public/events-geojson.json',
+    accept: 'application/json',
+    adviceUrl:
+      'https://www.cfa.vic.gov.au/warnings-restrictions/total-fire-bans-and-ratings',
+    attribution:
+      'Fire Danger Ratings and Total Fire Bans © Country Fire Authority (CC BY 4.0), via VicEmergency. District boundaries © State of Victoria (Vicmap, CC BY 4.0).',
+    licenseUrl:
+      'https://discover.data.vic.gov.au/dataset/cfa-data-feeds-for-incidents-total-fire-bans-fire-danger-ratings-and-latest-news',
   },
 };
 
@@ -185,7 +209,159 @@ export function parseNSWFireDanger(
   return { districts: [...districts.values()], skipped: skipped.summary() };
 }
 
-const parsers = { 'nsw-rfs': parseNSWFireDanger };
+/** "YES - TOTAL FIRE BAN IN FORCE" / "NO - RESTRICTIONS MAY APPLY". */
+function vicBan(value) {
+  const word = text(value).toLowerCase();
+  if (/^yes\b/.test(word)) return true;
+  if (/^no\b/.test(word)) return false;
+  return word ? undefined : null;
+}
+
+/** "WEST AND SOUTH GIPPSLAND" / "West and South Gippsland" → one key. */
+const districtKey = (name) =>
+  String(name ?? '')
+    .toLowerCase()
+    .replace(/[^a-z]+/g, ' ')
+    .trim();
+
+/**
+ * Victoria: CFA's ratings and bans from properties.conditions of the
+ * VicEmergency feed. `conditions.fdr`/`tfb` are today's; `forecasts[]` carry
+ * a `date` (local midnight, as UTC) per day. We take today and tomorrow by
+ * their Melbourne date and fall back to `conditions` for today. A district
+ * whose rating we do not know is skipped and counted.
+ */
+export function parseVICFireDanger(
+  body,
+  { issuedAt = null, now = Date.now() } = {},
+) {
+  let feed;
+  try {
+    feed = typeof body === 'string' ? JSON.parse(body) : body;
+  } catch {
+    throw Error('Invalid VIC feed JSON');
+  }
+  const c = feed?.properties?.conditions;
+  if (!c || typeof c !== 'object') throw Error('VIC feed without conditions');
+  const source = fireDangerSources['vic-cfa'];
+  const today = localDay(now, source.timeZone);
+  const tomorrow = localDay(now, source.timeZone, 1);
+  const byDay = new Map();
+  for (const f of Array.isArray(c.forecasts) ? c.forecasts.slice(0, 10) : []) {
+    const at = Date.parse(f?.date);
+    if (!Number.isFinite(at) || !f.fdr || typeof f.fdr !== 'object') continue;
+    // 13:00Z is local midnight; an hour later is safely inside that day.
+    byDay.set(localDay(at + 3600_000, source.timeZone), f);
+  }
+  const forToday = byDay.get(today) ?? (c.fdr ? c : null);
+  const forTomorrow = byDay.get(tomorrow) ?? null;
+  if (!forToday) throw Error('VIC feed without ratings for today');
+  const names = Object.keys(forToday.fdr ?? {});
+  if (!names.length) throw Error('VIC feed without districts');
+  if (names.length > 50) throw Error('VIC conditions too large');
+  const skipped = skipCounter();
+  const districts = [];
+  const read = (day, name) => {
+    if (!day) return { rating: null, totalFireBan: null };
+    const key = Object.keys(day.fdr ?? {}).find(
+      (k) => districtKey(k) === districtKey(name),
+    );
+    const banKey = Object.keys(day.tfb ?? {}).find(
+      (k) => districtKey(k) === districtKey(name),
+    );
+    return {
+      rating: key ? afdrsRating(day.fdr[key]) : null,
+      totalFireBan: banKey ? vicBan(day.tfb[banKey]) : null,
+    };
+  };
+  for (const raw of names) {
+    const name = text(raw, 80);
+    const key = districtKey(name);
+    if (!key) {
+      skipped.skip('Incomplete VIC fire district');
+      continue;
+    }
+    const t = read(forToday, name);
+    const m = read(forTomorrow, name);
+    if ([t.rating, m.rating].includes(undefined)) {
+      skipped.skip('Unknown VIC fire danger rating');
+      continue;
+    }
+    if ([t.totalFireBan, m.totalFireBan].includes(undefined)) {
+      skipped.skip('Unknown VIC fire ban value');
+      continue;
+    }
+    districts.push({
+      state: 'vic',
+      // "NORTHERN COUNTRY" → "Northern Country"
+      district: key.replace(/\b(?!and\b)\w/g, (ch) => ch.toUpperCase()),
+      districtId: `vic:${key.replace(/ /g, '-')}`,
+      councils: [],
+      today: { date: today, rating: t.rating, totalFireBan: t.totalFireBan },
+      tomorrow: {
+        date: tomorrow,
+        rating: m.rating,
+        totalFireBan: m.totalFireBan,
+      },
+      issuedAt,
+      source: 'vic-cfa',
+      attribution: source.attribution,
+    });
+  }
+  skipped.check(names.length, 'VIC fire district');
+  return { districts, skipped: skipped.summary() };
+}
+
+const parsers = {
+  'nsw-rfs': parseNSWFireDanger,
+  'vic-cfa': parseVICFireDanger,
+};
+
+// ── District boundaries (Victoria) ──────────────────────────────────────────
+
+let vicShapes = null;
+/** The bundled Victorian TFB districts: [{ key, polygons, bbox }]. */
+export function vicFireDistricts(
+  path = new URL('./vic-fire-districts.json', import.meta.url),
+) {
+  if (vicShapes) return vicShapes;
+  const data = JSON.parse(readFileSync(path, 'utf8'));
+  vicShapes = Object.entries(data.districts).map(([name, polygons]) => {
+    let [x0, y0, x1, y1] = [180, 90, -180, -90];
+    for (const p of polygons)
+      for (const [x, y] of p[0]) {
+        x0 = Math.min(x0, x);
+        x1 = Math.max(x1, x);
+        y0 = Math.min(y0, y);
+        y1 = Math.max(y1, y);
+      }
+    return { key: districtKey(name), polygons, bbox: [x0, y0, x1, y1] };
+  });
+  return vicShapes;
+}
+
+function inRing(ring, x, y) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i];
+    const [xj, yj] = ring[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi)
+      inside = !inside;
+  }
+  return inside;
+}
+
+/** The key of the boundary district a point lies in, or null. */
+export function shapeAt(shapes, lat, lon) {
+  for (const s of shapes) {
+    const [x0, y0, x1, y1] = s.bbox;
+    if (lon < x0 || lon > x1 || lat < y0 || lat > y1) continue;
+    for (const [outer, ...holes] of s.polygons)
+      if (inRing(outer, lon, lat) && !holes.some((h) => inRing(h, lon, lat)))
+        return s.key;
+  }
+  return null;
+}
 
 /** A council name reduced for matching: "Bayside (NSW)" → "bayside". */
 function councilKey(name) {
@@ -237,6 +413,9 @@ export function districtAt(districts, lat, lon, index) {
   const inState = districts.filter((d) => d.state === place.state);
   if (!inState.length) return { district: null, match };
   if (place.state === 'act') return { district: inState[0], match };
+  // Victoria goes by the district boundaries (FireDangerService.at); a point
+  // that fell outside them gets no district by name either.
+  if (place.state === 'vic') return { district: null, match };
 
   // council key → the districts that name it, whole or in part
   const whole = new Map();
@@ -316,8 +495,10 @@ export class FireDangerService {
     places = bundledPlaces,
     now = () => Date.now(),
     sources = fireDangerSources,
+    shapes = vicFireDistricts,
   } = {}) {
     this.fetcher = fetcher;
+    this.shapes = shapes;
     this.places = places;
     this.now = now;
     this.sources = sources;
@@ -359,7 +540,7 @@ export class FireDangerService {
       const response = await this.fetcher(config.url, {
         signal: AbortSignal.timeout(15000),
         headers: {
-          Accept: 'application/xml',
+          Accept: config.accept ?? 'application/xml',
           'User-Agent': 'Dispatch/0.1 (public incident feed)',
         },
       });
@@ -435,8 +616,23 @@ export class FireDangerService {
 
   /** The district a point lies in (see districtAt), or `district: null`. */
   at(lat, lon) {
-    const found = districtAt(this.#districts(), lat, lon, this.places());
+    const all = this.#districts();
     const sources = this.#sourceList();
+    const key = shapeAt(this.shapes(), lat, lon);
+    if (key) {
+      const district =
+        all.find((d) => d.state === 'vic' && districtKey(d.district) === key) ??
+        null;
+      return {
+        district,
+        match: { method: 'district-boundary', state: 'vic' },
+        covered: sources.some((s) => s.states.includes('vic')),
+        sources: district
+          ? sources.filter((s) => s.source === district.source)
+          : sources,
+      };
+    }
+    const found = districtAt(all, lat, lon, this.places());
     return {
       district: found.district,
       match: found.match,

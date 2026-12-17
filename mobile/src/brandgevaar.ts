@@ -3,9 +3,10 @@
  * tomorrow (backend /v1/fire-danger, 19-11-2026). In the fire season this is
  * what people check every day: can I mow, barbecue or burn off tomorrow?
  *
- * Only New South Wales and the ACT for now: the other states do not allow
- * commercial reuse of their ratings (backend/README.md). Outside those the
- * backend says `covered: false` and the app shows nothing.
+ * Victoria, New South Wales and the ACT for now (Victoria since 17-12-2026):
+ * the other states do not allow commercial reuse of their ratings
+ * (backend/README.md). Outside those the backend says `covered: false` and
+ * the app shows nothing.
  *
  * Free of react-native, for the tests (tests/brandgevaar.test.mjs).
  */
