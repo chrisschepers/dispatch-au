@@ -22,5 +22,5 @@ test('not right after the rating question, then at most every 90 days', () => {
 test('an idea goes by email, so Chris can write back', () => {
   assert.match(WENS.kaartTekst, /^Email me/);
   assert.match(WENS.mailOnderwerp, /Feature idea/);
-  assert.match(WENS.mailBegin, /^Hi Chris/);
+  assert.equal('mailBegin' in WENS, false);
 });
