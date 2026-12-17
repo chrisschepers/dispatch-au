@@ -171,3 +171,6 @@ ${appCta('The app shows this map with your own radius and sends an alert when so
     nav: '/map',
   });
 }
+
+export const mapHead = `<link rel="stylesheet" href="${MAPLIBRE}/maplibre-gl.css" integrity="${MAPLIBRE_CSS_SRI}" crossorigin="anonymous">`;
+export const mapScript = `<script src="${MAPLIBRE}/maplibre-gl.js" integrity="${MAPLIBRE_JS_SRI}" crossorigin="anonymous" defer></script>`;

@@ -1,3 +1,5 @@
+import { activePlaces, regionsLive, memo } from './site-data.mjs';
+import { incidentView, incidentPage } from './incident-view.mjs';
 import http from "node:http";
 import { gzipSync, brotliCompressSync, constants as zlib } from "node:zlib";
 import { mkdirSync } from "node:fs";
@@ -177,6 +179,31 @@ export function createServer(
     if (!["GET", "HEAD"].includes(req.method))
       return send(405, { error: "Method not allowed" });
     try {
+      if (url.pathname === '/v1/archive-places') {
+        if (!store.history) return send(503,{});
+        res.setHeader('Cache-Control', 'public, max-age=300');
+        return send(200, memo(store, 'app-archive', 300000, () => regionsLive(STATES).flatMap(region =>
+          activePlaces(store,region,90).map(p=>[p.info.name,region,p.place,p.n]))));
+      }
+      if (url.pathname === '/v1/areas') {
+        const id = url.searchParams.get('id');
+        if (!store.history || !id || id.length > 160) return send(404,{});
+        const areas = store.db.prepare(`SELECT a.at,a.shape FROM area_samples a JOIN history h ON h.id=a.id
+          WHERE a.id=? AND h.private=0 ORDER BY a.at DESC LIMIT 12`).all(id);
+        return send(200,areas.reverse().map(a=>({at:a.at,shape:JSON.parse(a.shape)})));
+      }
+      if (url.pathname === '/v1/timeline' || url.pathname === '/incident') {
+        res.setHeader('Cache-Control', 'no-store');
+        const id = url.searchParams.get('id');
+        const data = incidentView(store,id);
+        if (url.pathname === '/v1/timeline') return data
+          ? send(200,{ timeline:data.timeline, sharePath:'/incident?id='+encodeURIComponent(id) })
+          : send(404,{error:'No public history'});
+        if (!data) { res.writeHead(302,{Location:'/incidents'}); return res.end(); }
+        const body = incidentPage(store,'/incident?id='+encodeURIComponent(id),data);
+        res.setHeader('Content-Type','text/html; charset=utf-8');
+        return res.end(req.method === 'HEAD' ? undefined : body);
+      }
       if (url.pathname === "/health") return send(200, { ok: true });
       // Owner dashboard (dashboard.mjs): a page without data, and the counts.
       // Open, without a key; neither is for other websites to read.
