@@ -59,6 +59,10 @@ export class History {
       CREATE TABLE IF NOT EXISTS history_events(
         id TEXT NOT NULL, at TEXT NOT NULL, status TEXT, level TEXT,
         resources INTEGER, listed INTEGER NOT NULL, PRIMARY KEY(id, at));
+      CREATE TABLE IF NOT EXISTS area_samples(id TEXT NOT NULL, at TEXT NOT NULL, shape TEXT NOT NULL, PRIMARY KEY(id,at));
+      CREATE INDEX IF NOT EXISTS area_time ON area_samples(at);
+      CREATE TABLE IF NOT EXISTS resource_samples(id TEXT NOT NULL, at TEXT NOT NULL, resources INTEGER NOT NULL, PRIMARY KEY(id,at));
+      CREATE INDEX IF NOT EXISTS resource_time ON resource_samples(at);
       CREATE TABLE IF NOT EXISTS history_meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);`);
     // Columns first, then the indexes that use them.
     this.#migrate();
@@ -69,7 +73,7 @@ export class History {
       CREATE INDEX IF NOT EXISTS history_start ON history(region, COALESCE(created, first_seen));`);
     this.q = {
       get: db.prepare(
-        'SELECT status, level, max_level, max_resources, size_ha, listed FROM history WHERE id=?',
+        'SELECT status, level, resources, max_level, max_resources, size_ha, listed FROM history WHERE id=?',
       ),
       put: db.prepare(`INSERT INTO history VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(id) DO UPDATE SET category=excluded.category, title=excluded.title,
@@ -79,6 +83,9 @@ export class History {
           max_resources=excluded.max_resources, size_ha=excluded.size_ha,
           action=excluded.action, details=excluded.details, private=excluded.private,
           created=excluded.created, last_seen=excluded.last_seen, listed=1`),
+      area: db.prepare('INSERT OR IGNORE INTO area_samples VALUES(?,?,?)'),
+      lastArea: db.prepare('SELECT shape,at FROM area_samples WHERE id=? ORDER BY at DESC LIMIT 1'),
+      sample: db.prepare('INSERT OR IGNORE INTO resource_samples VALUES(?,?,?)'),
       event: db.prepare(
         'INSERT OR IGNORE INTO history_events VALUES(?,?,?,?,?,?)',
       ),
@@ -162,6 +169,15 @@ export class History {
     for (const r of rows) {
       seen.add(r.id);
       const prior = this.q.get.get(r.id);
+      if (r.category === 'fire' && !isPrivate(r) && ['Polygon','MultiPolygon'].includes(r.geometry?.type)) {
+        const shape = JSON.stringify(r.geometry);
+        if (shape.length <= 64000) {
+          const last = this.q.lastArea.get(r.id);
+          if (!last || (last.shape !== shape && Date.parse(now)-Date.parse(last.at)>=900000)) {
+            this.q.area.run(r.id,now,shape);
+          }
+        }
+      }
       // first_seen is kept on update: the upsert never touches it.
       this.q.put.run(...this.#values(r, region, prior, now, now, 1));
       // Events only for what a reader follows: the status and the warning
@@ -189,6 +205,8 @@ export class History {
           num(r.resources),
           1,
         );
+      } else if (num(r.resources) !== null && prior.resources !== r.resources && !isPrivate(r)) {
+        this.q.sample.run(r.id, now, r.resources);
       }
     }
     // Off the list since the previous update. It ended somewhere between the
@@ -211,6 +229,8 @@ export class History {
     const t = Date.parse(now);
     if (!Number.isFinite(t) || t - this.lastPrune < 3_600_000) return;
     this.lastPrune = t;
+    this.db.prepare('DELETE FROM area_samples WHERE at<?').run(new Date(t - 2 * 86400000).toISOString());
+    this.db.prepare('DELETE FROM resource_samples WHERE at<?').run(new Date(t - 7 * 86400000).toISOString());
     const cutoff = new Date(t - KEEP_DAYS * 86_400_000).toISOString();
     const hasArticles = !!this.db
       .prepare(
