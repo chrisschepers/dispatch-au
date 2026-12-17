@@ -12,6 +12,7 @@ import {
   hotspotsOn,
   parseHotspotCsv,
 } from '../hotspots.mjs';
+import { STATIC_HEAT, staticHeatSite } from '../staticHeat.mjs';
 import { createServer } from '../server.mjs';
 import { IncidentStore } from '../store.mjs';
 
@@ -62,6 +63,40 @@ void test('csv: low confidence, broken places and times are skipped, quotes are 
   assert.equal(rows.length, 1);
   assert.equal(rows[0].satellite, 'Sat, quoted');
   assert.throws(() => parseHotspotCsv('FID,foo\n1,2'), /without latitude/);
+});
+
+void test('csv: detections at a fixed heat source are left out, but move lastLoad on', () => {
+  const head = 'FID,satellite,sensor,load_dt,latitude,longitude,datetime,confidence';
+  const csv = [
+    head,
+    // The Karratha gas flares, 1 km from the centre of the site.
+    'a,NOAA 20,VIIRS,2026-12-16T02:00:00,-20.603,116.768,2026-12-16T01:50:00,80',
+    // Port Kembla steelworks.
+    'b,NOAA 21,VIIRS,2026-12-16T01:00:00,-34.461,150.884,2026-12-16T00:50:00,100',
+    // A real fire 15 km south of Karratha stays.
+    'c,NOAA 21,VIIRS,2026-12-16T01:00:00,-20.75,116.8,2026-12-16T00:50:00,80',
+  ].join('\n');
+  const { rows, skipped, industrial, lastLoad } = parseHotspotCsv(csv);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].lat, -20.75);
+  assert.equal(industrial, 2);
+  assert.equal(skipped, 0);
+  assert.equal(lastLoad, Date.parse('2026-12-16T02:00:00Z'));
+});
+
+void test('static heat: inside the radius is a site, just outside is not', () => {
+  const kembla = STATIC_HEAT.find((s) => /Kembla/.test(s.name));
+  assert.equal(staticHeatSite(kembla.lat, kembla.lon), kembla);
+  // 0.025° north ≈ 2.8 km: inside 3 km; 0.03° ≈ 3.3 km: outside.
+  assert.equal(staticHeatSite(kembla.lat + 0.025, kembla.lon), kembla);
+  assert.equal(staticHeatSite(kembla.lat + 0.03, kembla.lon), null);
+  // Sydney CBD and Melbourne CBD are no site.
+  assert.equal(staticHeatSite(-33.87, 151.21), null);
+  assert.equal(staticHeatSite(-37.81, 144.96), null);
+  for (const s of STATIC_HEAT) {
+    assert.ok(s.km >= 2 && s.km <= 4, s.name);
+    assert.ok(s.lat < -9 && s.lat > -44 && s.lon > 112 && s.lon < 155, s.name);
+  }
 });
 
 void test('grid: one fire seen many times is one point, the latest, with the count', () => {
