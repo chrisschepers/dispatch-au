@@ -104,7 +104,7 @@ export function KaartUitleg({ onSluit }: { onSluit: () => void }) {
           />
           <Rij
             titel="Layers and filters"
-            tekst="Satellite, boats and road closures are under the layers button. Filter by time and service at the top."
+            tekst="Fires seen from space, boats, road closures and the satellite map are under the layers button. Filter by time and service at the top."
             beeld={
               <View style={[styles.rondje, styles.tegel]}>
                 <Icoon naam="lagen" grootte={18} kleur={C.textPrimary} />
