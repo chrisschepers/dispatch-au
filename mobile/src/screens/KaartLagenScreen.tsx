@@ -16,6 +16,10 @@
  * een tik de betaalmuur. De ondergrond blijft gratis.
  *
  * Sinds 05-12 ook "On the road": afgesloten wegen (wegen.ts), Premium.
+ *
+ * Sinds 17-12 ook "From space": satellietbranden (hotspots.ts), Premium,
+ * met de uitleg dat een hotspot niet altijd een brand is en de bron.
+ * Staat de bron op de server uit, dan staat het kopje er niet.
  */
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -39,6 +43,7 @@ import { tikSchakel } from '../trilling';
 import { usePremium } from '../premiumPoort';
 import { useWegen } from '../wegen';
 import { WEG_BRON } from '../wegData';
+import { useHotspots } from '../hotspots';
 import { Icoon } from '../components/Icoon';
 import { toonUitleg } from '../kaartUitleg';
 
@@ -54,12 +59,14 @@ export default function KaartLagenScreen() {
   const opSlot = !premium;
   // Zonder Premium staan water en wegen uit, ook als ze tijdens de proef aan stonden;
   // de keuze zelf blijft bewaard voor als iemand (weer) Premium neemt.
-  const wissel = (zet: (v: boolean) => void, reden: 'vliegtuigen' | 'wegen' = 'vliegtuigen') => (v: boolean) => {
+  const wissel = (zet: (v: boolean) => void, reden: 'vliegtuigen' | 'wegen' | 'hotspots' = 'vliegtuigen') => (v: boolean) => {
     if (!premium) { vraag(reden); return; }
     zet(v);
   };
   // Wegen: ook hier ophalen, voor het aantal; zonder antwoord geen kopje.
   const wegen = useWegen(true);
+  // Hotspots: alleen of de bron aan staat (geen aantal: dat hangt van het kaartbeeld af).
+  const hotspots = useHotspots(true, null);
   // Ook hier ophalen: het aantal per laag, en welke lagen er zijn.
   const beeld = useLuchtBeeld(true);
   const groepen = beschikbareGroepen(beeld?.rollen ?? null);
@@ -165,6 +172,30 @@ export default function KaartLagenScreen() {
           </View>
           <Text style={styles.voet}>
             New South Wales and Victoria, updated every five minutes. Roads closed for weeks are shown faded. {WEG_BRON}
+          </Text>
+        </>
+      ) : null}
+
+      {hotspots?.aan ? (
+        <>
+          <BladKop>From space</BladKop>
+          <View style={kaartStijl}>
+            <LaagRij
+              groep={{
+                label: 'Satellite hotspots',
+                sub: 'Heat seen by satellite in the last 24 hours',
+                kleur: '#F07818',
+                icoon: 'fire',
+              }}
+              telling={null}
+              aan={premium && keuze.hotspots}
+              scheiding={false}
+              opSlot={opSlot}
+              onWissel={wissel((v) => zetKaartKeuze({ hotspots: v }), 'hotspots')}
+            />
+          </View>
+          <Text style={styles.voet}>
+            {hotspots.uitleg} Red: seen in the last 6 hours. {hotspots.bron}
           </Text>
         </>
       ) : null}

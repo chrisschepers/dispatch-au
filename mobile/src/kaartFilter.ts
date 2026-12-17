@@ -146,13 +146,15 @@ export interface KaartKeuze extends KaartFilter {
   water: Record<VaartSoort, boolean>;
   /** Afgesloten wegen (05-12, Premium); standaard aan. */
   wegen: boolean;
+  /** Satellietbranden (17-12, Premium); standaard aan. */
+  hotspots: boolean;
 }
 
 /** Een nieuwe installatie: alles wat nu loopt, alle diensten, de gewone kaart. */
 export function standaardKeuze(alleDiensten: readonly string[]): KaartKeuze {
   return {
     periode: 0, diensten: [...alleDiensten], niveau: 'alle', kaartType: 'standard',
-    lucht: { ...STANDAARD_LUCHT }, water: { ...STANDAARD_WATER }, wegen: true,
+    lucht: { ...STANDAARD_LUCHT }, water: { ...STANDAARD_WATER }, wegen: true, hotspots: true,
   };
 }
 
@@ -189,5 +191,6 @@ export function schoneKeuze(raw: unknown, alleDiensten: readonly string[]): Kaar
     lucht,
     water,
     wegen: typeof r.wegen === 'boolean' ? r.wegen : basis.wegen,
+    hotspots: typeof r.hotspots === 'boolean' ? r.hotspots : basis.hotspots,
   };
 }
