@@ -9,6 +9,16 @@ if (
     'A production Android build requires GOOGLE_MAPS_ANDROID_API_KEY, restricted to the app package and signing certificate.',
   );
 }
+// Alerts that may break through silence (17-12-2026, src/noodalarm.ts).
+// Both entitlements must also be in the signing profile, or the build fails,
+// so each is only added when the build asks for it:
+// - IOS_TIME_SENSITIVE=1: Time Sensitive Notifications. A capability anyone
+//   can switch on for the App ID; regenerate "Dispatch App Store Push" after.
+// - IOS_CRITICAL_ALERTS=1: Critical Alerts. Only after Apple grants the
+//   entitlement for this bundle (requested separately). Also tells the app
+//   (extra.iosCriticalAlerts) to ask the user for critical alerts.
+const iosTimeSensitive = process.env.IOS_TIME_SENSITIVE === '1';
+const iosCriticalAlerts = process.env.IOS_CRITICAL_ALERTS === '1';
 const config: ExpoConfig = {
   name: 'Dispatch Australia',
   slug: 'dispatch-australia',
@@ -35,6 +45,10 @@ const config: ExpoConfig = {
     // Public app config like google-services.json, so it is in the repo.
     // Used for Firebase Analytics only (src/meting.ts).
     googleServicesFile: './GoogleService-Info.plist',
+    entitlements: {
+      ...(iosTimeSensitive ? { 'com.apple.developer.usernotifications.time-sensitive': true } : {}),
+      ...(iosCriticalAlerts ? { 'com.apple.developer.usernotifications.critical-alerts': true } : {}),
+    },
   },
   android: {
     package: 'com.chrisschepers.dispatchau',
@@ -184,6 +198,8 @@ const config: ExpoConfig = {
     // file again for the embedded config, so the workflow must set
     // GOOGLE_SERVICES_FILE for the bundle step too (lesson 30-10, maps flag).
     androidPushConfigured: Boolean(process.env.GOOGLE_SERVICES_FILE),
+    // The build has Apple's Critical Alerts entitlement (see above).
+    iosCriticalAlerts,
     feedApiUrl: 'https://incident-feed-production.up.railway.app',
   },
 };

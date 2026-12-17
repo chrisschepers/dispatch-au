@@ -315,17 +315,35 @@ function apnsToken(env) {
  * A critical alert plays at full volume through silent mode and Focus.
  * iOS only honours it when the app has Apple's Critical Alerts entitlement
  * and the user allowed it; otherwise it arrives as a normal alert.
+ *
+ * `level`: false (normal), true or 'critical' (critical alert), or
+ * 'time-sensitive' (17-12-2026): breaks through Focus and the notification
+ * summary, but not through the mute switch, with the normal sound. That is
+ * what an app without the Critical Alerts entitlement gets.
  */
-export function apnsPayload(msg, sound, critical = false) {
+export function apnsPayload(msg, sound, level = false) {
   const name = sound ? `${sound}.wav` : 'default';
+  const critical = level === true || level === 'critical';
+  const timeSensitive = level === 'time-sensitive';
   return {
     aps: {
       alert: { title: msg.title, body: msg.body },
       sound: critical ? { critical: 1, name, volume: 1 } : name,
       ...(critical ? { 'interruption-level': 'critical' } : {}),
+      ...(timeSensitive ? { 'interruption-level': 'time-sensitive' } : {}),
     },
     ...msg.data,
   };
+}
+
+/**
+ * How an alert that may break through silence goes out on iOS: a real
+ * critical alert only for an app that says Apple and the user allowed it
+ * (`filter.criticalAlerts`), otherwise time-sensitive.
+ */
+export function apnsLevel(critical, filter) {
+  if (!critical) return false;
+  return filter?.criticalAlerts === true ? 'critical' : 'time-sensitive';
 }
 
 /** Sends one alert per token; returns tokens Apple says are gone. */
@@ -341,7 +359,7 @@ async function sendApns(items, env) {
   try {
     await Promise.all(
       items.map(
-        ({ token, msg, sound, critical }) =>
+        ({ token, msg, sound, critical, apns }) =>
           new Promise((resolve) => {
             const req = client.request({
               ':method': 'POST',
@@ -377,7 +395,9 @@ async function sendApns(items, env) {
               resolve();
             });
             req.on('error', () => resolve());
-            req.end(JSON.stringify(apnsPayload(msg, sound, critical)));
+            req.end(
+              JSON.stringify(apnsPayload(msg, sound, apns ?? critical)),
+            );
           }),
       ),
     );
@@ -563,6 +583,10 @@ const DEFAULT_FILTER = {
   notificationsEnabled: false,
   // Emergency Warnings for the device's own place break through silent mode.
   critical: false,
+  // iOS only (17-12-2026): the app has Apple's Critical Alerts entitlement
+  // and the user allowed critical alerts. Without it `critical` goes out as
+  // a time-sensitive alert.
+  criticalAlerts: false,
   // A large air tanker on its way to a fire within the device's Fire radius.
   airTankers: false,
   // Extra watched places: [{ name, lat, lon }], at most MAX_PLACES.
@@ -727,6 +751,7 @@ export class PushService {
       'emergencyWarningsAnywhere',
       'notificationsEnabled',
       'critical',
+      'criticalAlerts',
       'airTankers',
       'roadCrashes',
       'fireDanger',
@@ -853,16 +878,18 @@ export class PushService {
       for (const d of devices) {
         if (!fits(d, ev.row, { upgrade: ev.upgrade })) continue;
         if (markSent.run(d.id, ev.row.id, ev.rank, at).changes === 0) continue;
+        // Never for "Emergency Warnings anywhere": only an Emergency
+        // Warning for your own place may wake you up.
+        const critical =
+          d.filter.critical === true &&
+          ev.rank === 3 &&
+          fitsPlace(d, ev.row, { upgrade: ev.upgrade });
         items.push({
           device: d.id,
           token: d.push_token,
           sound: d.filter.sound,
-          // Never for "Emergency Warnings anywhere": only an Emergency
-          // Warning for your own place may wake you up.
-          critical:
-            d.filter.critical === true &&
-            ev.rank === 3 &&
-            fitsPlace(d, ev.row, { upgrade: ev.upgrade }),
+          critical,
+          apns: apnsLevel(critical, d.filter),
           msg: messageFor(ev.row, d, ev),
         });
       }

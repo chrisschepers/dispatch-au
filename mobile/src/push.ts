@@ -16,6 +16,8 @@ import type { Instellingen } from './instellingen';
 import { effectief } from './premium';
 import { GELUIDEN, STANDAARD_GELUID, geldigGeluid, kanaalVoor } from './geluiden';
 import { PUSH_BESCHIKBAAR } from './pushBeschikbaar';
+import { kritiekVelden } from './pushRegels';
+import { iosKritiekToegestaan } from './noodalarm';
 
 const DEVICE_KEY = 'device_id_v1';
 const TOKEN_KEY = 'install_token_v1';
@@ -76,6 +78,11 @@ export function zetNotificatieGedrag(): void {
 let premiumNu: boolean | null = null;
 export function zetPremiumVoorPush(premium: boolean): void { premiumNu = premium; }
 
+// Of iOS nu echte kritieke meldingen doorlaat (alleen met de entitlement in
+// de build). Ververst vlak voor elk filter dat naar de server gaat.
+let iosKritiekNu = false;
+async function ververs(): Promise<void> { iosKritiekNu = await iosKritiekToegestaan(); }
+
 /** Het filter zoals het naar de server gaat: zonder Premium alleen het gratis deel (premium.ts). */
 function filterVelden(inst: Instellingen) {
   const e = effectief(inst, premiumNu === true);
@@ -91,6 +98,7 @@ function filterVelden(inst: Instellingen) {
     airTankers: e.blusvliegtuigen,
     roadCrashes: e.verkeersongevallen,
     fireDanger: e.brandgevaarMelding,
+    ...kritiekVelden(e.noodalarm === true && e.notificaties, Platform.OS, iosKritiekNu),
     places: e.extraPlekken.map((p) => ({ name: p.naam, lat: p.lat, lon: p.lon })),
     follows: (e.gevolgd ?? []).map((g) => g.id),
   };
@@ -145,6 +153,7 @@ export async function registreerVoorPushMetInstellingen(inst: Instellingen): Pro
   }
   await AsyncStorage.setItem(USER_KEY, user.id);
 
+  await ververs();
   await zetPushFilter(user.id, {
     ...plekVelden,
     ...filterVelden(inst),
@@ -198,6 +207,7 @@ export async function werkPushFilterBij(inst: Instellingen): Promise<void> {
   // plek staan als lat/lon ontbreken, dus de rest van het filter gaat gewoon
   // door; juist bij het UITZETTEN van meldingen is dat wat telt.
   const plekVelden = !plek || plek.bron === 'geen' || plek.bron === 'buiten-au' ? {} : { lat: plek.lat, lon: plek.lon };
+  await ververs();
   await zetPushFilter(userId, {
     ...plekVelden,
     ...filterVelden(inst),

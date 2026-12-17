@@ -60,6 +60,13 @@ export interface Instellingen {
    */
   brandgevaarMelding: boolean;
   /**
+   * Noodalarm (17-12-2026): een Emergency Warning voor je eigen plek of een
+   * plek die je volgt mag door stil en Niet storen heen (src/noodalarm.ts).
+   * Gratis, net als de officiële waarschuwingen voor je eigen plek; extra
+   * plekken zijn al Premium. Standaard uit.
+   */
+  noodalarm: boolean;
+  /**
    * Premium: extra plekken naast je eigen plek (thuis, vakantiehuis, ouders),
    * elk met dezelfde diensten en straal. Hooguit vijf (premium.ts).
    */
@@ -95,6 +102,7 @@ const STANDAARD: Instellingen = {
   notificaties: false,           // pas aan na de expliciete vraag in onboarding
   verkeersongevallen: false,
   brandgevaarMelding: false,
+  noodalarm: false,
   extraPlekken: [],
   gevolgd: [],
   thema: 'automatisch',          // volgt standaard het thema van de telefoon

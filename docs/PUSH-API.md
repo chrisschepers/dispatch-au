@@ -37,6 +37,7 @@ Antwoord `200`:
   "sound": "zacht",
   "notificationsEnabled": true,
   "critical": false,
+  "criticalAlerts": false,
   "airTankers": false
 }
 ```
@@ -46,6 +47,7 @@ Antwoord `200`:
 - `warningsOnly`: alleen pushen als het incident een waarschuwingsniveau heeft (Advice, Watch and Act, Emergency Warning).
 - `emergencyWarningsAnywhere`: push bij elke Emergency Warning in Australië, los van straal en diensten, en ook als `notificationsEnabled` uit staat.
 - `critical` (24-10-2026): een Emergency Warning voor de eigen plek (in het gebied of binnen de straal) gaat als kritieke melding, die door stil en Focus heen breekt. Nooit voor de meldingen van `emergencyWarningsAnywhere` en nooit voor lagere niveaus. iOS: `sound: { critical: 1 }` en `interruption-level: critical`. Dat werkt pas met Apple's Critical Alerts-entitlement in de app en toestemming van de gebruiker; anders komt hij binnen als gewone melding. Android: kanaal `dispatch_kritiek`, dat de app aanmaakt voordat hij `critical` aanzet.
+- `criticalAlerts` (17-12-2026, alleen iOS, boolean, default `false`): de app heeft Apple's Critical Alerts-entitlement én de gebruiker heeft kritieke meldingen toegestaan. Alleen dan krijgt een `critical`-melding op iOS `sound.critical` en `interruption-level: critical`. Zonder dit veld gaat hij als `interruption-level: time-sensitive` met het gewone geluid: door Focus en de meldingssamenvatting heen, maar niet door de stilschakelaar. Android negeert het veld.
 - `airTankers` (13-11-2026, boolean, default `false`): alert when a large air tanker takes off towards, or starts working on, a bush or grass fire that fits this device's own filter (`notificationsEnabled`, Fire among the services, within the Fire radius or inside the warning area; `warningsOnly` applies too). One alert per flight at most, never critical. Title "Large air tanker Bomber 210 airborne", body "Heading towards the fire near Kilmore" or "Working on the fire near Kilmore", `data: { "incidentId": "<fire id>", "aircraft": "<hex>" }`. Nothing is sent unless the server has `AIR_TANKER_PUSH=on`; the app can already store the preference.
 - Ontbreken `lat`/`lon`, dan de opgeslagen plek houden.
 - `401` bij een verkeerde of ontbrekende `x-install-token`.
