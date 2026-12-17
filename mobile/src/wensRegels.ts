@@ -6,13 +6,12 @@
  * Pas als iemand de app echt gebruikt: 6× geopend en 5 dagen na de eerste
  * keer. Niet binnen 3 dagen na de vraag om een beoordeling (recensie.ts),
  * en daarna hooguit eens per 90 dagen. Een kaartje in Nearby, nooit een
- * venster dat ergens tussendoor springt.
+ * venster dat ergens tussendoor springt. Het idee gaat per mail (wens.ts).
  */
 export const WENS_MIN_KEREN = 6;
 export const WENS_MIN_DAGEN = 5;
 export const WENS_TUSSENPOOS_DAGEN = 90;
 export const NA_RECENSIE_DAGEN = 3;
-export const WENS_MAX = 1000;
 const DAG = 24 * 3600 * 1000;
 
 export interface WensStand { gevraagd: number | null }
@@ -29,20 +28,10 @@ export function magWensVragen(
   return true;
 }
 
-/** Klaar om te versturen: niet leeg, niet te lang. */
-export function wensTekstOk(tekst: string): boolean {
-  const t = tekst.trim();
-  return t.length >= 3 && t.length <= WENS_MAX;
-}
-
 export const WENS = {
   kaartTitel: 'Missing something?',
-  kaartTekst: 'Tell me which feature you would like in Emergencies Near Me. I read every idea.',
+  kaartTekst: 'Email me which feature you would like in Emergencies Near Me. I read and answer every idea.',
   kaartKnop: 'Suggest a feature',
-  bladTitel: 'Suggest a feature',
-  bladTekst: 'I build Emergencies Near Me on my own. What would you like the app to do, or what could be better?',
-  plaatshouder: 'A feature you miss, or something that could work better…',
-  versturen: 'Send',
-  bedankt: 'Thanks, I read every idea.',
-  privacy: 'Only your text, the app version and your type of phone are sent. Please leave out personal details.',
+  mailOnderwerp: 'Feature idea for Emergencies Near Me',
+  mailBegin: 'Hi Chris,\n\nI would like the app to ',
 } as const;
