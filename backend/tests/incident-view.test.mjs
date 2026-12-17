@@ -12,7 +12,7 @@ await test('resource timeline deduplicates, handles removal and escapes the inci
     update(0,2); update(1,3); update(2,3); update(3,0); update(4,null);
     const data=incidentView(store,id);
     assert.equal(data.timeline.length,4);
-    assert.equal(data.timeline[2].tekst,'0 resources');
+    assert.equal(data.timeline[2].tekst,'Resource count reported as zero.');
     assert.equal(data.timeline[3].kop,'No longer listed');
     const page=incidentPage(store,'/incident?id=test',data);
     assert.match(page,/incident-map/);
@@ -56,4 +56,17 @@ await test('public endpoints share a map with case-sensitive IDs, separate archi
     assert.equal(places.find(p=>p[2]==='ewingar')[3],1);
     assert.equal((await get('/assets/incident.js')).status,200);
   } finally {server.close();store.close();}
+});
+
+await test('Responding with zero resources does not imply no response', () => {
+  const store = new IncidentStore();
+  try {
+    const row={id:'vic:incident:test',sourceFeed:'vic',title:'Non Structure Fire',category:'fire',point:[-37.7,145], location:'Heidelberg West',kind:'incident',status:'Responding',resources:0};
+    store.ingest('vic',{fetchedAt:'2026-12-17T00:00:00.000Z',warnings:[],stale:false,incidents:[row]});
+    store.ingest('vic',{fetchedAt:'2026-12-17T00:11:00.000Z',warnings:[],stale:false,incidents:[{...row,status:'Safe',resources:3}]});
+    const {timeline}=incidentView(store,row.id);
+    assert.equal(timeline[0].tekst,'Responding');
+    assert.equal(timeline[1].tekst,'Safe · 3 resources reported');
+    assert.equal(store.db.prepare('select resources from history_events where id=? order by at limit 1').get(row.id).resources,0);
+  } finally {store.close();}
 });

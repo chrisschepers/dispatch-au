@@ -10,11 +10,14 @@ export function incidentView(store, id) {
   const events = db.prepare(`SELECT at,status,level,resources,listed,0 AS resourceOnly FROM history_events WHERE id=?
     UNION ALL SELECT at,NULL,NULL,resources,1,1 FROM resource_samples WHERE id=?
     ORDER BY at DESC LIMIT 100`).all(id,id).reverse();
-  const timeline = events.map(e => {
+  const timeline = events.map((e, i) => {
     const details = [...new Set([e.level,e.status].filter(Boolean))];
-    if (e.resources != null) details.push(e.resources + (e.resources === 1 ? ' resource' : ' resources'));
+    // A zero from the agency can coexist with Responding. Preserve it in
+    // history, but avoid implying that nobody is responding.
+    if (e.resources > 0) details.push(e.resources + (e.resources === 1 ? ' resource reported' : ' resources reported'));
+    if (e.resourceOnly && e.resources === 0) details.push('Resource count reported as zero.');
     return { at:e.at, soort: !e.listed ? 'afsluiting' : e.resourceOnly ? 'opschaling' : e.at === (row.created || row.first_seen) ? 'alarmering' : 'opschaling',
-      kop: !e.listed ? 'No longer listed' : e.resourceOnly ? 'Resource update' : e.level || 'Incident report',
+      kop: !e.listed ? 'No longer listed' : e.resourceOnly ? 'Resource update' : e.level || (i === 0 ? 'First recorded report' : 'Status update'),
       tekst: !e.listed ? 'Removed from the current agency list.' : details.join(' · ') || row.title };
   });
   return {row,timeline};
