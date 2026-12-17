@@ -11,7 +11,7 @@ h1{font-size:28px;margin:0 0 4px}h2{font-size:19px;margin:28px 0 6px}p,li{color:
 @media (prefers-color-scheme:dark){body{background:#000;color:#f2f2f7}p,li{color:#c7c7cc}}
 </style></head><body>
 <h1>Privacy policy</h1>
-<p class="d">Emergencies Near Me · last updated 17 December 2026</p>
+<p class="d">Emergencies Near Me · last updated 15 December 2026</p>
 
 <p>Emergencies Near Me shows emergency incidents published by Australian
 emergency services and can alert you about incidents near you. We collect as
@@ -33,9 +33,6 @@ on. We use it only to decide which incidents are within your radius. The app
 never tracks your location in the background.</li>
 <li><b>Your alert settings</b>: radius, services, warning levels and sound.</li>
 <li><b>App version and platform</b>, to fix problems.</li>
-<li><b>Ideas and feedback you send in the app</b>, only when you write and
-send them: the text, the app version and iPhone or Android. Not linked to your
-device ID or location. Do not put personal details in it.</li>
 </ul>
 
 <h2>What we do not do</h2>
@@ -142,8 +139,7 @@ platform) is created when you first open the app and kept until you ask us to
 delete it; there is no automatic expiry. Your push
 token is removed once Apple or Google reports it invalid, for example after
 you delete the app. The list of alerts sent to your device, used to avoid sending the same
-alert twice, is deleted after 7 days. Ideas and feedback you send are kept
-until they have been read and dealt with; email us to have yours removed.</p>
+alert twice, is deleted after 7 days.</p>
 
 <h2>Deleting your data</h2>
 <p>Turning off alerts and Emergency Warnings anywhere stops all pushes; deleting the app removes the device

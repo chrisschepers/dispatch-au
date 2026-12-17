@@ -39,7 +39,7 @@ import { Schakelaar } from '../components/Schakelaar';
 import { Icoon, DienstIcoon } from '../components/Icoon';
 import type { IcoonNaam } from '../iconen';
 import { openRecensiePagina } from '../recensie';
-import { WensBlad } from '../components/WensBlad';
+import { mailIdee } from '../wens';
 import { useAbonnement } from '../abonnement';
 import { usePremium } from '../premiumPoort';
 import { usePrivacykeuze } from '../advertenties';
@@ -98,7 +98,6 @@ export default function InstellingenScreen() {
   const styles = useStijlen(maak_styles);
   const kaartStijl = useKaartStijl();
   const { inst, zet, zetVeel } = useInstellingen();
-  const [wensOpen, setWensOpen] = useState(false);
   const { premium, vraag, toonOverzicht } = usePremium();
   // Europe: Google's consent message needs a way back to it (advertenties.ts).
   const privacykeuze = usePrivacykeuze();
@@ -350,7 +349,6 @@ export default function InstellingenScreen() {
         toetsenbord > 0 && { paddingBottom: 32 + toetsenbord },
       ]}
     >
-      <WensBlad open={wensOpen} sluit={() => setWensOpen(false)} />
       {/* Opzet gelijk aan het voorbeeld op het startscherm (wens Chris
           27-09): elke rij een icoon (op iOS in een gekleurd tegeltje), een
           naam en eronder in één regel wat hij doet. Hoofdschakelaar bovenaan
@@ -890,10 +888,10 @@ export default function InstellingenScreen() {
         <Rij
           icoon="idee" tegelKleur={systeemKleur('systemOrange')}
           titel="Suggest a feature"
-          sub="Tell me what you are missing"
-          onPress={() => setWensOpen(true)}
-          rol="button"
-          rechts={isIOS ? <Icoon naam="chevron" grootte={20} kleur={C.textMuted} gewicht="semibold" /> : undefined}
+          sub="Email me what you are missing"
+          onPress={() => { void mailIdee(); }}
+          rol="link"
+          rechts={<Icoon naam="email" grootte={18} kleur={C.textMuted} />}
         />
         <Rij
           icoon="beoordelen" tegelKleur={systeemKleur('systemYellow')} scheiding

@@ -448,18 +448,4 @@ export async function haalNieuws(plek: { lat: number; lon: number } | null): Pro
   return leesNieuws(await res.json());
 }
 
-/**
- * Een idee of feedback naar de server (backend/feedback.mjs): alleen de tekst,
- * de appversie en het platform. Geen apparaat-id of install token.
- */
-export async function stuurIdee(tekst: string, app: string, platform: string): Promise<void> {
-  if (!/^https:\/\//.test(BASE)) throw new Error('Feed service unavailable');
-  const res = await fetch(`${BASE}/v1/feedback`, {
-    method: 'POST',
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text: tekst, kind: 'feature', app, platform }),
-  });
-  if (!res.ok) throw new Error(res.status === 429 ? 'te-vaak' : `HTTP ${res.status}`);
-}
-
 export const API_BASE = BASE;

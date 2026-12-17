@@ -1,12 +1,13 @@
 /**
  * "Missing something?": wanneer het kaartje in Nearby staat (wensRegels.ts)
  * en wat er bewaard wordt. Alleen het moment van de laatste vraag, lokaal.
+ *
+ * Een idee gaat per mail naar Chris (wens Chris 17-12): zo heeft hij het
+ * adres om terug te schrijven, en kan hij dan om een beoordeling vragen.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Platform } from 'react-native';
-import { openingStand } from './recensie';
-import { magWensVragen, type WensStand } from './wensRegels';
-import { stuurIdee } from './api';
+import { openingStand, stuurFeedback } from './recensie';
+import { magWensVragen, WENS, type WensStand } from './wensRegels';
 
 const SLEUTEL = 'wens_v1';
 
@@ -23,18 +24,12 @@ export async function wensKaartTonen(nu = Date.now()): Promise<boolean> {
   return magWensVragen(await openingStand(), await lees(), nu);
 }
 
-/** Weggetikt of verstuurd: de komende 90 dagen niet meer. */
+/** Weggetikt of gemaild: de komende 90 dagen niet meer. */
 export function wensGevraagd(nu = Date.now()): void {
   AsyncStorage.setItem(SLEUTEL, JSON.stringify({ gevraagd: nu })).catch(() => {});
 }
 
-/** Versturen met versie en platform erbij. Gooit bij een fout. */
-export async function verstuurWens(tekst: string): Promise<void> {
-  let versie = '';
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const A = require('expo-application');
-    versie = `${A.nativeApplicationVersion ?? ''} (${A.nativeBuildVersion ?? ''})`;
-  } catch { /* zonder versie */ }
-  await stuurIdee(tekst.trim(), versie, Platform.OS);
+/** De mailapp open met een mail aan Chris, onderwerp en begin al ingevuld. */
+export function mailIdee(): Promise<void> {
+  return stuurFeedback(WENS.mailOnderwerp, WENS.mailBegin);
 }

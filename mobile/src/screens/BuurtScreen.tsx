@@ -39,8 +39,7 @@ import { DienstChip } from '../components/DienstChip';
 import { useInhoudMaat } from '../inhoudMaat';
 import { PUSH_BESCHIKBAAR } from '../pushBeschikbaar';
 import { VasteBanner } from '../components/VasteBanner';
-import { WensBlad } from '../components/WensBlad';
-import { wensKaartTonen, wensGevraagd } from '../wens';
+import { wensKaartTonen, wensGevraagd, mailIdee } from '../wens';
 import { WENS } from '../wensRegels';
 
 type Nav = NativeStackNavigationProp<{ Detail: { melding: Melding }; Zoeken: undefined }>;
@@ -287,7 +286,6 @@ export default function BuurtScreen() {
   // "Missing something?" (wens Chris 17-12): een kaartje als iemand de app
   // echt gebruikt (wensRegels.ts); weg na versturen of wegtikken.
   const [wensKaart, setWensKaart] = useState(false);
-  const [wensOpen, setWensOpen] = useState(false);
   useEffect(() => { wensKaartTonen().then(setWensKaart).catch(() => {}); }, []);
 
   const gevaarDag = (naam: string, d: DagGevaar) => {
@@ -367,7 +365,13 @@ export default function BuurtScreen() {
           <View style={styles.wensInhoud}>
             <Text style={styles.wensTitel} accessibilityRole="header">{WENS.kaartTitel}</Text>
             <Text style={styles.wensTekst}>{WENS.kaartTekst}</Text>
-            <Drukbaar rol="button" label={WENS.kaartKnop} onPress={() => setWensOpen(true)} style={styles.wensKnop}>
+            <Drukbaar
+              rol="link"
+              label={WENS.kaartKnop}
+              hint="Opens an email to Chris"
+              onPress={() => { wensGevraagd(); setWensKaart(false); void mailIdee(); }}
+              style={styles.wensKnop}
+            >
               <Icoon naam="idee" grootte={16} kleur={C.accentTekst} />
               <Text style={styles.wensKnopTekst}>{WENS.kaartKnop}</Text>
             </Drukbaar>
@@ -441,10 +445,6 @@ export default function BuurtScreen() {
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
-      <WensBlad
-        open={wensOpen}
-        sluit={() => { setWensOpen(false); wensKaartTonen().then(setWensKaart).catch(() => {}); }}
-      />
       <SectionList
         // iOS: de lijst loopt onder de tabbalk door en houdt er zelf ruimte
         // voor vrij. Android: de tabcontainer houdt de balk al vrij.

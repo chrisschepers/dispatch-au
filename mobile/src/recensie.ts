@@ -65,16 +65,23 @@ export async function misschienVragen(): Promise<boolean> {
   return true;
 }
 
-/** Een mail aan Chris, met versie en toestel erbij. */
-export async function stuurFeedback(): Promise<void> {
+/**
+ * Een mail aan Chris, met versie en toestel erbij. Ook voor een idee
+ * (wens.ts): dan een eigen onderwerp en een begin van de tekst. Via mail, zodat
+ * Chris kan terugschrijven (wens Chris 17-12).
+ */
+export async function stuurFeedback(
+  onderwerp = 'Feedback on Emergencies Near Me',
+  begin = '',
+): Promise<void> {
   let versie = '';
   try {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const A = require('expo-application');
     versie = `${A.nativeApplicationVersion ?? ''} (${A.nativeBuildVersion ?? ''})`;
   } catch { /* zonder versie */ }
-  const body = ['', '', '---', `App: Emergencies Near Me ${versie}`, `Device: ${Platform.OS} ${Platform.Version}`].join('\n');
-  const url = `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent('Feedback on Emergencies Near Me')}&body=${encodeURIComponent(body)}`;
+  const body = [begin, '', '---', `App: Emergencies Near Me ${versie}`, `Device: ${Platform.OS} ${Platform.Version}`].join('\n');
+  const url = `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent(onderwerp)}&body=${encodeURIComponent(body)}`;
   try {
     await Linking.openURL(url);
   } catch {
