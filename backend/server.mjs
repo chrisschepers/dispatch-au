@@ -274,10 +274,13 @@ export function createServer(
       // Emergency news from news sites for the app's News tab
       // (media-news.mjs). With lat and lon the answer also names the state
       // the user is in, so the app can show that state first.
+      // Only items linked to an incident in the app (wish Chris 17-12-2026):
+      // a story without one is news, not something the app can show you.
       if (url.pathname === "/v1/news") {
-        const body = mediaNews
+        const all = mediaNews
           ? mediaNews.list()
           : { items: [], sources: [], updated: new Date().toISOString() };
+        const body = { ...all, items: all.items.filter((i) => i.incident) };
         const lat = Number(url.searchParams.get("lat"));
         const lon = Number(url.searchParams.get("lon"));
         const here =
