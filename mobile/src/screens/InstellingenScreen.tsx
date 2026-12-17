@@ -363,7 +363,7 @@ export default function InstellingenScreen() {
           <Rij
             icoon="abonnement" tegelKleur={C.accent}
             titel="Emergencies Near Me Premium"
-            sub="Live helicopters on the map, every incident, 5 extra places"
+            sub="An alert for every incident, follow a fire, no ads"
             onPress={() => vraag('intro')}
             rechts={<Icoon naam="chevron" grootte={20} kleur={C.textMuted} gewicht="semibold" />}
           />
