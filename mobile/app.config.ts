@@ -12,12 +12,13 @@ if (
 // Alerts that may break through silence (17-12-2026, src/noodalarm.ts).
 // Both entitlements must also be in the signing profile, or the build fails,
 // so each is only added when the build asks for it:
-// - IOS_TIME_SENSITIVE=1: Time Sensitive Notifications. A capability anyone
-//   can switch on for the App ID; regenerate "Dispatch App Store Push" after.
+// - Time Sensitive Notifications: on by default since build 30 (17-12-2026),
+//   when the capability was switched on for the App ID and "Dispatch App Store
+//   Push" regenerated. IOS_TIME_SENSITIVE=0 leaves it out.
 // - IOS_CRITICAL_ALERTS=1: Critical Alerts. Only after Apple grants the
 //   entitlement for this bundle (requested separately). Also tells the app
 //   (extra.iosCriticalAlerts) to ask the user for critical alerts.
-const iosTimeSensitive = process.env.IOS_TIME_SENSITIVE === '1';
+const iosTimeSensitive = process.env.IOS_TIME_SENSITIVE !== '0';
 const iosCriticalAlerts = process.env.IOS_CRITICAL_ALERTS === '1';
 const config: ExpoConfig = {
   name: 'Dispatch Australia',
@@ -34,7 +35,7 @@ const config: ExpoConfig = {
   icon: './assets/icon.png',
   ios: {
     bundleIdentifier: 'com.chrisschepers.dispatchau',
-    buildNumber: '29',
+    buildNumber: '30',
     // iPhone only: App Review tests on an iPad, and an iPhone-only app runs
     // there in compatibility mode without needing an iPad layout or screenshots.
     supportsTablet: false,

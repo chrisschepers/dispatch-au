@@ -332,7 +332,7 @@ Officiële apps kijken maar 50–100 km over de grens.
 **Stand 17-12-2026 (PR "Noodalarm"):** stap 3 is gebouwd, zonder de entitlement.
 - App: schakelaar "Emergency Warning alarm" in Instellingen (gratis, standaard uit), Android-kanaal `dispatch_kritiek` (belang MAX, alarmgeluid, `bypassDnd`) met een knop naar de kanaalinstellingen voor "Override Do Not Disturb", `src/noodalarm.ts`.
 - iOS zonder entitlement: de server stuurt `interruption-level: time-sensitive` (door Focus heen, niet door de stilschakelaar). Pas als de app `criticalAlerts: true` meestuurt (build met de entitlement én toestemming van de gebruiker) gaat er een echte kritieke melding uit.
-- De entitlements staan achter bouwschakelaars in `app.config.ts`: `IOS_TIME_SENSITIVE=1` (Time Sensitive Notifications; eerst die capability op de App-ID aanzetten en "Dispatch App Store Push" opnieuw maken) en `IOS_CRITICAL_ALERTS=1` (pas na goedkeuring van Apple). Op 17-12 had de bundle-ID nog steeds alleen `IN_APP_PURCHASE` en `PUSH_NOTIFICATIONS`.
+- De entitlements staan achter bouwschakelaars in `app.config.ts`: `IOS_TIME_SENSITIVE=1` (Time Sensitive Notifications; eerst die capability op de App-ID aanzetten en "Dispatch App Store Push" opnieuw maken) en `IOS_CRITICAL_ALERTS=1` (pas na goedkeuring van Apple). Op 17-12 is Time Sensitive Notifications aangezet op de App-ID en het profiel opnieuw gemaakt; sinds build 30 staat het standaard aan (`IOS_TIME_SENSITIVE=0` laat het weg). Critical Alerts is dezelfde dag aangevraagd (request ID TKJB7K57NA).
 
 **Concepttekst voor de aanvraag:**
 
