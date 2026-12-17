@@ -22,8 +22,13 @@
  * The same fire is seen by several satellites and by Himawari every ten
  * minutes; without the grid one fire is fifty dots.
  *
+ * Fixed heat sources (gas flares, steelworks, smelters, landfills: see
+ * staticHeat.mjs) are left out too: they are hot every day and never a fire.
+ *
  * Off unless HOTSPOTS_ENABLED is on.
  */
+
+import { staticHeatSite } from './staticHeat.mjs';
 
 export const HOTSPOTS_TICK_MS = 10 * 60_000;
 const RETRY_MS = 3 * 60_000;
@@ -125,17 +130,20 @@ export function accuracyKm(v) {
 
 /**
  * The WFS CSV into compact rows. A row without a valid place or time, or
- * with a confidence under the minimum, is skipped and counted.
+ * with a confidence under the minimum, is skipped and counted. A row at a
+ * fixed heat source is left out and counted as `industrial`; it still moves
+ * `lastLoad` on, or the next round would ask for it again.
  */
 export function parseHotspotCsv(text) {
   const lines = String(text ?? '').split(/\r?\n/).filter((l) => l.trim());
-  if (!lines.length) return { rows: [], skipped: 0, lastLoad: null };
+  if (!lines.length) return { rows: [], skipped: 0, industrial: 0, lastLoad: null };
   const head = csvLine(lines[0]).map((h) => h.trim().toLowerCase());
   const col = Object.fromEntries(head.map((h, i) => [h, i]));
   for (const f of ['latitude', 'longitude', 'datetime'])
     if (!(f in col)) throw Error(`Hotspot CSV without ${f}`);
   const rows = [];
   let skipped = 0;
+  let industrial = 0;
   let lastLoad = null;
   for (const line of lines.slice(1)) {
     const v = csvLine(line);
@@ -156,6 +164,10 @@ export function parseHotspotCsv(text) {
     }
     const load = utc(v[col.load_dt]);
     if (Number.isFinite(load) && (lastLoad == null || load > lastLoad)) lastLoad = load;
+    if (staticHeatSite(lat, lon)) {
+      industrial++;
+      continue;
+    }
     const power = Number(v[col.power]);
     rows.push({
       lat,
@@ -168,7 +180,7 @@ export function parseHotspotCsv(text) {
       accuracyKm: accuracyKm(v[col.accuracy]),
     });
   }
-  return { rows, skipped, lastLoad };
+  return { rows, skipped, industrial, lastLoad };
 }
 
 /**
@@ -280,6 +292,7 @@ export class HotspotService {
     this.failures = 0;
     this.error = null;
     this.skipped = 0;
+    this.industrial = 0;
     this.busy = false;
   }
 
@@ -314,6 +327,7 @@ export class HotspotService {
       if (result.lastLoad != null && (this.lastLoad == null || result.lastLoad > this.lastLoad))
         this.lastLoad = result.lastLoad;
       this.skipped = result.skipped;
+      this.industrial = result.industrial;
       this.fetchedAt = this.lastAttemptAt;
       this.failures = 0;
       this.error = null;
@@ -364,6 +378,7 @@ export class HotspotService {
       pollIntervalMs: HOTSPOTS_TICK_MS,
       error: this.error,
       skipped: this.skipped,
+      industrial: this.industrial,
     };
   }
 }
