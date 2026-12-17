@@ -188,7 +188,13 @@ export async function zorgVoorGebruiker(inst: Instellingen): Promise<string | nu
  * falen betekent daar dat de app "uit" toont terwijl de server vrolijk door
  * pusht — zichtbaar aan, onzichtbaar kapot (melding Geert 24-08).
  */
-export async function werkPushFilterBij(inst: Instellingen): Promise<void> {
+let laatsteUpdate = Promise.resolve();
+export function werkPushFilterBij(inst: Instellingen): Promise<void> {
+  const opdracht = laatsteUpdate.then(() => stuurInstellingen(inst));
+  laatsteUpdate = opdracht.catch(() => {});
+  return opdracht;
+}
+async function stuurInstellingen(inst: Instellingen): Promise<void> {
   const userId = await AsyncStorage.getItem(USER_KEY);
   if (!userId) return;
   // Nog niet bekend of dit Premium is: wachten, niet gokken.

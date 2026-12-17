@@ -225,7 +225,7 @@ function Binnenkant() {
     inst.straalKm, inst.straalPerDienst,
     inst.disciplines, inst.alleenGroot, inst.gripAlarm, inst.blusvliegtuigen, inst.notificaties,
     inst.volgLocatie, inst.handLat, inst.handLon,
-    inst.geluid, inst.geluidPerDienst,
+    inst.geluid, inst.geluidPerDienst, inst.gevolgd, inst.noodalarm,
   ]);
 
   // Telt mee voor het moment van de recensievraag (recensie.ts); pas na het

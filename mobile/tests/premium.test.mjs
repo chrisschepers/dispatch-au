@@ -71,7 +71,7 @@ test('the paywall puts the reason someone came for on top', () => {
   assert.equal(functiesVoor(undefined)[2].sleutel, 'vliegtuigen');
   assert.equal(functiesVoor(undefined)[3].sleutel, 'reclame');
   assert.equal(titelVoor('reclame', true), 'Remove ads with Premium');
-  assert.match(titelVoor('plekken', true), /extra places is part of Premium/);
+  assert.match(titelVoor('plekken', true), /Watch the places you care about/);
   assert.equal(titelVoor('intro', true), 'Try Premium free');
   assert.equal(titelVoor('intro', false), 'Get more with Premium');
   assert.equal(titelVoor('verlopen', false), 'Your Premium has ended');

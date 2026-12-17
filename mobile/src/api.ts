@@ -1,3 +1,5 @@
+import { langsReis } from './reis';
+import { safeGeometry } from './domain/incidents.ts';
 /**
  * Data layer for Dispatch. The screens were built for 112 Meldingen and speak
  * in "meldingen" (incidents) with a discipline, a place and a coordinate. The
@@ -23,6 +25,13 @@ import { niveauVan } from './kaartFilter';
 const BASE = String(Constants.expoConfig?.extra?.feedApiUrl || '').replace(/\/$/, '');
 let installToken: string | null = null;
 export function zetInstallToken(t: string | null): void { installToken = t; }
+
+async function verzoek(url: string, opties: RequestInit, ms = 12000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  try { return await fetch(url, { ...opties, signal: controller.signal }); }
+  finally { clearTimeout(timer); }
+}
 
 export interface Melding {
   id: string;
@@ -199,7 +208,7 @@ export async function haalFeed(uren = 24): Promise<{ meldingen: Melding[]; feed:
     // extra=wa,tas: Western Australia en Tasmanië erbij zodra de backend ze
     // aan heeft; een oudere versie van de app kent die staten niet en vraagt
     // er dus niet om.
-    const res = await fetch(`${BASE}/v1/feed?region=au&hours=${h}&extra=wa,tas`, { headers: { Accept: 'application/json' } });
+    const res = await verzoek(`${BASE}/v1/feed?region=au&hours=${h}&extra=wa,tas`, { headers: { Accept: 'application/json' } });
     if (!res.ok) throw new Error(`feed → ${res.status}`);
     const feed = parseFeed(await res.json(), 'au');
     const meldingen = [...feed.incidents, ...feed.warnings]
@@ -283,10 +292,13 @@ export async function haalMeldingenPerVenster(opts: {
 export async function zoekMeldingen(
   vraag: string,
   filter?: { lat: number; lon: number; radiusKm: number; disciplines?: string[] },
+  stops: readonly {lat:number;lon:number}[] = [],
 ): Promise<Melding[]> {
   const { meldingen } = await haalFeed(168);
   const woorden = vraag.toLowerCase().split(/\s+/).filter(Boolean);
   return meldingen.filter((m) => {
+    if (stops.length && (m.listed === false || m.lat == null || m.lon == null ||
+      !langsReis({lat:m.lat,lon:m.lon},stops))) return false;
     const tekst = [m.title, m.ruw, m.status, m.location, m.city, m.agency, m.discipline].join(' ').toLowerCase();
     if (!woorden.every((w) => tekst.includes(w))) return false;
     if (filter?.disciplines?.length && !filter.disciplines.includes(m.discipline)) return false;
@@ -320,6 +332,14 @@ export type VerloopRegel = {
 
 /** Timeline built from what the feed tells us: reported, last update, status. */
 export async function haalVerloop(id: string): Promise<VerloopRegel[]> {
+  try {
+    const res = await verzoek(`${BASE}/v1/timeline?id=${encodeURIComponent(id)}`, { headers:{Accept:'application/json'} }, 4500);
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data.timeline) && data.timeline.length > 1 && data.timeline.every((e: VerloopRegel) =>
+        e && Number.isFinite(Date.parse(e.at)) && typeof e.tekst === 'string' && typeof e.kop === 'string')) return data.timeline;
+    }
+  } catch { /* Older servers and private incidents use the local summary. */ }
   const m = await haalMelding(id);
   const regels: VerloopRegel[] = [{
     at: m.timestamp, soort: 'alarmering', kop: 'Reported',
@@ -335,7 +355,7 @@ export async function haalVerloop(id: string): Promise<VerloopRegel[]> {
   // Off the official list: that is when it ended, whatever the last status said.
   if (m.listed === false && m.lastSeen && m.lastSeen !== m.updated) {
     regels.push({
-      at: m.lastSeen, soort: 'afsluiting', kop: 'Ended',
+      at: m.lastSeen, soort: 'afsluiting', kop: 'No longer listed',
       tekst: 'No longer on the agency\'s list of current incidents.',
     });
   }
@@ -361,7 +381,7 @@ function appVersieVelden(): { appVersion?: string; appBuild?: number } {
 export async function registreerGebruiker(opts: {
   deviceId: string; fcmToken: string; lat?: number; lon?: number;
 }): Promise<{ id: string; installationToken?: string }> {
-  const res = await fetch(`${BASE}/v1/devices/register`, {
+  const res = await verzoek(`${BASE}/v1/devices/register`, {
     method: 'POST', headers: headers(),
     body: JSON.stringify({
       deviceId: opts.deviceId, pushToken: opts.fcmToken, platform: Platform.OS,
@@ -397,7 +417,7 @@ export async function zetPushFilter(userId: string, filter: {
   /** Incidenten die je volgt (Premium); altijd meesturen, ook leeg, zodat loslaten aankomt. */
   follows?: string[];
 }): Promise<void> {
-  const res = await fetch(`${BASE}/v1/devices/${userId}/filter`, {
+  const res = await verzoek(`${BASE}/v1/devices/${userId}/filter`, {
     method: 'PATCH', headers: headers(),
     body: JSON.stringify({
       lat: filter.lat, lon: filter.lon,
@@ -428,7 +448,7 @@ export async function zetPushFilter(userId: string, filter: {
 export async function haalBrandgevaar(lat: number, lon: number): Promise<Brandgevaar | null> {
   try {
     if (!/^https:\/\//.test(BASE)) return null;
-    const res = await fetch(`${BASE}/v1/fire-danger?lat=${lat.toFixed(3)}&lon=${lon.toFixed(3)}`, { headers: { Accept: 'application/json' } });
+    const res = await verzoek(`${BASE}/v1/fire-danger?lat=${lat.toFixed(3)}&lon=${lon.toFixed(3)}`, { headers: { Accept: 'application/json' } });
     if (!res.ok) return null;
     return leesBrandgevaar(await res.json());
   } catch {
@@ -443,9 +463,46 @@ export async function haalBrandgevaar(lat: number, lon: number): Promise<Brandge
  */
 export async function haalNieuws(plek: { lat: number; lon: number } | null): Promise<Nieuws> {
   if (!/^https:\/\//.test(BASE)) throw new Error('Feed service unavailable');
-  const res = await fetch(`${BASE}${nieuwsPad(plek)}`, { headers: { Accept: 'application/json' } });
+  const res = await verzoek(`${BASE}${nieuwsPad(plek)}`, { headers: { Accept: 'application/json' } });
   if (!res.ok) throw new Error(`news → ${res.status}`);
   return leesNieuws(await res.json());
 }
 
 export const API_BASE = BASE;
+
+export async function deelPad(id: string): Promise<string | null> {
+  try {
+    const res = await verzoek(BASE + '/v1/timeline?id=' + encodeURIComponent(id), {headers:{Accept:'application/json'}}, 2500);
+    const path = '/incident?id=' + encodeURIComponent(id);
+    return res.ok && (await res.json()).sharePath === path ? path : null;
+  } catch { return null; }
+}
+
+export async function haalGebieden(id: string) {
+  const res = await verzoek(BASE + '/v1/areas?id=' + encodeURIComponent(id), {headers:{Accept:'application/json'}});
+  if (!res.ok) return [];
+  const items: unknown = await res.json();
+  if (!Array.isArray(items)) return [];
+  return items.slice(-12).flatMap(item => {
+    const shape = safeGeometry(item?.shape);
+    return shape && ['Polygon','MultiPolygon'].includes(shape.type) && typeof item.at === 'string' && Number.isFinite(Date.parse(item.at))
+      ? [{at:String(item.at),shape}] : [];
+  });
+}
+
+export type ArchiefPlaats = {naam:string; pad:string; aantal:number};
+let plaatsenCache: {tijd:number; plaatsen:ArchiefPlaats[]} | undefined;
+export async function archiefPlaatsen(): Promise<ArchiefPlaats[]> {
+  if (plaatsenCache && Date.now() - plaatsenCache.tijd < 300000) return plaatsenCache.plaatsen;
+  const res = await verzoek(BASE+'/v1/archive-places',{headers:{Accept:'application/json'}});
+  if (!res.ok) throw new Error('Archive unavailable');
+  const data = await res.json();
+  if (!Array.isArray(data)) throw new Error('Invalid archive');
+  const plaatsen = data.flatMap(r => {
+    if (!Array.isArray(r) || typeof r[0] !== 'string' || !/^[a-z]{2,3}$/.test(r[1]) ||
+        !/^[a-z0-9-]{1,80}$/.test(r[2]) || !Number.isInteger(r[3])) return [];
+    return [{naam:r[0]+', '+String(r[1]).toUpperCase(),pad:'/incidents/'+r[1]+'/'+r[2],aantal:Number(r[3])}];
+  });
+  plaatsenCache={tijd:Date.now(),plaatsen};
+  return plaatsen;
+}

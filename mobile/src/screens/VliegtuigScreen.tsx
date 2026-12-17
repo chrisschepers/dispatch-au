@@ -25,6 +25,7 @@ import { useLuchtBeeld } from '../vliegtuigen';
 import { haalVluchten } from '../vluchten';
 import { usePremium } from '../premiumPoort';
 import { useInstellingen } from '../instellingen';
+import { meetStap } from '../meting';
 import { huidigeGebruiker, werkPushFilterBij } from '../push';
 import {
   GROEP_VAN_ROL, activiteitTekst, rolTekst, hoogteTekst, snelheidTekst, minutenStil, zonderSignaal, type Toestel, type Vliegtuig,
@@ -84,6 +85,11 @@ export default function VliegtuigScreen() {
   }, [hex, volgbaar, liveVlucht, liveStand]);
 
   const lijst = vluchten?.vluchten ?? [];
+  const brandenAantal = new Set(lijst.flatMap(v => v.branden.map(b => b.id))).size;
+  const minuten = Math.round(lijst.reduce((som, v) => {
+    const einde = v.endedAt ?? v.lastSeenAt;
+    return som + (einde ? Math.max(0, Date.parse(einde) - Date.parse(v.startedAt)) : 0);
+  }, 0) / 60000);
   const lopend = lijst.find((v) => v.state === 'airborne') ?? null;
   const gekozenVlucht = lijst.find((v) => v.id === gekozen && heeftSpoor(v)) ?? null;
   // Het spoor op het kaartje: de gekozen vlucht, anders de vlucht die loopt.
@@ -299,6 +305,13 @@ export default function VliegtuigScreen() {
         <>
           <Text style={styles.blokKop} accessibilityRole="header">Flights in the last 7 days</Text>
           <View style={[kaartStijl, styles.blok]}>
+            {premium && lijst.length > 0 && (
+              <Text style={styles.leeg}>{[
+                lijst.length === 1 ? '1 flight' : lijst.length + ' flights',
+                minuten > 0 ? Math.floor(minuten / 60) + ' h ' + minuten % 60 + ' min observed' : null,
+                brandenAantal ? brandenAantal + (brandenAantal === 1 ? ' fire' : ' fires') : null,
+              ].filter(Boolean).join(' · ')}</Text>
+            )}
             {lijst.length === 0 ? (
               <Text style={styles.leeg}>No flights seen in the last 7 days.</Text>
             ) : !premium ? (
@@ -316,7 +329,7 @@ export default function VliegtuigScreen() {
                 sub={vluchtAfloop(v)}
                 gekozen={getoond?.id === v.id}
                 scheiding={i > 0}
-                onPress={heeftSpoor(v) ? () => setGekozen(v.id) : undefined}
+                onPress={heeftSpoor(v) ? () => { setGekozen(v.id); if (premium) meetStap('premium_use', 'vliegtuigen', 'app'); } : undefined}
               >
                 {v.branden.map((b) => (
                   <Drukbaar

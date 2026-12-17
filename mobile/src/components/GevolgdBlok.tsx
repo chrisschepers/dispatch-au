@@ -3,12 +3,10 @@
  * waar ze ook zijn, zodat je ze terugvindt en weer kunt loslaten.
  *
  * Komt uit dezelfde feed als de rest van de app (api.ts bewaart die even),
- * dus dit kost geen extra verzoek. Een incident dat een week uit de feed is,
- * bestaat op de server niet meer: dat valt hier vanzelf uit de lijst, anders
- * raken de tien plekken vol met branden die al lang uit zijn.
+ * Een ontbrekende bron mag nooit een volgopdracht wissen.
  */
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { haalFeed, type Melding } from '../api';
 import { useInstellingen } from '../instellingen';
@@ -25,6 +23,7 @@ export function GevolgdBlok({ onOpen }: { onOpen: (m: Melding) => void }) {
   const { premium } = usePremium();
   const inBeeld = useIsFocused();
   const [rijen, setRijen] = useState<Melding[]>([]);
+  const [geladen, setGeladen] = useState('');
   const lijst = premium ? geldigGevolgd(inst.gevolgd) : [];
   const sleutel = lijst.map((g) => g.id).join('|');
 
@@ -35,24 +34,33 @@ export function GevolgdBlok({ onOpen }: { onOpen: (m: Melding) => void }) {
       if (!levend) return;
       const opId = new Map(meldingen.map((m) => [m.id, m]));
       setRijen(lijst.map((g) => opId.get(g.id)).filter((m): m is Melding => !!m));
-      // Alleen opruimen als de feed er echt is: een lege of mislukte feed
-      // mag niemands lijst wissen.
-      if (meldingen.length === 0) return;
-      const over = lijst.filter((g) => opId.has(g.id));
-      if (over.length < lijst.length) {
-        zet('gevolgd', over);
-        werkPushFilterBij({ ...inst, gevolgd: over }).catch(() => {});
-      }
+      setGeladen(sleutel);
     }).catch(() => {});
     return () => { levend = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inBeeld, sleutel]);
 
-  if (rijen.length === 0) return null;
+  if (!sleutel || geladen !== sleutel) return null;
+  const ontbreekt = lijst.filter(g => !rijen.some(m => m.id === g.id));
+  async function stop(id: string) {
+    const over = lijst.filter(g => g.id !== id);
+    zet('gevolgd', over);
+    try { await werkPushFilterBij({ ...inst, gevolgd: over }); }
+    catch {
+      zet('gevolgd', lijst);
+      Alert.alert('Could not update alerts', 'Check your connection and try again.');
+    }
+  }
   return (
     <View style={styles.blok}>
       <Text style={styles.kop} accessibilityRole="header">Following</Text>
       {rijen.map((m) => <MeldingRij key={m.id} m={m} km={null} onPress={() => onOpen(m)} />)}
+      {ontbreekt.map(g => <Pressable key={g.id} accessibilityRole="button"
+        onPress={() => Alert.alert('Stop following?', g.titel, [
+          {text:'Cancel',style:'cancel'}, {text:'Stop following',onPress:()=>void stop(g.id)},
+        ])}>
+        <Text style={[styles.kop,{paddingVertical:12}]}>{g.titel} · Not in current feed · Stop following</Text>
+      </Pressable>)}
     </View>
   );
 }

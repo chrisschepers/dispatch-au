@@ -13,6 +13,7 @@ import { useAbonnement } from './abonnement';
 import type { PremiumReden } from './premium';
 import BetaalmuurScreen from './screens/BetaalmuurScreen';
 import { toonRevenueCatPaywall } from './aankopen';
+import { meetStap } from './meting';
 import { revenueCatPaywallAan } from './appConfig';
 
 interface Ctx {
@@ -40,7 +41,7 @@ export function usePremium(): Ctx {
 }
 
 export function PremiumPoort({ children }: { children: React.ReactNode }) {
-  const { premium, vereist } = useAbonnement();
+  const { premium, vereist, product } = useAbonnement();
   const [reden, setReden] = useState<PremiumReden | null>(null);
   const [overzicht, setOverzicht] = useState(false);
   const toonOverzicht = useCallback(() => setOverzicht(true), []);
@@ -62,7 +63,8 @@ export function PremiumPoort({ children }: { children: React.ReactNode }) {
       try {
         if (await revenueCatPaywallAan()) {
           setRcOpen(true);
-          uitkomst = await toonRevenueCatPaywall();
+          uitkomst = await toonRevenueCatPaywall(r);
+          if (uitkomst === 'niet') meetStap('paywall_fallback', r, 'rc');
         }
       } catch { uitkomst = 'niet'; }
       rcBezig.current = false;
@@ -70,6 +72,11 @@ export function PremiumPoort({ children }: { children: React.ReactNode }) {
       if (uitkomst === 'niet') setReden(r);
     })();
   }, [premium, vereist]);
+
+  const sluit = () => {
+    if (reden && !premium) meetStap('paywall_close', reden, 'native', product?.aanbod);
+    setReden(null);
+  };
 
   // Gekocht of hersteld: het scherm gaat vanzelf dicht.
   useEffect(() => { if (premium) setReden(null); }, [premium]);
@@ -89,9 +96,10 @@ export function PremiumPoort({ children }: { children: React.ReactNode }) {
         visible={reden !== null}
         animationType="slide"
         presentationStyle="pageSheet"
-        onRequestClose={() => setReden(null)}
+        onShow={() => { if (reden) meetStap('paywall_view', reden, 'native', product?.aanbod); }}
+        onRequestClose={sluit}
       >
-        {reden !== null ? <BetaalmuurScreen reden={reden} onSluit={() => setReden(null)} /> : null}
+        {reden !== null ? <BetaalmuurScreen reden={reden} onSluit={sluit} /> : null}
       </Modal>
     </PoortContext.Provider>
   );

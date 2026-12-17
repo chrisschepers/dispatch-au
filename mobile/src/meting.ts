@@ -46,7 +46,9 @@ function regio(): string | null {
   }
 }
 
+let meten = false;
 async function zet(stand: MeetStand): Promise<void> {
+  meten = false;
   const m = laad();
   if (!m) return;
   try {
@@ -55,6 +57,7 @@ async function zet(stand: MeetStand): Promise<void> {
     // Consent first, so the first event already carries it.
     await m.setConsent(a, { analytics_storage: t, ad_storage: t, ad_user_data: t, ad_personalization: t });
     await m.setAnalyticsCollectionEnabled(a, stand.aan);
+    meten = stand.aan;
   } catch { /* measuring must never touch the app */ }
 }
 
@@ -77,10 +80,23 @@ export function meetNaConsent(s: { gdpr: boolean | null; eersteKeuze: boolean | 
  * `periodType` from RevenueCat's active entitlement. Firebase also logs
  * in_app_purchase with the amount on its own; this is the event to steer on.
  */
-export function meetAankoop(periodType: string | null | undefined): void {
+type Bron = import('./premium').PremiumReden;
+type Muur = 'native' | 'rc' | 'app';
+type Stap = ReturnType<typeof aankoopEvent> | 'paywall_view' | 'paywall_close'
+  | 'purchase_started' | 'purchase_failed' | 'purchase_cancelled' | 'purchase_pending'
+  | 'restore_started' | 'restore_success' | 'restore_unconfirmed' | 'paywall_fallback'
+  | 'paywall_request' | 'premium_use' | 'product_retry';
+
+export function meetStap(stap: Stap, bron: Bron, muur: Muur, aanbod?: string): void {
   const m = laad();
-  if (!m) return;
+  if (!m || !meten) return;
   try {
-    Promise.resolve(m.logEvent(m.getAnalytics(), aankoopEvent(periodType))).catch(() => {});
-  } catch {}
+    void Promise.resolve(m.logEvent(m.getAnalytics(), stap, {
+      paywall_source: bron, wall: muur, offer_id: aanbod?.slice(0, 90) || 'default',
+    })).catch(() => {});
+  } catch { /* Analytics never blocks purchases. */ }
+}
+
+export function meetAankoop(periodType: string | null | undefined, bron: Bron, muur: Muur, aanbod?: string): void {
+  meetStap(aankoopEvent(periodType), bron, muur, aanbod);
 }

@@ -45,10 +45,11 @@ test('after the consent message', () => {
 });
 
 test('a trial and a paid start are separate events', () => {
+  assert.equal(aankoopEvent('OTHER'), 'purchase_unknown');
   assert.equal(aankoopEvent('TRIAL'), 'start_trial');
   assert.equal(aankoopEvent('NORMAL'), 'subscribe');
   assert.equal(aankoopEvent('INTRO'), 'subscribe');
-  assert.equal(aankoopEvent(undefined), 'subscribe');
+  assert.equal(aankoopEvent(undefined), 'purchase_unknown');
 });
 
 test('collection is off until the app decides (firebase.json)', () => {

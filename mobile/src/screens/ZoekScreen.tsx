@@ -29,6 +29,8 @@ import { bepaalPlek, bepaalPlekSnel } from '../locatie';
 import { T, isIOS, type Palet } from '../theme';
 import { useThema, useStijlen } from '../thema';
 import { MeldingRij } from '../components/MeldingRij';
+import { PlaatsZoeker, type PlaatsKeuze } from '../components/PlaatsZoeker';
+import { Archief } from '../components/Archief';
 import { Schakelaar } from '../components/Schakelaar';
 import { Drukbaar } from '../components/Drukbaar';
 import type { StapelParams } from '../navigatie';
@@ -48,6 +50,8 @@ export default function ZoekScreen() {
   const { inst } = useInstellingen();
   const zoekVeld = useRef<SearchBarCommands>(null);
   const [vraag, setVraag] = useState('');
+  const [stops,setStops] = useState<PlaatsKeuze[]>([]);
+  const [toevoegen,voegToe] = useState(false);
   const [filters, setFilters] = useState(false);
   const [uitslag, setUitslag] = useState<Melding[] | null>(null);
   const [bezig, setBezig] = useState(true);
@@ -111,9 +115,9 @@ export default function ZoekScreen() {
     setBezig(true);
     const t = setTimeout(async () => {
       try {
-        const ms = await zoekMeldingen(vraag, filters && plek
+        const ms = await zoekMeldingen(vraag, !stops.length && filters && plek
           ? { ...plek, radiusKm: inst.straalKm, disciplines: inst.lijstDiensten }
-          : undefined);
+          : undefined, stops);
         if (nr !== volgnummer.current) return;
         setUitslag(ms);
         setFout(false);
@@ -124,7 +128,7 @@ export default function ZoekScreen() {
       }
     }, vraag ? WACHT_MS : 0);
     return () => clearTimeout(t);
-  }, [vraag, filters, plek, inst.straalKm, inst.lijstDiensten, poging]);
+  }, [vraag, stops, filters, plek, inst.straalKm, inst.lijstDiensten, poging]);
 
   const aantal = uitslag?.length ?? 0;
   const aantalTekst = fout
@@ -172,12 +176,24 @@ export default function ZoekScreen() {
           Use my radius and services
         </Text>
         <Schakelaar
-          value={filters}
+          value={filters && !stops.length}
           onValueChange={setFilters}
-          disabled={!plek}
+          disabled={!plek || !!stops.length}
           label="Use my radius and services"
         />
       </View>
+      {stops.length > 0 && <Text style={styles.filterTekst}>
+        {stops.map(s=>s.naam).join(' → ')}{'\n'}Listed reports within about 10 km of straight lines between stops. Roads may differ. Check official travel advice.
+      </Text>}
+      {toevoegen ? <PlaatsZoeker waarde={null} onWis={()=>voegToe(false)}
+        onKies={plaats=>{setStops(oud=>[...oud,plaats]);voegToe(false);}}/>
+        : stops.length < 8 && <Drukbaar onPress={()=>voegToe(true)} style={{paddingVertical:12}}>
+          <Text style={styles.opnieuwTekst}>{stops.length ? 'Add next stop' : 'Find incidents along a trip'}</Text>
+        </Drukbaar>}
+      {stops.length > 0 && <Drukbaar onPress={()=>{setStops([]);voegToe(false);}} style={{paddingVertical:10}}>
+        <Text style={styles.opnieuwTekst}>Clear trip</Text>
+      </Drukbaar>}
+      <Archief vraag={vraag}/>
     </View>
   );
 

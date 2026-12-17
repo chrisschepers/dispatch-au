@@ -11,10 +11,12 @@
 import { Linking, Platform } from 'react-native';
 import { ENTITLEMENT, beoordeelEntitlement, proefVanIntro, type Uitkomst } from './abonnementRegels';
 import { kopenMogelijk, laadPurchases, startAankopen } from './aankopen';
-import { meetAankoop } from './meting';
+import type { PremiumReden } from './premium';
+import { meetAankoop, meetStap } from './meting';
 
 export interface Product {
   /** Localised amount from the store, e.g. "$9.99". Never build it ourselves. */
+  aanbod?: string;
   prijs: string;
   /** ISO 8601 period, e.g. "P1Y". */
   periode: string | null;
@@ -39,7 +41,7 @@ export interface Winkel {
   toestand(): Promise<Uitkomst>;
   product(): Promise<Product | null>;
   /** Starts the purchase; the outcome arrives through `luister`. */
-  koop(p: Product): Promise<void>;
+  koop(p: Product, bron: PremiumReden): Promise<void>;
   herstel(): Promise<Uitkomst>;
   /** Opens the store's own subscription management (cancel, change). */
   beheer(): Promise<void>;
@@ -102,7 +104,7 @@ function revenueCatWinkel(android: boolean): Winkel | null {
         // free phase of the default offer is the answer by itself.
         const iso = (sp as { defaultOption?: { freePhase?: { billingPeriod?: { iso8601?: string } } | null } | null })
           .defaultOption?.freePhase?.billingPeriod?.iso8601 ?? null;
-        return { prijs: sp.priceString, periode: sp.subscriptionPeriod ?? 'P1Y', proefPeriode: iso };
+        return { aanbod: pakket.presentedOfferingContext.offeringIdentifier, prijs: sp.priceString, periode: sp.subscriptionPeriod ?? 'P1Y', proefPeriode: iso };
       }
       let geschikt = false;
       if (sp.introPrice) {
@@ -112,19 +114,23 @@ function revenueCatWinkel(android: boolean): Winkel | null {
         } catch { /* unknown = don't promise a trial */ }
       }
       return {
-        prijs: sp.priceString,
+        aanbod: pakket.presentedOfferingContext.offeringIdentifier, prijs: sp.priceString,
         periode: sp.subscriptionPeriod ?? 'P1Y',
         proefPeriode: proefVanIntro(sp.introPrice, geschikt),
       };
     },
-    async koop() {
+    async koop(_product, bron) {
       if (!pakket) throw { code: 'niet_gevonden' };
       try {
+        meetStap('purchase_started', bron, 'native', _product.aanbod);
         const r = await P.purchasePackage(pakket);
         meld({ soort: 'uitkomst', u: uit(r.customerInfo), volledig: true });
-        meetAankoop(r.customerInfo.entitlements.active[ENTITLEMENT]?.periodType);
+        meetAankoop(r.customerInfo.entitlements.active[ENTITLEMENT]?.periodType, bron, 'native', _product.aanbod);
       } catch (e) {
         const c = code(e);
+        meetStap(c === rc.PURCHASES_ERROR_CODE.PURCHASE_CANCELLED_ERROR ? 'purchase_cancelled'
+          : c === rc.PURCHASES_ERROR_CODE.PAYMENT_PENDING_ERROR ? 'purchase_pending'
+          : 'purchase_failed', bron, 'native', _product.aanbod);
         if (c === rc.PURCHASES_ERROR_CODE.PURCHASE_CANCELLED_ERROR) meld({ soort: 'geannuleerd' });
         // Ask to Buy (Family Sharing) or a payment still in progress.
         else if (c === rc.PURCHASES_ERROR_CODE.PAYMENT_PENDING_ERROR) {
