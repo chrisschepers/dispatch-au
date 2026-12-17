@@ -29,7 +29,7 @@ export function wensGevraagd(nu = Date.now()): void {
   AsyncStorage.setItem(SLEUTEL, JSON.stringify({ gevraagd: nu })).catch(() => {});
 }
 
-/** De mailapp open met een mail aan Chris, onderwerp en begin al ingevuld. */
+/** De mailapp open met een mail aan Chris, onderwerp al ingevuld. */
 export function mailIdee(): Promise<void> {
-  return stuurFeedback(WENS.mailOnderwerp, WENS.mailBegin);
+  return stuurFeedback(WENS.mailOnderwerp);
 }

@@ -33,5 +33,4 @@ export const WENS = {
   kaartTekst: 'Email me which feature you would like in Emergencies Near Me. I read and answer every idea.',
   kaartKnop: 'Suggest a feature',
   mailOnderwerp: 'Feature idea for Emergencies Near Me',
-  mailBegin: 'Hi Chris,\n\nI would like the app to ',
 } as const;

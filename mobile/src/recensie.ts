@@ -15,6 +15,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Alert, Linking, Platform } from 'react-native';
 import { magVragen, VRAAG, type RecensieStand } from './recensieRegels';
+import { huidigeGebruiker } from './push';
 
 const SLEUTEL = 'recensie_v1';
 const FEEDBACK_EMAIL = 'chrisschepers22@gmail.com';
@@ -66,21 +67,20 @@ export async function misschienVragen(): Promise<boolean> {
 }
 
 /**
- * Een mail aan Chris, met versie en toestel erbij. Ook voor een idee
- * (wens.ts): dan een eigen onderwerp en een begin van de tekst. Via mail, zodat
- * Chris kan terugschrijven (wens Chris 17-12).
+ * Een mail aan Chris, met versie, toestel en user-ID erbij (wens Chris 17-12:
+ * zo vindt hij het toestel terug, bv. om Premium te geven). Ook voor een idee
+ * (wens.ts), dan met een eigen onderwerp. Via mail, zodat Chris kan
+ * terugschrijven.
  */
-export async function stuurFeedback(
-  onderwerp = 'Feedback on Emergencies Near Me',
-  begin = '',
-): Promise<void> {
+export async function stuurFeedback(onderwerp = 'Feedback on Emergencies Near Me'): Promise<void> {
   let versie = '';
   try {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const A = require('expo-application');
     versie = `${A.nativeApplicationVersion ?? ''} (${A.nativeBuildVersion ?? ''})`;
   } catch { /* zonder versie */ }
-  const body = [begin, '', '---', `App: Emergencies Near Me ${versie}`, `Device: ${Platform.OS} ${Platform.Version}`].join('\n');
+  const gebruiker = await huidigeGebruiker().catch(() => null);
+  const body = ['', '', '---', `App: Emergencies Near Me ${versie}`, `Device: ${Platform.OS} ${Platform.Version}`, `User ID: ${gebruiker ?? 'not registered'}`].join('\n');
   const url = `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent(onderwerp)}&body=${encodeURIComponent(body)}`;
   try {
     await Linking.openURL(url);
