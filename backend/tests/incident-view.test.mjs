@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {IncidentStore} from '../store.mjs';
 import {incidentView,incidentPage} from '../incident-view.mjs';
 const id = 'nsw:incident:123';
-test('resource timeline deduplicates, handles removal and escapes the incident page', () => {
+await test('resource timeline deduplicates, handles removal and escapes the incident page', () => {
   const store = new IncidentStore();
   try {
     const update = (m,resources,category='fire') => store.ingest('nsw',{
@@ -23,7 +23,7 @@ test('resource timeline deduplicates, handles removal and escapes the incident p
   } finally {store.close();}
 });
 
-test('area snapshots only store changed polygons and space out rapid edits',()=>{
+await test('area snapshots only store changed polygons and space out rapid edits',()=>{
   const store=new IncidentStore();
   try {
     for(const [m,x] of [[0,151],[1,152],[16,152],[35,152]]) {
@@ -35,7 +35,7 @@ test('area snapshots only store changed polygons and space out rapid edits',()=>
   } finally {store.close();}
 });
 
-test('public endpoints share a map with case-sensitive IDs, separate archive from private calls',async()=>{
+await test('public endpoints share a map with case-sensitive IDs, separate archive from private calls',async()=>{
   const {createServer}=await import('../server.mjs');
   const store=new IncidentStore();
   const server=createServer(store);
