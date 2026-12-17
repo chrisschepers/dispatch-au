@@ -45,7 +45,7 @@ import { VaartuigMarker } from '../components/VaartuigMarker';
 import { useWegen } from '../wegen';
 import { WegMarker } from '../components/WegMarker';
 import { useHotspots } from '../hotspots';
-import { hotspotVak } from '../hotspotData';
+import { gloedMaat, hotspotVak } from '../hotspotData';
 import { HotspotMarker } from '../components/HotspotMarker';
 
 import { T, F, SCHADUW, isIOS, type Palet } from '../theme';
@@ -601,7 +601,9 @@ function KaartMetMeldingen() {
   const hotspotGebied = regio ? hotspotVak(regio) : null;
   const hotspotBeeld = useHotspots(hotspotsAan && inBeeld && !!hotspotGebied, hotspotGebied);
   const hotspots = hotspotsAan && hotspotBeeld ? hotspotBeeld.hotspots : [];
-  const hotspotSleutel = hotspots.map((h) => `${h.lat},${h.lon},${h.tijd}`).join('|');
+  // Heatmap-gloed: de maat volgt het zoomniveau (hotspotData.gloedMaat).
+  const gloed = gloedMaat(regio?.longitudeDelta ?? AU_REGIO.longitudeDelta);
+  const hotspotSleutel = `${gloed}:` + hotspots.map((h) => `${h.lat},${h.lon},${h.tijd}`).join('|');
   const [hotspotHerteken, setHotspotHerteken] = useState(true);
   useEffect(() => {
     if (Platform.OS !== 'android') return;
@@ -749,8 +751,9 @@ function KaartMetMeldingen() {
         })}
         {hotspots.map((h) => (
           <HotspotMarker
-            key={`hotspot-${h.lat},${h.lon}`}
+            key={`hotspot-${gloed}-${h.lat},${h.lon}`}
             h={h}
+            maat={gloed}
             tracksViewChanges={Platform.OS === 'android' ? hotspotHerteken : false}
           />
         ))}

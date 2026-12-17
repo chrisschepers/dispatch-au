@@ -6,7 +6,7 @@
  *
  * Bron: Digital Earth Australia Hotspots van Geoscience Australia, CC BY 4.0.
  * De backend geeft per rastervak één punt (de laatste waarneming), dus één
- * brand die Himawari elke tien minuten ziet is hier één stip.
+ * brand die Himawari elke tien minuten ziet is hier één vlek.
  *
  * Premium, zoals de wegen op de kaart (keuze 17-12): een extra laag naast de
  * officiële meldingen, geen waarschuwing. Een hotspot is geen melding: veel
@@ -85,7 +85,7 @@ export function urenGeleden(h: Pick<Hotspot, 'tijd'>, nu = Date.now()): number {
 }
 
 /**
- * De stip: rood als hij de laatste zes uur gezien is, daarna oranje, en
+ * De kleur (o.a. ballonnetje en tests): rood als hij de laatste zes uur gezien is, daarna oranje, en
  * hoe ouder hoe vager. Nooit onzichtbaar binnen het venster.
  */
 export function hotspotStijl(h: Pick<Hotspot, 'tijd'>, nu = Date.now()): { kleur: string; dekking: number } {
@@ -93,6 +93,27 @@ export function hotspotStijl(h: Pick<Hotspot, 'tijd'>, nu = Date.now()): { kleur
   if (uur < 6) return { kleur: '#E5372C', dekking: 1 };
   if (uur < 12) return { kleur: '#F07818', dekking: 0.8 };
   return { kleur: '#F07818', dekking: 0.5 };
+}
+
+/**
+ * Heatmap (17-12, Chris: "mag echt als een soort heatmap"): elke hotspot is
+ * een zachte gloed (geel hart, rode rand, naar buiten doorzichtig); waar er
+ * veel bij elkaar liggen lopen ze in elkaar over tot één warme vlek. De maat
+ * groeit mee met inzoomen, zodat een brand ook dichtbij een vlek blijft en
+ * geen speldenprik wordt. Recent is vol, ouder vager (zelfde grenzen als
+ * hotspotStijl).
+ */
+export type GloedMaat = 's' | 'm' | 'l';
+export function gloedMaat(longitudeDelta: number): GloedMaat {
+  if (longitudeDelta > 8) return 's';
+  if (longitudeDelta > 1) return 'm';
+  return 'l';
+}
+export function gloedDekking(h: Pick<Hotspot, 'tijd'>, nu = Date.now()): number {
+  const uur = urenGeleden(h, nu);
+  if (uur < 6) return 1;
+  if (uur < 12) return 0.7;
+  return 0.45;
 }
 
 /** "12 min ago", "3 h ago", "yesterday". */

@@ -1,22 +1,35 @@
 /**
- * Eén satellietbrand op de kaart (17-12-2026): een klein rond stipje, rood
- * als hij de laatste zes uur gezien is, daarna oranje en vager
- * (hotspotStijl). Kleiner dan een melding-pin en onder alles, want het is
- * geen melding. Een tik toont het systeemballonnetje met wanneer, welke
- * satelliet en hoe precies; geen eigen scherm, meer weten we niet.
+ * Eén satellietbrand op de kaart als heatmap-gloed (17-12-2026, eerst een
+ * stipje; Chris wilde "echt een soort heatmap"): een zachte vlek die van
+ * geel in het hart naar rood aan de rand loopt en naar buiten doorzichtig
+ * wordt. Dicht bij elkaar lopen de vlekken in elkaar over. Onder alles, want
+ * het is geen melding. Een tik toont het systeemballonnetje met wanneer,
+ * welke satelliet en hoe precies.
+ *
+ * Een Image in de marker en niet de `image`-prop: die laatste verscheen in
+ * de simulator niet. Op Android maakt de kaart een momentopname van de view,
+ * dus daar moet tracksViewChanges even aan tot het beeld geladen is
+ * (KaartScreen regelt dat net als bij de andere lagen).
  */
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Image } from 'react-native';
 import { Marker } from 'react-native-maps';
-import { hotspotRegel, hotspotStijl, hotspotTitel, type Hotspot } from '../hotspotData';
+import { gloedDekking, hotspotRegel, hotspotTitel, type GloedMaat, type Hotspot } from '../hotspotData';
 
-export const HotspotMarker = React.memo(function HotspotMarker({ h, tracksViewChanges }: {
+const GLOED = {
+  s: { bron: require('../../assets/hotspot-gloed-s.png'), maat: 34 },
+  m: { bron: require('../../assets/hotspot-gloed-m.png'), maat: 56 },
+  l: { bron: require('../../assets/hotspot-gloed-l.png'), maat: 88 },
+} as const;
+
+export const HotspotMarker = React.memo(function HotspotMarker({ h, maat, tracksViewChanges }: {
   h: Hotspot;
+  maat: GloedMaat;
   tracksViewChanges: boolean;
 }) {
-  const { kleur, dekking } = hotspotStijl(h);
   const titel = hotspotTitel(h);
   const regel = hotspotRegel(h);
+  const g = GLOED[maat];
   return (
     <Marker
       coordinate={{ latitude: h.lat, longitude: h.lon }}
@@ -27,15 +40,7 @@ export const HotspotMarker = React.memo(function HotspotMarker({ h, tracksViewCh
       accessibilityLabel={`${titel}. ${regel}`}
       tracksViewChanges={tracksViewChanges}
     >
-      <View style={styles.raak}>
-        <View style={[styles.stip, { backgroundColor: kleur, opacity: dekking }]} />
-      </View>
+      <Image source={g.bron} style={{ width: g.maat, height: g.maat, opacity: gloedDekking(h) }} fadeDuration={0} />
     </Marker>
   );
-});
-
-const styles = StyleSheet.create({
-  // Ruimer dan de stip, zodat hij met een vinger te raken is.
-  raak: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
-  stip: { width: 11, height: 11, borderRadius: 5.5, borderWidth: 1.5, borderColor: '#fff' },
 });

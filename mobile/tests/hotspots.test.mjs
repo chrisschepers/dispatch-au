@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  parseHotspots, hotspotStijl, geledenTekst, nauwkeurigTekst, hotspotTitel, hotspotRegel, hotspotVak, HOTSPOT_UITLEG,
+  parseHotspots, hotspotStijl, gloedMaat, gloedDekking, geledenTekst, nauwkeurigTekst, hotspotTitel, hotspotRegel, hotspotVak, HOTSPOT_UITLEG,
 } from '../src/hotspotData.ts';
 import { schoneKeuze, standaardKeuze } from '../src/kaartFilter.ts';
 import { PREMIUM_FUNCTIES, titelVoor } from '../src/premium.ts';
@@ -76,4 +76,14 @@ void test('hotspots: a Premium feature with its own line on the paywall', () => 
   const f = PREMIUM_FUNCTIES.find((x) => x.sleutel === 'hotspots');
   assert.ok(f);
   assert.equal(titelVoor('hotspots', true), 'Satellite hotspots on the map is part of Premium');
+});
+
+test('heatmap-gloed: maat volgt het zoomniveau, ouder is vager', () => {
+  assert.equal(gloedMaat(44), 's');
+  assert.equal(gloedMaat(4), 'm');
+  assert.equal(gloedMaat(0.3), 'l');
+  const NU2 = Date.parse('2026-12-17T08:00:00Z');
+  assert.equal(gloedDekking({ tijd: '2026-12-17T07:00:00Z' }, NU2), 1);
+  assert.equal(gloedDekking({ tijd: '2026-12-16T23:00:00Z' }, NU2), 0.7);
+  assert.equal(gloedDekking({ tijd: '2026-12-16T10:00:00Z' }, NU2), 0.45);
 });

@@ -195,7 +195,7 @@ export default function KaartLagenScreen() {
             />
           </View>
           <Text style={styles.voet}>
-            {hotspots.uitleg} Red: seen in the last 6 hours. {hotspots.bron}
+            {hotspots.uitleg} Brightest: seen in the last 6 hours; older heat fades. {hotspots.bron}
           </Text>
         </>
       ) : null}
