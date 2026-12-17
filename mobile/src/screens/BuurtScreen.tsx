@@ -277,6 +277,8 @@ export default function BuurtScreen() {
     return () => { geldig = false; };
   }, [plekNu]);
 
+  const gevaarGroot = !!gevaar && (isErnstig(gevaar.vandaag) || isErnstig(gevaar.morgen));
+
   const gevaarDag = (naam: string, d: DagGevaar) => {
     const k = ratingKleur(d.rating);
     return (
@@ -312,7 +314,12 @@ export default function BuurtScreen() {
           rechts het vergrootglas, want de M3-balk heeft geen zoektab (19-11,
           zoals Alarmeringen P2000). iOS zoekt via de tabbalk. */}
       <View style={styles.bovenRij}>
-        <StatusPil status={liveStatus} />
+        <View style={styles.bovenLinks}>
+          <StatusPil status={liveStatus} />
+          {gevaar && !gevaarGroot ? (
+            <GevaarPil gevaar={gevaar} />
+          ) : null}
+        </View>
         {!isIOS && (
           <Drukbaar
             style={styles.zoekKnop}
@@ -324,9 +331,12 @@ export default function BuurtScreen() {
           </Drukbaar>
         )}
       </View>
-      {gevaar ? (
+      {/* Brandgevaar: gewoon een pil naast Live; de grote kaart alleen bij
+          Extreme, Catastrophic of een Total Fire Ban (wens Chris 17-12: te
+          prominent bij "Moderate"). */}
+      {gevaar && gevaarGroot ? (
         <Drukbaar
-          style={[styles.gevaar, (isErnstig(gevaar.vandaag) || isErnstig(gevaar.morgen)) && styles.gevaarErnstig]}
+          style={[styles.gevaar, styles.gevaarErnstig]}
           rol={gevaar.url ? 'link' : 'button'}
           label={gevaarZin(gevaar)}
           hint={gevaar.url ? `Opens ${gevaar.bron}` : undefined}
@@ -484,6 +494,33 @@ function Skelet() {
   );
 }
 
+/**
+ * Brandgevaar van vandaag als kleine pil naast Live: "Fire danger" met het
+ * gekleurde label erin. Nog niets voor vandaag uitgegeven, dan morgen.
+ * Tik = de bron (CFA, RFS, ...), zoals de grote kaart.
+ */
+function GevaarPil({ gevaar }: { gevaar: Brandgevaar }) {
+  const styles = useStijlen(maak_styles);
+  const morgen = gevaar.vandaag.rating === null && gevaar.morgen.rating !== null;
+  const dag = morgen ? gevaar.morgen : gevaar.vandaag;
+  if (dag.rating === null) return null;
+  const k = ratingKleur(dag.rating);
+  return (
+    <Drukbaar
+      style={styles.pil}
+      rol={gevaar.url ? 'link' : 'button'}
+      label={gevaarZin(gevaar)}
+      hint={gevaar.url ? `Opens ${gevaar.bron}` : undefined}
+      onPress={() => { if (gevaar.url) Linking.openURL(gevaar.url).catch(() => {}); }}
+    >
+      <Text style={styles.pilTekst}>{morgen ? 'Tomorrow' : 'Fire danger'}</Text>
+      <View style={[styles.pilLabel, { backgroundColor: k.vlak }]}>
+        <Text style={[styles.pilLabelTekst, { color: k.tekst }]} numberOfLines={1}>{ratingTekst(dag)}</Text>
+      </View>
+    </Drukbaar>
+  );
+}
+
 /** "Verbonden" met een groene stip; eerlijk als het even niet lukt. */
 function StatusPil({ status }: { status: LiveStatus }) {
   const C = useThema();
@@ -514,6 +551,9 @@ const maak_styles = (C: Palet) => StyleSheet.create({
     paddingHorizontal: 11, paddingVertical: 6,
   },
   pilStip: { width: 8, height: 8, borderRadius: 4 },
+  bovenLinks: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
+  pilLabel: { paddingHorizontal: 7, paddingVertical: 1, borderRadius: 7, borderCurve: 'continuous', marginRight: -4 },
+  pilLabelTekst: { ...T.klein, fontWeight: F.weightBold },
   // M3-icoonknop: raakvlak 48 dp, ronde drukstaat.
   zoekKnop: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', marginVertical: -8, marginRight: -8 },
   pilTekst: { ...T.klein, fontWeight: F.weightSemibold, color: C.textPrimary },
