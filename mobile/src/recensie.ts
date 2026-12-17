@@ -37,6 +37,11 @@ export async function telOpening(): Promise<void> {
   schrijf({ ...s, keren: s.keren + 1 });
 }
 
+/** De hele stand (keren, eerste opening, laatste vraag), voor wens.ts. */
+export async function openingStand(): Promise<RecensieStand> {
+  return lees();
+}
+
 /** Hoe vaak de app tot nu toe is gestart, deze keer meegeteld (tussendoor.ts). */
 export async function aantalOpeningen(): Promise<number> {
   return (await lees()).keren;

@@ -58,6 +58,7 @@ export const ICONEN = {
   abonnement: { ios: 'creditcard.fill', android: 'credit-card-outline' },
   geenReclame: { ios: 'nosign', android: 'advertisements-off' },
   beoordelen: { ios: 'star.fill', android: 'star' },
+  idee: { ios: 'lightbulb.fill', android: 'lightbulb-on-outline' },
   privacy: { ios: 'hand.raised.fill', android: 'shield-lock-outline' },
   voorwaarden: { ios: 'doc.text.fill', android: 'file-document-outline' },
   gekozen: { ios: 'checkmark', android: 'check' },

@@ -39,6 +39,9 @@ import { DienstChip } from '../components/DienstChip';
 import { useInhoudMaat } from '../inhoudMaat';
 import { PUSH_BESCHIKBAAR } from '../pushBeschikbaar';
 import { VasteBanner } from '../components/VasteBanner';
+import { WensBlad } from '../components/WensBlad';
+import { wensKaartTonen, wensGevraagd } from '../wens';
+import { WENS } from '../wensRegels';
 
 type Nav = NativeStackNavigationProp<{ Detail: { melding: Melding }; Zoeken: undefined }>;
 
@@ -281,6 +284,12 @@ export default function BuurtScreen() {
   // Dicht bij elke start: het is een blik als je het wilt, geen vaste kaart.
   const [gevaarOpen, setGevaarOpen] = useState(false);
 
+  // "Missing something?" (wens Chris 17-12): een kaartje als iemand de app
+  // echt gebruikt (wensRegels.ts); weg na versturen of wegtikken.
+  const [wensKaart, setWensKaart] = useState(false);
+  const [wensOpen, setWensOpen] = useState(false);
+  useEffect(() => { wensKaartTonen().then(setWensKaart).catch(() => {}); }, []);
+
   const gevaarDag = (naam: string, d: DagGevaar) => {
     const k = ratingKleur(d.rating);
     return (
@@ -353,6 +362,27 @@ export default function BuurtScreen() {
         </Drukbaar>
       ) : null}
       {/* Wat je volgt (Premium, 13-12), waar het ook is. */}
+      {wensKaart ? (
+        <View style={styles.wens}>
+          <View style={styles.wensInhoud}>
+            <Text style={styles.wensTitel} accessibilityRole="header">{WENS.kaartTitel}</Text>
+            <Text style={styles.wensTekst}>{WENS.kaartTekst}</Text>
+            <Drukbaar rol="button" label={WENS.kaartKnop} onPress={() => setWensOpen(true)} style={styles.wensKnop}>
+              <Icoon naam="idee" grootte={16} kleur={C.accentTekst} />
+              <Text style={styles.wensKnopTekst}>{WENS.kaartKnop}</Text>
+            </Drukbaar>
+          </View>
+          <Drukbaar
+            rol="button"
+            label="Not now"
+            hint="Hides this question"
+            onPress={() => { wensGevraagd(); setWensKaart(false); }}
+            style={styles.wensWeg}
+          >
+            <Icoon naam="wissen" grootte={14} kleur={C.textMuted} />
+          </Drukbaar>
+        </View>
+      ) : null}
       <GevolgdBlok onOpen={(m) => navigation.navigate('Detail', { melding: m })} />
       {/* Je plekken naast elkaar, alleen als je er meer dan één hebt. */}
       {extraPlekken.length > 0 && (
@@ -411,6 +441,10 @@ export default function BuurtScreen() {
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
+      <WensBlad
+        open={wensOpen}
+        sluit={() => { setWensOpen(false); wensKaartTonen().then(setWensKaart).catch(() => {}); }}
+      />
       <SectionList
         // iOS: de lijst loopt onder de tabbalk door en houdt er zelf ruimte
         // voor vrij. Android: de tabcontainer houdt de balk al vrij.
@@ -594,6 +628,17 @@ const maak_styles = (C: Palet) => StyleSheet.create({
     marginHorizontal: 16, marginTop: 8, padding: 12, borderRadius: 14, borderCurve: 'continuous',
     backgroundColor: C.card, gap: 8,
   },
+  wens: {
+    flexDirection: 'row', alignItems: 'flex-start',
+    marginHorizontal: 16, marginTop: 8, padding: 14, borderRadius: 14, borderCurve: 'continuous',
+    backgroundColor: C.card,
+  },
+  wensInhoud: { flex: 1, gap: 4 },
+  wensTitel: { ...T.kop, color: C.textPrimary },
+  wensTekst: { ...T.body, color: C.textSecondary },
+  wensKnop: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 8, marginTop: 2 },
+  wensKnopTekst: { ...T.rij, color: C.accentTekst },
+  wensWeg: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginTop: -6, marginRight: -6 },
   gevaarErnstig: { borderWidth: 1.5, borderColor: '#F78100' },
   gevaarKop: { ...T.klein, color: C.textSecondary },
   gevaarRij: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },

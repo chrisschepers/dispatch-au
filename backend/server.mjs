@@ -20,6 +20,7 @@ import { Articles } from "./articles.mjs";
 import { mapData } from "./site-map.mjs";
 import { places } from "./places.mjs";
 import { Dashboard } from "./dashboard.mjs";
+import { FeedbackBox } from "./feedback.mjs";
 import { DASHBOARD_CSP, DASHBOARD_HTML } from "./dashboard-page.mjs";
 import { FireDangerService, fireDangerOn, TICK_MS } from "./fire-danger.mjs";
 import { MediaNews, mediaNewsOn, REFRESH_MS } from "./media-news.mjs";
@@ -135,8 +136,10 @@ export function createServer(
   mediaNews = null,
   roads = null,
   hotspots = null,
+  feedback = null,
 ) {
   const news = articles ?? new Articles(store.db);
+  const ideas = feedback ?? new FeedbackBox(store.db);
   const pageCache = new Map();
   const feedCache = new Map();
   return http.createServer((req, res) => {
@@ -174,10 +177,35 @@ export function createServer(
       });
       return;
     }
+    // Feature ideas from the app (feedback.mjs): one short text, nothing
+    // about the person. The address only counts against flooding.
+    if (url.pathname === "/v1/feedback" && req.method === "POST") {
+      res.setHeader("Cache-Control", "no-store");
+      const address =
+        String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim() ||
+        req.socket.remoteAddress;
+      readJson(req, 4096)
+        .then((body) => {
+          const r = ideas.add(body, address);
+          send(r.ok ? 200 : r.status, r.ok ? { ok: true } : { error: r.error });
+        })
+        .catch(() => send(400, { error: "Invalid request" }));
+      return;
+    }
     if (!["GET", "HEAD"].includes(req.method))
       return send(405, { error: "Method not allowed" });
     try {
       if (url.pathname === "/health") return send(200, { ok: true });
+      // The messages, for the owner only: without FEEDBACK_READ_KEY set this
+      // address does not exist, with a wrong key neither.
+      if (url.pathname === "/v1/admin/feedback") {
+        res.removeHeader("Access-Control-Allow-Origin");
+        res.setHeader("Cache-Control", "no-store");
+        res.setHeader("X-Robots-Tag", "noindex, nofollow");
+        if (!ideas.keyOk(req.headers["x-feedback-key"]))
+          return send(404, { error: "Not found" });
+        return send(200, ideas.list(Number(url.searchParams.get("limit")) || 200));
+      }
       // Owner dashboard (dashboard.mjs): a page without data, and the counts.
       // Open, without a key; neither is for other websites to read.
       if (
