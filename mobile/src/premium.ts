@@ -103,8 +103,18 @@ export function functiesVoor(reden: PremiumReden | undefined): PremiumFunctie[] 
 export function titelVoor(reden: PremiumReden | undefined, heeftProef: boolean): string {
   if (reden === 'verlopen') return 'Your Premium has ended';
   if (reden === 'reclame') return 'Remove ads with Premium';
-  const f = PREMIUM_FUNCTIES.find((x) => x.sleutel === reden);
-  if (f) return `${f.titel} is part of Premium`;
+  const koppen = {
+    volgen: 'Follow this incident',
+    incidenten: 'Get local incident alerts',
+    vliegtuigen: 'Follow aircraft and rescue boats',
+    wegen: 'See road closures on the map',
+    hotspots: 'Explore satellite hotspots',
+    plekken: 'Watch the places you care about',
+    straal: 'Choose a distance for each alert type',
+    landelijk: 'Follow Emergency Warnings across Australia',
+    geluid: 'Choose your alert sounds',
+  };
+  if (reden && reden !== 'intro') return koppen[reden];
   return heeftProef ? 'Try Premium free' : 'Get more with Premium';
 }
 

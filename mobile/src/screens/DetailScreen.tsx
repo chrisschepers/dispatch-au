@@ -8,6 +8,7 @@ import {
   View, Text, StyleSheet, ScrollView, Share, Image, Linking, Platform, Pressable, Alert, useWindowDimensions,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { GebiedVerloop } from '../components/GebiedVerloop';
 import { MiniKaart } from '../components/MiniKaart';
 import { BrandendIcoon, BotsingIcoon, VlammenIcoon } from '../components/IncidentIcoon';
 import type { CompositeNavigationProp, RouteProp } from '@react-navigation/native';
@@ -15,7 +16,7 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { NativeBottomTabNavigationProp } from '@react-navigation/bottom-tabs/unstable';
 import {
-  haalMelding, haalVerloop,
+  haalMelding, haalVerloop, deelPad,
   type Melding, type VerloopRegel,
 } from '../api';
 import { afstandKm } from '../afstand';
@@ -41,6 +42,7 @@ import type { StapelParams, TabParams } from '../navigatie';
 import { useInhoudMaat } from '../inhoudMaat';
 import { leesbaar, mengKleur, opKleur } from '../kleur';
 import { metGevolgd, zonderGevolgd, MAX_GEVOLGD } from '../premium';
+import { meetStap } from '../meting';
 import { huidigeGebruiker, werkPushFilterBij } from '../push';
 import { PUSH_BESCHIKBAAR } from '../pushBeschikbaar';
 import { haalBrandToestellen } from '../vluchten';
@@ -189,13 +191,16 @@ export default function DetailScreen() {
   }, []);
 
   useEffect(() => {
-    // Verloop is nice-to-have: bij een korte melding is er niets te vertellen
-    // en dan blijft het blok gewoon weg.
-    haalVerloop(begin.id).then(setVerloop).catch(() => {});
-    // Volledige melding ophalen: de lijst levert een compacte versie zonder
-    // straat en zonder eenheidsnamen.
-    haalMelding(begin.id).then(setMelding).catch(() => {});
-  }, [begin.id]);
+    let actief = true;
+    setVerloop([]);
+    const ververs = () => {
+      haalVerloop(begin.id).then(v => { if (actief) setVerloop(v); }).catch(() => {});
+      haalMelding(begin.id).then(m => { if (actief) setMelding(m); }).catch(() => {});
+    };
+    ververs();
+    const timer = setInterval(() => { if (navigation.isFocused()) ververs(); }, 60000);
+    return () => { actief = false; clearInterval(timer); };
+  }, [begin.id, navigation]);
 
   // Blustoestellen bij deze brand (13-11): de backend koppelt bommenwerpers
   // en blushelikopters aan een bush- of grasbrand waar ze boven werken, en
@@ -331,6 +336,7 @@ export default function DetailScreen() {
     try {
       if (!(await huidigeGebruiker())) throw new Error('not registered');
       await werkPushFilterBij({ ...inst, gevolgd: nieuw });
+      if (!volgtDit) meetStap('premium_use', 'volgen', 'app');
     } catch {
       zet('gevolgd', gevolgd);
       Alert.alert('That did not work', 'This did not reach the server. Check your connection and try again.');
@@ -376,11 +382,18 @@ export default function DetailScreen() {
 
   async function deel() {
     const plek = plaatsRegel(melding.location, melding.city);
-    await Share.share({
-      // Eerst de bron van de dienst, dan waar het vandaan komt: wie het
-      // bericht krijgt, kan de app zelf vinden (19-11).
-      message: `${v.emoji} ${v.titel}${plek ? ` · ${plek}` : ''}${v.afgelopen ? ' · Ended' : melding.status ? ` · ${melding.status}` : ''}${melding.officialUrl ? `\n${melding.officialUrl}` : ''}\n\nShared from Emergencies Near Me\n${APP_SITE}`,
-    });
+    const pad = melding.discipline === 'Ambulance' ? null : await deelPad(melding.id);
+    const link = APP_SITE + (pad ?? '');
+    const bericht = [
+      [v.emoji, v.titel, plek].filter(Boolean).join(' · '),
+      melding.listed === false ? 'No longer listed' : melding.priority || melding.status,
+      [melding.agency, new Date(melding.updated || melding.timestamp).toUTCString()].filter(Boolean).join(' · '),
+      melding.officialUrl,
+      'Shared from Emergencies Near Me',
+    ].filter(Boolean).join('\n');
+    try {
+      await Share.share(isIOS ? {message:bericht, url:link} : {message:bericht + '\n' + link});
+    } catch { Alert.alert('Could not share', 'Please try again.'); }
   }
 
   return (
@@ -766,6 +779,9 @@ export default function DetailScreen() {
           maakt de zinnen (services/verloop.ts); hier staat alleen de vorm.
           Eén regel is geen verloop, dus dan tonen we het blok niet: dat is
           precies wat de eenheden-lijst hierboven al zegt. */}
+      {melding.discipline === 'Fire' && lat != null && lon != null && (
+        <GebiedVerloop key={melding.id} id={melding.id} lat={lat} lon={lon} warning={melding.kind === 'warning'}/>
+      )}
       {verloop.length > 1 && (
         <View style={[kaartStijl, styles.blok]}>
           <Text style={styles.blokKop} accessibilityRole="header">Timeline</Text>
@@ -790,7 +806,7 @@ export default function DetailScreen() {
                 </View>
                 <View style={styles.tlInhoud}>
                   <Text style={styles.tlTijd} selectable>
-                    {new Date(r.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })}
+                    {new Date(r.at).toLocaleString('en-AU', { day:'numeric', month:'short', hour: 'numeric', minute: '2-digit' })}
                     {r.kop ? `  ·  ${r.kop}` : ''}
                   </Text>
                   <Text style={styles.tlTekst} selectable>{r.tekst}</Text>

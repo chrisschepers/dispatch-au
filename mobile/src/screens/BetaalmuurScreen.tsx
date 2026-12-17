@@ -40,6 +40,8 @@ const VOORWAARDEN = Platform.OS === 'ios'
   : `${SITE}/terms`;
 const PRIVACY = `${SITE}/privacy`;
 
+import { meetStap } from '../meting';
+
 export default function BetaalmuurScreen({ reden, onSluit, overzicht }: {
   reden?: PremiumReden; onSluit?: () => void; overzicht?: boolean;
 }) {
@@ -55,10 +57,14 @@ export default function BetaalmuurScreen({ reden, onSluit, overzicht }: {
   const heeftProef = !!product?.proefPeriode;
   const prijsZin = product ? `${product.prijs} ${perPeriode(product.periode)}` : null;
   const verlopen = reden === 'verlopen' || (wasActief && toegang === 'geen' && reden === undefined);
+  const [alles, toonAlles] = React.useState(false);
   const functies = functiesVoor(reden);
+  const kort = !overzicht && !alles && functies.length > 4;
 
   async function herstelNu() {
+    meetStap('restore_started', reden ?? 'intro', 'native');
     const t = await herstel();
+    meetStap(t === 'actief' ? 'restore_success' : 'restore_unconfirmed', reden ?? 'intro', 'native');
     if (t === 'actief') return;              // the screen closes by itself
     Alert.alert(
       t === 'wacht' ? 'Payment in progress' : 'Nothing found',
@@ -80,7 +86,7 @@ export default function BetaalmuurScreen({ reden, onSluit, overzicht }: {
 
   const lijst = (
     <View style={styles.functies}>
-      {functies.map((f, i) => (
+      {(kort ? functies.slice(0, 4) : functies).map((f, i) => (
         <Inkomer
           key={f.sleutel}
           plek={i}
@@ -99,6 +105,11 @@ export default function BetaalmuurScreen({ reden, onSluit, overzicht }: {
           </View>
         </Inkomer>
       ))}
+      {kort && (
+        <Drukbaar style={styles.tekstKnop} onPress={() => toonAlles(true)} trillen={false}>
+          <Text style={styles.herstel}>See all {functies.length} Premium benefits</Text>
+        </Drukbaar>
+      )}
     </View>
   );
 
@@ -143,8 +154,8 @@ export default function BetaalmuurScreen({ reden, onSluit, overzicht }: {
             {verlopen
               ? 'The map and official warnings stay free. Renew to get everything below back.'
               : heeftProef
-                ? `The first ${proef ?? 'days'} are free. Cancel any time, also during the trial.`
-                : 'The map and official warnings stay free. Premium adds everything below.'}
+                ? `Free trial${proef ? ' for ' + proef : ''}. Then ${prijsZin}, renewing automatically unless cancelled.`
+                : 'The map and official warnings stay free. Premium renews automatically. Cancel any time.'}
           </Text>
           {/* What you get, with the reason you came here for on top. */}
           {lijst}
@@ -160,7 +171,10 @@ export default function BetaalmuurScreen({ reden, onSluit, overzicht }: {
         </>
       }
       knop={knop}
-      onKnop={koop}
+      onKnop={() => {
+        if (!product) meetStap('product_retry', reden ?? 'intro', 'native');
+        void koop(reden);
+      }}
       bezig={bezig || !productGeladen}
       knopUit={toegang === 'wacht'}
       onder={

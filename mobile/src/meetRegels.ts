@@ -66,6 +66,7 @@ export function meetNaToestemming(
  * Which event a purchase is for Google Ads: a free trial or a paid start.
  * RevenueCat's periodType of the entitlement: 'TRIAL' | 'INTRO' | 'NORMAL'.
  */
-export function aankoopEvent(periodType: string | null | undefined): 'start_trial' | 'subscribe' {
+export function aankoopEvent(periodType: string | null | undefined): 'start_trial' | 'subscribe' | 'purchase_unknown' {
+  if (!['TRIAL','INTRO','NORMAL'].includes(periodType ?? '')) return 'purchase_unknown';
   return periodType === 'TRIAL' ? 'start_trial' : 'subscribe';
 }

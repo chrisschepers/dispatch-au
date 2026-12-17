@@ -301,6 +301,10 @@ export default function BuurtScreen() {
     );
   };
 
+  const dag = rijen.filter(({m}) => {
+    const leeftijd = Date.now() - Date.parse(m.timestamp);
+    return leeftijd >= 0 && leeftijd < 86400000;
+  });
   const lijstKop = (
     <>
       {binnen.map(({ m }) => {
@@ -412,6 +416,9 @@ export default function BuurtScreen() {
         {plaatsLabel ? `Around ${plaatsLabel}` : buitenAu ? 'Outside Australia, showing Melbourne' : 'Around your current location'} · {straalLabel}
       </Text>
 
+      {dag.length > 0 && !fout && (
+        <Text style={styles.subkop}>Last 24 h in this list · {dag.length} reports · {dag.filter(r => r.m.discipline === 'Fire').length} fire-related</Text>
+      )}
       {/* Vijf diensten passen niet meer naast elkaar op een telefoon, dus
           schuifbaar in plaats van afgekapt of over twee regels. */}
       <ScrollView

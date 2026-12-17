@@ -13,7 +13,7 @@ import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { bewaardGeldig, type Bewaard, type Toegang, type Uitkomst } from './abonnementRegels';
 import { kiesWinkel, type Gebeurtenis, type Product } from './winkels';
-import { isPremium } from './premium';
+import { isPremium, type PremiumReden } from './premium';
 
 const SLEUTEL = 'dispatch.abonnement.v1';
 const TIJDSLIMIET_MS = 10_000;
@@ -44,7 +44,7 @@ interface Ctx {
   /** "Apple Account". */
   account: string;
   beheerUrl: string;
-  koop: () => Promise<void>;
+  koop: (bron?: PremiumReden) => Promise<void>;
   /** Herstellen = de winkel opnieuw vragen wat er op dit account loopt. */
   herstel: () => Promise<Toegang>;
   /** Abonnement beheren (opzeggen, wijzigen) in het scherm van de winkel. */
@@ -178,7 +178,7 @@ export function AbonnementProvider({ children }: { children: React.ReactNode }) 
     return () => { stop(); app.remove(); };
   }, [ververs, laadProduct, pas]);
 
-  const koop = useCallback(async () => {
+  const koop = useCallback(async (bron: PremiumReden = 'intro') => {
     if (!winkel) return;
     setFout(null);
     if (!product) {
@@ -187,7 +187,7 @@ export function AbonnementProvider({ children }: { children: React.ReactNode }) 
     }
     setBezig(true);
     try {
-      await winkel.koop(product);
+      await winkel.koop(product, bron);
       // De uitkomst komt via winkel.luister.
     } catch (e) {
       setBezig(false);

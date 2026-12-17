@@ -5,7 +5,8 @@
  */
 import { Platform } from 'react-native';
 import { ENTITLEMENT, rcUitkomst, type RcUitkomst } from './abonnementRegels';
-import { meetAankoop } from './meting';
+import type { PremiumReden } from './premium';
+import { meetAankoop, meetStap } from './meting';
 
 /**
  * Public RevenueCat SDK key of the Emergencies Near Me project (Project →
@@ -63,22 +64,37 @@ export async function startAankopen(): Promise<void> {
  * 01-11-2026): with no paywall designed in the dashboard the SDK falls back to
  * its default template, which lacks Terms of Use and Privacy links (3.1.2).
  */
-export async function toonRevenueCatPaywall(): Promise<RcUitkomst> {
+export async function toonRevenueCatPaywall(bron: PremiumReden): Promise<RcUitkomst> {
   if (!kopenMogelijk()) return 'niet';
   await startAankopen();
   if (!ingericht) return 'niet';
   try {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const RevenueCatUI = require('react-native-purchases-ui').default;
+    const sdk = laadPurchases()?.default;
+    if (!sdk) return 'niet';
+    // Feature placements are opt-in. The local wall already highlights that feature.
+    const specifiek = bron !== 'intro' && bron !== 'verlopen';
+    const kandidaat = specifiek ? await Promise.race([
+      sdk.getCurrentOfferingForPlacement('au_' + bron).catch(() => null),
+      new Promise<null>(resolve => setTimeout(() => resolve(null), 650)),
+    ]) : null;
+    const offering = kandidaat?.identifier.startsWith('au_' + bron + '_') ? kandidaat : null;
+    const id = offering?.identifier;
+    meetStap('paywall_request', bron, 'rc', id);
     const r = await RevenueCatUI.presentPaywallIfNeeded({
       requiredEntitlementIdentifier: ENTITLEMENT,
       displayCloseButton: true,
+      ...(offering ? { offering } : {}),
     });
+    if (rcUitkomst(r) === 'getoond') meetStap('paywall_view', bron, 'rc', id);
+    if (r === 'CANCELLED') meetStap('paywall_close', bron, 'rc', id);
+    if (r === 'RESTORED') meetStap('restore_success', bron, 'rc', id);
     if (r === 'PURCHASED') {
       // Trial or paid start, for Google Ads (meting.ts).
       laadPurchases()?.default.getCustomerInfo()
-        .then((info) => meetAankoop(info.entitlements.active[ENTITLEMENT]?.periodType))
-        .catch(() => {});
+        .then((info) => meetAankoop(info.entitlements.active[ENTITLEMENT]?.periodType, bron, 'rc', id))
+        .catch(() => meetAankoop(null, bron, 'rc', id));
     }
     return rcUitkomst(r);
   } catch {

@@ -39,14 +39,9 @@ async function haalAppConfig(): Promise<void> {
   }
 }
 
-/**
- * Of de betaalmuur de RevenueCat-sheet mag openen. Wacht op de config van de
- * start (hooguit 4 s); komt die niet, dan blijft het nee.
- */
+// Use the last response in this session. Never block a tap on the network
+// or reuse a previous session's enabled switch after a remote shutdown.
 export async function revenueCatPaywallAan(): Promise<boolean> {
-  await Promise.race([
-    laadAppConfig(),
-    new Promise<void>((r) => setTimeout(r, 4000)),
-  ]);
+  void laadAppConfig();
   return revenueCatPaywall;
 }

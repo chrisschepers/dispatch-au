@@ -75,7 +75,7 @@ void test('hotspots: on the map by default, a saved choice is kept', () => {
 void test('hotspots: a Premium feature with its own line on the paywall', () => {
   const f = PREMIUM_FUNCTIES.find((x) => x.sleutel === 'hotspots');
   assert.ok(f);
-  assert.equal(titelVoor('hotspots', true), 'Satellite hotspots on the map is part of Premium');
+  assert.equal(titelVoor('hotspots', true), 'Explore satellite hotspots');
 });
 
 test('heatmap-gloed: maat volgt het zoomniveau, ouder is vager', () => {
