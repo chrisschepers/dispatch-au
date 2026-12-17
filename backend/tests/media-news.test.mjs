@@ -423,14 +423,20 @@ void test('a source can be switched off', () => {
   store.close();
 });
 
-void test('/v1/news gives the items and, with a position, the state', async () => {
+void test('/v1/news gives only linked items and, with a position, the state', async () => {
   const store = new IncidentStore();
-  const news = service(store, (url) =>
-    url.includes('52498')
-      ? feedXml([{ title: 'Woman dies in Bellambi house fire', url: 'https://abc.example/f' }])
-      : feedXml([]),
-  );
-  await news.refresh(Date.now());
+  const linked = { id: 'nsw:1', title: 'Building Fire', status: 'Ended' };
+  const news = {
+    list: () => ({
+      items: [
+        { id: 'a', title: 'Woman dies in Bellambi house fire', incident: linked },
+        // No incident in the app: left out (wish Chris 17-12-2026).
+        { id: 'b', title: 'Two fishermen winched to safety', incident: null },
+      ],
+      sources: ['ABC News'],
+      updated: new Date().toISOString(),
+    }),
+  };
   const server = createServer(store, null, null, null, null, null, null, news);
   const off = createServer(store);
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -440,6 +446,8 @@ void test('/v1/news gives the items and, with a position, the state', async () =
     const all = await (await fetch(`${base}/v1/news`)).json();
     assert.equal(all.items.length, 1);
     assert.equal(all.items[0].title, 'Woman dies in Bellambi house fire');
+    assert.deepEqual(all.items[0].incident, linked);
+    assert.deepEqual(all.sources, ['ABC News']);
     assert.equal(all.region, undefined);
     // Sydney, from the real place list.
     const here = await (await fetch(`${base}/v1/news?lat=-33.87&lon=151.21`)).json();
