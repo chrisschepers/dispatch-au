@@ -25,7 +25,12 @@ const KINDS = new Set(['feature', 'feedback']);
 const clean = (v, max) =>
   String(v ?? '')
     // Control characters out, but keep the line breaks someone typed.
-    .replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, ' ')
+    .split('')
+    .map((c) => {
+      const n = c.charCodeAt(0);
+      return n === 10 || (n >= 32 && n !== 127) ? c : ' ';
+    })
+    .join('')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
     .slice(0, max);
