@@ -24,6 +24,11 @@ import { DASHBOARD_CSP, DASHBOARD_HTML } from "./dashboard-page.mjs";
 import { FireDangerService, fireDangerOn, TICK_MS } from "./fire-danger.mjs";
 import { MediaNews, mediaNewsOn, REFRESH_MS } from "./media-news.mjs";
 import { RoadService, roadSourcesOn, ROADS_TICK_MS } from "./roads.mjs";
+import {
+  HotspotService,
+  hotspotsOn,
+  hotspotQuery,
+} from "./hotspots.mjs";
 
 // Device routes for push alerts (docs/PUSH-API.md). Small JSON bodies only.
 function readJson(req, limit = 8192) {
@@ -129,6 +134,7 @@ export function createServer(
   fireDanger = null,
   mediaNews = null,
   roads = null,
+  hotspots = null,
 ) {
   const news = articles ?? new Articles(store.db);
   const pageCache = new Map();
@@ -327,6 +333,16 @@ export function createServer(
           updated: new Date().toISOString(),
         });
       }
+      // Satellite hotspots (hotspots.mjs), only with HOTSPOTS_ENABLED on:
+      // one point per grid cell in ?bbox= (or around ?lat&lon&km), for the
+      // last ?hours (default 24). Off: an empty answer that says so.
+      if (url.pathname === "/v1/hotspots") {
+        res.setHeader("Cache-Control", "public, max-age=300");
+        if (!hotspots) return send(200, { enabled: false, hotspots: [] });
+        const q = hotspotQuery(url.searchParams);
+        if (q.error) return send(400, { error: q.error });
+        return send(200, hotspots.query(q));
+      }
       // The website's map (site-map.mjs): active and recently ended incidents.
       if (url.pathname === "/v1/map") {
         const hours = Number(url.searchParams.get("hours") || 24);
@@ -414,6 +430,9 @@ export function createServer(
             sources: fireDanger ? fireDanger.status() : [],
           },
           roads: { enabled: !!roads, sources: roads ? roads.status() : [] },
+          hotspots: hotspots
+            ? { enabled: true, ...hotspots.status() }
+            : { enabled: false },
         });
       }
       if (url.pathname !== "/v1/feed") return send(404, { error: "Not found" });
@@ -583,6 +602,13 @@ async function main() {
     setTimeout(() => void roads.refresh(), 30_000).unref();
     setInterval(() => void roads.refresh(), ROADS_TICK_MS).unref();
   }
+  // Satellite hotspots (hotspots.mjs): off unless HOTSPOTS_ENABLED is on;
+  // the last 72 hours in memory, new rows every ten minutes.
+  const hotspots = hotspotsOn() ? new HotspotService() : null;
+  if (hotspots) {
+    setTimeout(() => void hotspots.refresh(), 40_000).unref();
+    setInterval(() => void hotspots.refresh(), 60_000).unref();
+  }
   const server = createServer(
     store,
     push,
@@ -593,6 +619,7 @@ async function main() {
     fireDanger,
     mediaNews,
     roads,
+    hotspots,
   );
   // Keeps the rhythm while someone has the layer open (every 10 s with
   // adsb.fi first). A tick that is not due returns at once.

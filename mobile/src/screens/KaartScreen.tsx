@@ -44,6 +44,9 @@ import { inWaterLagen, beschikbareWaterLagen, type Vaartuig } from '../vaartuigD
 import { VaartuigMarker } from '../components/VaartuigMarker';
 import { useWegen } from '../wegen';
 import { WegMarker } from '../components/WegMarker';
+import { useHotspots } from '../hotspots';
+import { hotspotVak } from '../hotspotData';
+import { HotspotMarker } from '../components/HotspotMarker';
 
 import { T, F, SCHADUW, isIOS, type Palet } from '../theme';
 import { useThema, useStijlen, useMinderBeweging } from '../thema';
@@ -591,6 +594,22 @@ function KaartMetMeldingen() {
     return () => clearTimeout(t);
   }, [wegSleutel]);
 
+  // Satellietbranden (17-12, Premium): het gebied in beeld, afgerond
+  // (hotspots.ts). Ingezoomd tot een straat heeft een stip van ± 2 km geen
+  // zin meer, maar hij blijft staan: hij hoort bij het beeld eromheen.
+  const hotspotsAan = premium && keuze.hotspots;
+  const hotspotGebied = regio ? hotspotVak(regio) : null;
+  const hotspotBeeld = useHotspots(hotspotsAan && inBeeld && !!hotspotGebied, hotspotGebied);
+  const hotspots = hotspotsAan && hotspotBeeld ? hotspotBeeld.hotspots : [];
+  const hotspotSleutel = hotspots.map((h) => `${h.lat},${h.lon},${h.tijd}`).join('|');
+  const [hotspotHerteken, setHotspotHerteken] = useState(true);
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    setHotspotHerteken(true);
+    const t = setTimeout(() => setHotspotHerteken(false), 1200);
+    return () => clearTimeout(t);
+  }, [hotspotSleutel]);
+
   // Nooit meer een leeg scherm terwijl we op een plek wachten: weten we nog
   // niets, dan opent de kaart op heel Australië en zoomt hij in zodra de plek
   // binnen is (het effect gaat via animateToRegion, want initialRegion geldt
@@ -728,6 +747,13 @@ function KaartMetMeldingen() {
             </Marker>
           );
         })}
+        {hotspots.map((h) => (
+          <HotspotMarker
+            key={`hotspot-${h.lat},${h.lon}`}
+            h={h}
+            tracksViewChanges={Platform.OS === 'android' ? hotspotHerteken : false}
+          />
+        ))}
         {wegen.map((w) => (
           <WegMarker
             key={`weg-${w.id}`}
@@ -784,7 +810,7 @@ function KaartMetMeldingen() {
           </ZwevendVlak>
         ) : null}
         <View style={styles.knoppenRechts} pointerEvents="box-none">
-          <LagenKnop aan={luchtAan || waterAan || wegenAan || keuze.kaartType === 'hybrid'} onPress={() => navigation.navigate('KaartLagen')} />
+          <LagenKnop aan={luchtAan || waterAan || wegenAan || hotspotsAan || keuze.kaartType === 'hybrid'} onPress={() => navigation.navigate('KaartLagen')} />
           <MijnPlekKnop aan={!!mijnPlek} onPress={naarMij} />
         </View>
         {uitleg && inBeeld ? <KaartUitleg onSluit={sluitUitleg} /> : null}

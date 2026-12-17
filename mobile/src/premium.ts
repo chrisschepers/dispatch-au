@@ -21,12 +21,12 @@ export const MAX_GEVOLGD = 10;
 /** Een incident dat je volgt. Titel en plaats erbij, voor als het uit de feed is. */
 export interface Gevolgd { id: string; titel: string; plaats: string; sinds: string }
 
-export type PremiumReden = 'intro' | 'reclame' | 'incidenten' | 'volgen' | 'plekken' | 'straal' | 'landelijk' | 'vliegtuigen' | 'wegen' | 'geluid' | 'verlopen';
+export type PremiumReden = 'intro' | 'reclame' | 'incidenten' | 'volgen' | 'plekken' | 'straal' | 'landelijk' | 'vliegtuigen' | 'wegen' | 'hotspots' | 'geluid' | 'verlopen';
 
 export interface PremiumFunctie {
   sleutel: Exclude<PremiumReden, 'intro' | 'verlopen'>;
   /** Naam in iconen.ts. */
-  icoon: 'geenReclame' | 'meldingen' | 'volgen' | 'plaats' | 'blusvliegtuig' | 'weg' | 'perDienst' | 'noodwaarschuwing';
+  icoon: 'geenReclame' | 'meldingen' | 'volgen' | 'plaats' | 'blusvliegtuig' | 'weg' | 'brand' | 'perDienst' | 'noodwaarschuwing';
   titel: string;
   tekst: string;
   /** Kleur van het icoonvlakje (13-12, wens Chris: kleurrijker). */
@@ -75,6 +75,12 @@ export const PREMIUM_FUNCTIES: PremiumFunctie[] = [
     sleutel: 'wegen', icoon: 'weg', kleur: '#F5B324',
     titel: 'Road closures on the map',
     tekst: 'Roads closed by fire, flood and crashes on the map, and the traffic impact of a crash near you. Roads closed at a warning stay free.',
+  },
+  // Satellietbranden (17-12): nieuw, dus er gaat niets af van de gratis versie.
+  {
+    sleutel: 'hotspots', icoon: 'brand', kleur: '#F07818',
+    titel: 'Satellite hotspots on the map',
+    tekst: 'Heat seen by satellite in the last 24 hours, often before a fire is reported, also where there is no official feed.',
   },
   {
     sleutel: 'straal', icoon: 'perDienst', kleur: '#2FA868',
