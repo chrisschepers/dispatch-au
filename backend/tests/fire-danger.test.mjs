@@ -414,7 +414,7 @@ void test('service: a Victorian point by boundary, a NSW point by council', asyn
     },
   });
   await service.refresh();
-  assert.deepEqual(urls.sort(), [
+  assert.deepEqual(urls.toSorted((a, b) => a.localeCompare(b)), [
     'https://emergency.vic.gov.au/public/events-geojson.json',
     'https://www.rfs.nsw.gov.au/feeds/fdrToban.xml',
   ]);
