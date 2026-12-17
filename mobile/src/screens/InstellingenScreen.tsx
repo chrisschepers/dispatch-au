@@ -415,7 +415,7 @@ export default function InstellingenScreen() {
                 <Rij
                   icoon="noodwaarschuwing" tegelKleur="#F78100" scheiding
                   titel="Fire danger for tomorrow"
-                  sub="A Total Fire Ban, or Extreme and higher. New South Wales and the ACT for now"
+                  sub="A Total Fire Ban, or Extreme and higher. Victoria, New South Wales and the ACT for now"
                   schakelaar={{ aan: inst.brandgevaarMelding, wissel: (v) => zet('brandgevaarMelding', v) }}
                 />
                 {/* Noodalarm (17-12): gratis, net als de officiële

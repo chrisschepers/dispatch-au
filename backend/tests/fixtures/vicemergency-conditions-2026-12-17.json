@@ -1,0 +1,132 @@
+{
+ "type": "FeatureCollection",
+ "features": [],
+ "properties": {
+  "conditions": {
+   "fdr": {
+    "East Gippsland": "HIGH",
+    "West and South Gippsland": "HIGH",
+    "North East": "HIGH",
+    "Central": "MODERATE",
+    "North Central": "HIGH",
+    "Northern Country": "EXTREME",
+    "South West": "MODERATE",
+    "Wimmera": "EXTREME",
+    "Mallee": "EXTREME"
+   },
+   "tfb": {
+    "East Gippsland": "NO - RESTRICTIONS MAY APPLY",
+    "West and South Gippsland": "NO - RESTRICTIONS MAY APPLY",
+    "North East": "NO - RESTRICTIONS MAY APPLY",
+    "Central": "NO - RESTRICTIONS MAY APPLY",
+    "North Central": "NO - RESTRICTIONS MAY APPLY",
+    "Northern Country": "YES - TOTAL FIRE BAN IN FORCE",
+    "South West": "NO - RESTRICTIONS MAY APPLY",
+    "Wimmera": "YES - TOTAL FIRE BAN IN FORCE",
+    "Mallee": "YES - TOTAL FIRE BAN IN FORCE"
+   },
+   "forecasts": [
+    {
+     "fdr": {
+      "East Gippsland": "HIGH",
+      "West and South Gippsland": "HIGH",
+      "North East": "HIGH",
+      "Central": "MODERATE",
+      "North Central": "HIGH",
+      "Northern Country": "EXTREME",
+      "South West": "MODERATE",
+      "Wimmera": "EXTREME",
+      "Mallee": "EXTREME"
+     },
+     "tfb": {
+      "East Gippsland": "NO - RESTRICTIONS MAY APPLY",
+      "West and South Gippsland": "NO - RESTRICTIONS MAY APPLY",
+      "North East": "NO - RESTRICTIONS MAY APPLY",
+      "Central": "NO - RESTRICTIONS MAY APPLY",
+      "North Central": "NO - RESTRICTIONS MAY APPLY",
+      "Northern Country": "YES - TOTAL FIRE BAN IN FORCE",
+      "South West": "NO - RESTRICTIONS MAY APPLY",
+      "Wimmera": "YES - TOTAL FIRE BAN IN FORCE",
+      "Mallee": "YES - TOTAL FIRE BAN IN FORCE"
+     },
+     "date": "2026-12-16T13:00:00.000Z"
+    },
+    {
+     "fdr": {
+      "East Gippsland": "MODERATE",
+      "West and South Gippsland": "MODERATE",
+      "North East": "HIGH",
+      "Central": "MODERATE",
+      "North Central": "HIGH",
+      "Northern Country": "HIGH",
+      "South West": "MODERATE",
+      "Wimmera": "EXTREME",
+      "Mallee": "EXTREME"
+     },
+     "tfb": {
+      "East Gippsland": "NO - RESTRICTIONS MAY APPLY",
+      "West and South Gippsland": "NO - RESTRICTIONS MAY APPLY",
+      "North East": "NO - RESTRICTIONS MAY APPLY",
+      "Central": "NO - RESTRICTIONS MAY APPLY",
+      "North Central": "NO - RESTRICTIONS MAY APPLY",
+      "Northern Country": "NO - RESTRICTIONS MAY APPLY",
+      "South West": "NO - RESTRICTIONS MAY APPLY",
+      "Wimmera": "YES - TOTAL FIRE BAN IN FORCE",
+      "Mallee": "YES - TOTAL FIRE BAN IN FORCE"
+     },
+     "date": "2026-12-17T13:00:00.000Z"
+    },
+    {
+     "fdr": {
+      "East Gippsland": "MODERATE",
+      "West and South Gippsland": "MODERATE",
+      "North East": "HIGH",
+      "Central": "MODERATE",
+      "North Central": "HIGH",
+      "Northern Country": "HIGH",
+      "South West": "MODERATE",
+      "Wimmera": "HIGH",
+      "Mallee": "HIGH"
+     },
+     "tfb": {
+      "East Gippsland": "NO - RESTRICTIONS MAY APPLY",
+      "West and South Gippsland": "NO - RESTRICTIONS MAY APPLY",
+      "North East": "NO - RESTRICTIONS MAY APPLY",
+      "Central": "NO - RESTRICTIONS MAY APPLY",
+      "North Central": "NO - RESTRICTIONS MAY APPLY",
+      "Northern Country": "NO - RESTRICTIONS MAY APPLY",
+      "South West": "NO - RESTRICTIONS MAY APPLY",
+      "Wimmera": "NO - RESTRICTIONS MAY APPLY",
+      "Mallee": "NO - RESTRICTIONS MAY APPLY"
+     },
+     "date": "2026-12-18T13:00:00.000Z"
+    },
+    {
+     "fdr": {
+      "East Gippsland": "MODERATE",
+      "West and South Gippsland": "MODERATE",
+      "North East": "MODERATE",
+      "Central": "MODERATE",
+      "North Central": "MODERATE",
+      "Northern Country": "MODERATE",
+      "South West": "MODERATE",
+      "Wimmera": "HIGH",
+      "Mallee": "HIGH"
+     },
+     "tfb": {
+      "East Gippsland": "NO - RESTRICTIONS MAY APPLY",
+      "West and South Gippsland": "NO - RESTRICTIONS MAY APPLY",
+      "North East": "NO - RESTRICTIONS MAY APPLY",
+      "Central": "NO - RESTRICTIONS MAY APPLY",
+      "North Central": "NO - RESTRICTIONS MAY APPLY",
+      "Northern Country": "NO - RESTRICTIONS MAY APPLY",
+      "South West": "NO - RESTRICTIONS MAY APPLY",
+      "Wimmera": "NO - RESTRICTIONS MAY APPLY",
+      "Mallee": "NO - RESTRICTIONS MAY APPLY"
+     },
+     "date": "2026-12-19T13:00:00.000Z"
+    }
+   ]
+  }
+ }
+}

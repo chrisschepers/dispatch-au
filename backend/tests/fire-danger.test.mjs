@@ -10,6 +10,9 @@ import {
   fireDangerSources,
   localDay,
   parseNSWFireDanger,
+  parseVICFireDanger,
+  shapeAt,
+  vicFireDistricts,
 } from '../fire-danger.mjs';
 import { places } from '../places.mjs';
 import { createServer } from '../server.mjs';
@@ -23,6 +26,8 @@ const sample = readFileSync(
 );
 const AT = Date.parse('2026-11-19T09:50:00Z');
 const ISSUED = '2026-11-19T05:20:43.000Z';
+// The NSW tests below run against the RFS source alone.
+const NSW_ONLY = { 'nsw-rfs': fireDangerSources['nsw-rfs'] };
 const parse = (xml = sample) =>
   parseNSWFireDanger(xml, { issuedAt: ISSUED, now: AT });
 
@@ -209,6 +214,7 @@ void test('service: keeps the last good answer when the source fails, and says s
   let answer = () => response(sample, { 'last-modified': new Date(ISSUED).toUTCString() });
   const calls = [];
   const service = new FireDangerService({
+    sources: NSW_ONLY,
     now: () => now,
     fetcher: async (url, init) => {
       calls.push({ url, agent: init.headers['User-Agent'] });
@@ -271,6 +277,7 @@ void test('service: keeps the last good answer when the source fails, and says s
 void test('service: past midnight yesterday\'s answer is stale until the next one', async () => {
   let now = Date.parse('2026-11-19T12:50:00Z'); // 23:50 in Sydney
   const service = new FireDangerService({
+    sources: NSW_ONLY,
     now: () => now,
     fetcher: async () => response(sample),
   });
@@ -283,6 +290,7 @@ void test('service: past midnight yesterday\'s answer is stale until the next on
 void test('routes: /v1/fire-danger is off without the switch, and in /v1/status with it', async () => {
   const store = new IncidentStore();
   const service = new FireDangerService({
+    sources: NSW_ONLY,
     fetcher: async () => response(sample),
   });
   await service.refresh();
@@ -333,4 +341,92 @@ void test('routes: /v1/fire-danger is off without the switch, and in /v1/status 
     await new Promise((r) => on.close(r));
     store.close();
   }
+});
+
+// VicEmergency feed of 17-12-2026, conditions only (CFA's ratings and bans):
+// Total Fire Ban in Mallee, Wimmera and Northern Country today.
+const vicSample = readFileSync(
+  new URL('./fixtures/vicemergency-conditions-2026-12-17.json', import.meta.url),
+  'utf8',
+);
+const VIC_AT = Date.parse('2026-12-17T01:00:00Z'); // 12:00 in Melbourne
+
+void test('VIC CFA: nine districts, today and tomorrow by their Melbourne date', () => {
+  const { districts, skipped } = parseVICFireDanger(vicSample, { now: VIC_AT });
+  assert.equal(districts.length, 9);
+  assert.equal(skipped, null);
+  const mallee = districts.find((d) => d.district === 'Mallee');
+  assert.deepEqual(mallee.today, { date: '2026-12-17', rating: 'Extreme', totalFireBan: true });
+  assert.deepEqual(mallee.tomorrow, { date: '2026-12-18', rating: 'Extreme', totalFireBan: true });
+  const north = districts.find((d) => d.districtId === 'vic:northern-country');
+  assert.equal(north.today.totalFireBan, true);
+  assert.equal(north.tomorrow.totalFireBan, false);
+  assert.equal(north.tomorrow.rating, 'High');
+  const wsg = districts.find((d) => d.districtId === 'vic:west-and-south-gippsland');
+  assert.equal(wsg.district, 'West and South Gippsland');
+  assert.equal(wsg.state, 'vic');
+  assert.equal(wsg.source, 'vic-cfa');
+  assert.match(wsg.attribution, /Country Fire Authority \(CC BY 4\.0\)/);
+});
+
+void test('VIC CFA: a day without a forecast is "not issued", an unknown word is skipped', () => {
+  const feed = JSON.parse(vicSample);
+  // Late on the last forecast day: tomorrow is not in the feed yet.
+  const late = parseVICFireDanger(feed, { now: Date.parse('2026-12-19T20:00:00Z') });
+  assert.equal(late.districts[0].today.date, '2026-12-20');
+  assert.equal(late.districts[0].tomorrow.rating, null);
+  feed.properties.conditions.forecasts[0].fdr.Mallee = 'SCORCHING';
+  const odd = parseVICFireDanger(feed, { now: VIC_AT });
+  assert.equal(odd.districts.length, 8);
+  assert.equal(odd.skipped.count, 1);
+  assert.throws(() => parseVICFireDanger('{"properties":{}}', { now: VIC_AT }), /without conditions/);
+  assert.throws(() => parseVICFireDanger('<html>', { now: VIC_AT }), /Invalid VIC feed/);
+});
+
+void test('VIC boundaries: towns fall in their CFA Total Fire Ban district', () => {
+  const shapes = vicFireDistricts();
+  assert.equal(shapes.length, 9);
+  const cases = {
+    central: [-37.8136, 144.9631], // Melbourne
+    mallee: [-34.185, 142.16], // Mildura
+    'east gippsland': [-37.82, 147.63], // Bairnsdale
+    wimmera: [-36.71, 142.2], // Horsham
+    'northern country': [-36.38, 145.4], // Shepparton
+    'north east': [-36.36, 146.31], // Wangaratta
+    'south west': [-38.38, 142.48], // Warrnambool
+    'west and south gippsland': [-38.195, 146.54], // Traralgon
+  };
+  for (const [key, [lat, lon]] of Object.entries(cases))
+    assert.equal(shapeAt(shapes, lat, lon), key, key);
+  assert.equal(shapeAt(shapes, -33.87, 151.21), null); // Sydney
+  assert.equal(shapeAt(shapes, -36.08, 146.92), null); // Albury, across the Murray
+});
+
+void test('service: a Victorian point by boundary, a NSW point by council', async () => {
+  const urls = [];
+  const service = new FireDangerService({
+    now: () => VIC_AT,
+    fetcher: async (url) => {
+      urls.push(url);
+      return url.includes('emergency.vic.gov.au')
+        ? response(vicSample)
+        : response(sample);
+    },
+  });
+  await service.refresh();
+  assert.deepEqual(urls.sort(), [
+    'https://emergency.vic.gov.au/public/events-geojson.json',
+    'https://www.rfs.nsw.gov.au/feeds/fdrToban.xml',
+  ]);
+  const mildura = service.at(-34.185, 142.16);
+  assert.equal(mildura.covered, true);
+  assert.equal(mildura.district.district, 'Mallee');
+  assert.equal(mildura.district.today.totalFireBan, true);
+  assert.deepEqual(mildura.match, { method: 'district-boundary', state: 'vic' });
+  assert.deepEqual(mildura.sources.map((s) => s.source), ['vic-cfa']);
+  const albury = service.at(-36.08, 146.92);
+  assert.equal(albury.district.state, 'nsw');
+  assert.equal(albury.match.method, 'nearest-locality');
+  assert.equal(service.all().districts.length, 30);
+  assert.deepEqual(service.status().map((s) => s.state), ['healthy', 'healthy']);
 });
