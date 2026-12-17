@@ -278,6 +278,8 @@ export default function BuurtScreen() {
   }, [plekNu]);
 
   const gevaarGroot = !!gevaar && (isErnstig(gevaar.vandaag) || isErnstig(gevaar.morgen));
+  // Dicht bij elke start: het is een blik als je het wilt, geen vaste kaart.
+  const [gevaarOpen, setGevaarOpen] = useState(false);
 
   const gevaarDag = (naam: string, d: DagGevaar) => {
     const k = ratingKleur(d.rating);
@@ -317,7 +319,7 @@ export default function BuurtScreen() {
         <View style={styles.bovenLinks}>
           <StatusPil status={liveStatus} />
           {gevaar && !gevaarGroot ? (
-            <GevaarPil gevaar={gevaar} />
+            <GevaarPil gevaar={gevaar} open={gevaarOpen} onPress={() => setGevaarOpen((o) => !o)} />
           ) : null}
         </View>
         {!isIOS && (
@@ -331,12 +333,12 @@ export default function BuurtScreen() {
           </Drukbaar>
         )}
       </View>
-      {/* Brandgevaar: gewoon een pil naast Live; de grote kaart alleen bij
-          Extreme, Catastrophic of een Total Fire Ban (wens Chris 17-12: te
-          prominent bij "Moderate"). */}
-      {gevaar && gevaarGroot ? (
+      {/* Brandgevaar: een pil naast Live die de kaart uitklapt; uit zichzelf
+          open alleen bij Extreme, Catastrophic of een Total Fire Ban (wens
+          Chris 17-12: niet altijd in beeld, "klein naast live als drop down"). */}
+      {gevaar && (gevaarGroot || gevaarOpen) ? (
         <Drukbaar
-          style={[styles.gevaar, styles.gevaarErnstig]}
+          style={[styles.gevaar, gevaarGroot && styles.gevaarErnstig]}
           rol={gevaar.url ? 'link' : 'button'}
           label={gevaarZin(gevaar)}
           hint={gevaar.url ? `Opens ${gevaar.bron}` : undefined}
@@ -496,10 +498,11 @@ function Skelet() {
 
 /**
  * Brandgevaar van vandaag als kleine pil naast Live: "Fire danger" met het
- * gekleurde label erin. Nog niets voor vandaag uitgegeven, dan morgen.
- * Tik = de bron (CFA, RFS, ...), zoals de grote kaart.
+ * gekleurde label erin en een pijltje. Nog niets voor vandaag uitgegeven,
+ * dan morgen. Tik = de kaart met vandaag, morgen en de bron eronder open/dicht.
  */
-function GevaarPil({ gevaar }: { gevaar: Brandgevaar }) {
+function GevaarPil({ gevaar, open, onPress }: { gevaar: Brandgevaar; open: boolean; onPress: () => void }) {
+  const C = useThema();
   const styles = useStijlen(maak_styles);
   const morgen = gevaar.vandaag.rating === null && gevaar.morgen.rating !== null;
   const dag = morgen ? gevaar.morgen : gevaar.vandaag;
@@ -508,15 +511,17 @@ function GevaarPil({ gevaar }: { gevaar: Brandgevaar }) {
   return (
     <Drukbaar
       style={styles.pil}
-      rol={gevaar.url ? 'link' : 'button'}
-      label={gevaarZin(gevaar)}
-      hint={gevaar.url ? `Opens ${gevaar.bron}` : undefined}
-      onPress={() => { if (gevaar.url) Linking.openURL(gevaar.url).catch(() => {}); }}
+      rol="button"
+      label={`Fire danger ${morgen ? 'tomorrow' : 'today'}: ${ratingTekst(dag)}`}
+      hint={open ? 'Hides today and tomorrow' : 'Shows today and tomorrow'}
+      uitgeklapt={open}
+      onPress={onPress}
     >
       <Text style={styles.pilTekst}>{morgen ? 'Tomorrow' : 'Fire danger'}</Text>
       <View style={[styles.pilLabel, { backgroundColor: k.vlak }]}>
         <Text style={[styles.pilLabelTekst, { color: k.tekst }]} numberOfLines={1}>{ratingTekst(dag)}</Text>
       </View>
+      <Icoon naam={open ? 'inklappen' : 'uitklappen'} grootte={12} kleur={C.textSecondary} />
     </Drukbaar>
   );
 }
@@ -552,7 +557,7 @@ const maak_styles = (C: Palet) => StyleSheet.create({
   },
   pilStip: { width: 8, height: 8, borderRadius: 4 },
   bovenLinks: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
-  pilLabel: { paddingHorizontal: 7, paddingVertical: 1, borderRadius: 7, borderCurve: 'continuous', marginRight: -4 },
+  pilLabel: { paddingHorizontal: 7, paddingVertical: 1, borderRadius: 7, borderCurve: 'continuous' },
   pilLabelTekst: { ...T.klein, fontWeight: F.weightBold },
   // M3-icoonknop: raakvlak 48 dp, ronde drukstaat.
   zoekKnop: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', marginVertical: -8, marginRight: -8 },
