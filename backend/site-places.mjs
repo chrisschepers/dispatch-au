@@ -71,7 +71,9 @@ export function incidentRow(
   const title = esc(nice(i.title) || c.label);
   const titleHtml = article
     ? `<a href="/news/${region}/${esc(article.slug)}">${title}</a>`
-    : title;
+    : i.id && i.kind === 'incident' && !isPrivate(i) && !i.private
+      ? `<a href="/incident?id=${encodeURIComponent(i.id)}">${title}</a>`
+      : title;
   const placeHtml = place
     ? `<a href="/incidents/${region}/${esc(place.slug)}">${esc(place.name)}</a>`
     : esc(nice(i.location));
@@ -281,13 +283,14 @@ export function placePage(store, region, slug, articles) {
     nowHere.length
       ? `${nowHere.length} active in ${place.name} right now.`
       : now.length
-        ? `Nothing active in ${place.name} itself right now; ${now.length} within 15 km.`
-        : `Nothing active in or near ${place.name} right now.`
+        ? `No active reports for ${place.name}. ${now.length} within 15 km.`
+        : `No active incidents reported in or near ${place.name} right now.`
   } ${recent30.length} ${recent30.length === 1 ? 'incident' : 'incidents'} in the last 30 days.`;
   const body = `${trail.html}
 <h1 class="page">Emergencies in ${esc(place.name)}, ${esc(st.short)}</h1>
 <p class="lead">${esc(lead)}</p>
 ${updatedLine(info, st.tz)}
+<div class="actions"><a class="btn primary" href="/map/${region}">Open ${esc(st.short)} map →</a><a href="${esc(info.adviceUrl || '/sources')}">Official warnings</a></div>
 <div class="stats">
 <div class="stat"><b>${nowHere.length}</b><span>active in ${esc(place.name)}</span></div>
 <div class="stat"><b>${now.length}</b><span>active within 15 km</span></div>
@@ -301,7 +304,7 @@ ${
         .slice(0, 20)
         .map((r) => incidentRow(r, r.region, { articles, km: r.km }))
         .join('')}</div>`
-    : `<p>No active incidents within 15 km of ${esc(place.name)}. See the <a href="/map/${region}">${esc(st.short)} map</a> for everything happening in ${esc(st.name)}.</p>`
+    : `<p>No active incidents reported within 15 km of ${esc(place.name)}. See the <a href="/map/${region}">${esc(st.short)} map</a> for everything happening in ${esc(st.name)}.</p>`
 }
 <h2>Last 30 days in ${esc(place.name)}</h2>
 ${
