@@ -201,7 +201,26 @@ header.top{display:flex;align-items:center;justify-content:space-between;gap:12p
 .brand{display:flex;align-items:center;gap:10px;font-weight:800;text-decoration:none;font-size:17px;flex:none}
 .brand img{width:34px;height:34px;border-radius:9px}
 nav.main{display:flex;gap:18px;overflow-x:auto}nav.main a{text-decoration:none;color:var(--soft);font-weight:600;font-size:15px;white-space:nowrap}nav.main a:hover,nav.main a[aria-current]{color:var(--text)}
-.hero{text-align:center;padding:36px 0 18px}
+
+.finder{display:grid;grid-template-columns:1.35fr 1fr;gap:clamp(24px,6vw,80px);align-items:center;margin:32px 0}
+.finder h1{font-size:clamp(39px,6vw,68px);line-height:1;letter-spacing:-.05em;margin:0;font-weight:850}
+.finder h1 span{display:block;color:var(--red)}
+.finder p{color:var(--soft);font-size:18px;max-width:45ch}
+.finder label{display:block;font-weight:700;margin:22px 0 6px}
+.finder input{font:inherit;width:100%;padding:14px 16px;background:var(--card);border:1px solid var(--muted);color:inherit;border-radius:12px}
+#town-status{font-size:14px;color:var(--soft);margin-top:5px}
+#town-list a,.finder aside a,.topics a{display:flex;align-items:center;justify-content:space-between;text-decoration:none;padding:11px 0;border-bottom:1px solid var(--line);font-weight:600;gap:10px}
+.finder aside{border:1px solid var(--line);background:var(--card);padding:24px;border-radius:22px}
+.finder aside h2{margin:0 0 12px;font-size:21px}
+.finder aside b{font-variant-numeric:tabular-nums}
+.finder aside small{display:block;color:var(--soft);margin-top:15px}
+.actions{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:18px;font-weight:600}
+.actions .primary{background:#bf3025;color:#fff;border:0}
+.topics{display:grid;grid-template-columns:1fr 1fr;column-gap:34px}
+.topics span{color:var(--red)}
+a:hover{text-decoration:underline!important}
+@media(max-width:740px){.finder,.topics{grid-template-columns:1fr}.finder{margin:18px 0}.finder aside{padding:18px}.finder p{font-size:16px}}
+
 .hero h1{font-size:clamp(38px,7vw,68px);line-height:1.02;letter-spacing:-.04em;font-weight:900;margin:0 0 16px}
 .hero h1 span,.red{color:var(--red)}
 .hero p{font-size:clamp(17px,2.4vw,20px);color:var(--soft);max-width:640px;margin:0 auto 26px}

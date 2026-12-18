@@ -70,3 +70,19 @@ await test('Responding with zero resources does not imply no response', () => {
     assert.equal(store.db.prepare('select resources from history_events where id=? order by at limit 1').get(row.id).resources,0);
   } finally {store.close();}
 });
+await test('all guides are rendered with canonical pages and are in the sitemap',async()=>{
+  const {renderSite}=await import('../site.mjs');
+  const {guides}=await import('../guides.mjs');
+  const {Articles}=await import('../articles.mjs');
+  const store=new IncidentStore();
+  try {
+    const articles=new Articles(store.db);
+    const xml=renderSite('/sitemaps/pages.xml',store,articles).body;
+    for(const path of guides.keys()) {
+      assert.ok(xml.includes(path));
+      const result=renderSite(path,store,articles);
+      assert.equal(result.status,200);
+      assert.ok(result.body.includes('rel="canonical"'));
+    }
+  } finally {store.close();}
+});
