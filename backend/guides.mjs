@@ -15,9 +15,9 @@ export function guidePage(store,path) {
   const regions=road ? ['vic'] : regionsLive(STATES);
   const fire=path==='/fires-near-me' || path==='/bushfires-near-me';
   const reports = fire && store.history ? store.db.prepare(`SELECT id,title,region,location,last_seen FROM history INDEXED BY history_listed
-    WHERE listed=1 AND private=0 AND category='fire' AND kind='incident'
+    WHERE listed=1 AND region IN (${regions.map(() => '?').join(',')}) AND private=0 AND category='fire' AND kind='incident'
     AND (?=0 OR lower(title) LIKE '%bush%' OR lower(title) LIKE '%grass%' OR lower(title) LIKE '%vegetation%')
-    ORDER BY last_seen DESC LIMIT 10`).all(path==='/bushfires-near-me'?1:0) : [];
+    ORDER BY last_seen DESC LIMIT 10`).all(...regions, path==='/bushfires-near-me'?1:0) : [];
   return page({path,title,description:intro,credits:credits(store,regions),
     body:`<h1 class="page">${esc(title)}</h1><p class="lead">${esc(intro)}</p>
     <p>${esc(detail)}</p>

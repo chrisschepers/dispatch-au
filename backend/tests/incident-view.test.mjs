@@ -86,3 +86,19 @@ await test('all guides are rendered with canonical pages and are in the sitemap'
     }
   } finally {store.close();}
 });
+
+await test('fire guides only list reports from supported web regions', async () => {
+  const {guidePage}=await import('../guides.mjs');
+  const store=new IncidentStore();
+  try {
+    for (const region of ['nsw','wa']) {
+      store.ingest(region,{fetchedAt:new Date().toISOString(),warnings:[],stale:false,
+        incidents:[{id:region+':incident:example',sourceFeed:region,title:'Bush Fire',category:'fire',point:[-28.95,152.5],location:'Ewingar',kind:'incident'}]});
+    }
+    for (const path of ['/fires-near-me','/bushfires-near-me']) {
+      const html=guidePage(store,path);
+      assert.match(html,/nsw%3Aincident%3Aexample/);
+      assert.doesNotMatch(html,/wa%3Aincident%3Aexample/);
+    }
+  } finally {store.close();}
+});
