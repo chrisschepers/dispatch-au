@@ -34,6 +34,28 @@ export interface Bewaard {
   gecontroleerd: number;
 }
 
+/**
+ * Should the Premium screen open by itself (once after the introduction, once
+ * after a subscription ended)?
+ *
+ * 'wacht' = not known yet, 'toon' = open it, 'niet' = not this session.
+ *
+ * Only with a product that really loaded. `productGeladen` also turns true
+ * when the store did not answer or the product was not found; opening the
+ * screen then put a store error ("cannot be reached right now") in front of
+ * someone who had only just opened the app. Apple rejected 1.5.1 (33) on
+ * 20-12-2026 with "we saw an error screen after we launched the app".
+ * Without a product the screen stays away and the question comes back at the
+ * next launch.
+ */
+export function aanbodBesluit(s: {
+  vereist: boolean; premium: boolean; toegang: Toegang; productGeladen: boolean; heeftProduct: boolean;
+}): 'wacht' | 'toon' | 'niet' {
+  if (!s.vereist || s.premium) return 'niet';
+  if (s.toegang === 'onbekend' || !s.productGeladen) return 'wacht';
+  return s.heeftProduct ? 'toon' : 'niet';
+}
+
 /** Store unreachable: does the last saved status still count? */
 export function bewaardGeldig(b: Bewaard | null, nu: number): boolean {
   return !!b && b.actief && nu - b.gecontroleerd < OFFLINE_GELDIG_MS;
