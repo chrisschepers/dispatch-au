@@ -110,3 +110,21 @@ test('following an incident: no doubles, a full list says so, and free follows n
   assert.equal(effectief(inst, true).gevolgd.length, 2);
   assert.deepEqual(effectief(inst, false).gevolgd, []);
 });
+
+test('Premium screen opens by itself only with a product that really loaded', async () => {
+  const { aanbodBesluit } = await import('../src/abonnementRegels.ts');
+  const basis = { vereist: true, premium: false, toegang: 'geen', productGeladen: true, heeftProduct: true };
+  assert.equal(aanbodBesluit(basis), 'toon');
+  // Store did not answer or the product was not found (Apple review 20-12-2026):
+  // no screen with a store error right after launch.
+  assert.equal(aanbodBesluit({ ...basis, heeftProduct: false }), 'niet');
+  // Still loading: wait, do not decide yet.
+  assert.equal(aanbodBesluit({ ...basis, productGeladen: false, heeftProduct: false }), 'wacht');
+  assert.equal(aanbodBesluit({ ...basis, toegang: 'onbekend' }), 'wacht');
+  // Premium, or a build without a store: never.
+  assert.equal(aanbodBesluit({ ...basis, premium: true }), 'niet');
+  assert.equal(aanbodBesluit({ ...basis, vereist: false }), 'niet');
+  const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
+  assert.match(app, /aanbodBesluit\(\{/);
+  assert.match(app, /heeftProduct: abonnement\.product != null/);
+});

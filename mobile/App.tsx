@@ -23,6 +23,7 @@ import { startMeting } from './src/meting';
 import IntroScreen from './src/screens/IntroScreen';
 import { PremiumPoort, usePremium } from './src/premiumPoort';
 import { AbonnementProvider, useAbonnement } from './src/abonnement';
+import { aanbodBesluit } from './src/abonnementRegels';
 import { navRef, luisterNaarMeldingTikken } from './src/meldingOpenen';
 import { telOpening } from './src/recensie';
 import { TussendoorKlaarzetten } from './src/tussendoor';
@@ -145,8 +146,18 @@ function PremiumAanbod() {
   const { vraag, meldAanbodBeslist } = usePremium();
   const gedaan = useRef(false);
   useEffect(() => {
-    if (gedaan.current || !abonnement.vereist || abonnement.premium) return;
-    if (abonnement.toegang === 'onbekend' || !abonnement.productGeladen) return;
+    if (gedaan.current) return;
+    const besluit = aanbodBesluit({
+      vereist: abonnement.vereist, premium: abonnement.premium, toegang: abonnement.toegang,
+      productGeladen: abonnement.productGeladen, heeftProduct: abonnement.product != null,
+    });
+    if (besluit === 'wacht') return;
+    if (besluit === 'niet') {
+      // Geen product (winkel hapert): het scherm blijft weg, zonder het als
+      // getoond te onthouden. Bij de volgende start komt de vraag opnieuw.
+      if (abonnement.vereist && !abonnement.premium) { gedaan.current = true; meldAanbodBeslist(); }
+      return;
+    }
     gedaan.current = true;
     const soort = abonnement.wasActief ? 'verlopen' : 'intro';
     AsyncStorage.getItem(AANBOD_KEY).then((v) => {
@@ -157,7 +168,7 @@ function PremiumAanbod() {
       // Het scherm staat er nu, of het komt niet: de reclame mag verder.
       meldAanbodBeslist();
     }).catch(() => meldAanbodBeslist());
-  }, [abonnement.vereist, abonnement.premium, abonnement.toegang, abonnement.productGeladen, abonnement.wasActief, vraag, meldAanbodBeslist]);
+  }, [abonnement.vereist, abonnement.premium, abonnement.toegang, abonnement.productGeladen, abonnement.product, abonnement.wasActief, vraag, meldAanbodBeslist]);
   // Laadt het product niet (geen netwerk, winkel hapert), dan komt het
   // scherm ook niet uit zichzelf: na acht seconden mag de reclame verder.
   useEffect(() => {
