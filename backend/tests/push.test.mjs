@@ -129,6 +129,18 @@ void test('outside the radius, switched-off service or old incident: no alert', 
   );
 });
 
+void test('warnings from a service that is off arrive only when asked for', () => {
+  const at = (filter) => ({
+    lat: -37.3,
+    lon: 144.95,
+    filter: { radiusKm: 100, services: ['Rescue'], notificationsEnabled: true, ...filter },
+  });
+  const warning = row({ level: 'Advice' });
+  assert.equal(fits(at({}), warning), false);
+  assert.equal(fits(at({ warningsAllServices: true }), warning), true);
+  assert.equal(fits(at({ warningsAllServices: true }), row({ level: null })), false);
+});
+
 void test('Emergency Warnings anywhere reach devices with alerts off', () => {
   const d = {
     lat: -33.8,

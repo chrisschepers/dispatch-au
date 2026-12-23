@@ -24,6 +24,12 @@ export interface Instellingen {
   /** Welke diensten je gepusht krijgt (Instellingen). */
   disciplines: string[];
   /**
+   * Ook officiële waarschuwingen van diensten die onder `disciplines` uit
+   * staan (23-12): wie alleen branden wil, hoort een overstroming nog wel.
+   * Standaard uit, zodat bestaande keuzes blijven zoals ze waren.
+   */
+  waarschuwingenAltijd: boolean;
+  /**
    * Welke diensten je in het overzicht ziet (de chips boven de lijst). Staat
    * LOS van je meldingen: even kijken wat de brandweer doet mag je pushes
    * niet omzetten (wens Chris 16-08, zelfde les als 1.4.6 in de grote app).
@@ -93,6 +99,7 @@ const STANDAARD: Instellingen = {
   straalKm: 20,
   straalPerDienst: {},
   disciplines: ['Fire', 'Ambulance', 'Rescue', 'Storm', 'Hazmat', 'Other'],
+  waarschuwingenAltijd: false,
   lijstDiensten: ['Fire', 'Ambulance', 'Rescue', 'Storm', 'Hazmat', 'Other'],
   geluid: 'zacht',
   geluidPerDienst: {},

@@ -38,6 +38,7 @@ import NieuwsScreen from './screens/NieuwsScreen';
 import KaartScreen from './screens/KaartScreen';
 import ZoekScreen from './screens/ZoekScreen';
 import InstellingenScreen from './screens/InstellingenScreen';
+import VoorstelScreen from './screens/VoorstelScreen';
 import DetailScreen from './screens/DetailScreen';
 import GroepScreen from './screens/GroepScreen';
 import KaartFiltersScreen from './screens/KaartFiltersScreen';
@@ -66,6 +67,8 @@ export type StapelParams = {
   Kaart: { lat?: number; lon?: number; id?: string; t?: number; overzicht?: number; /** Hoe ver uitgezoomd bij `id`. */ delta?: number } | undefined;
   Zoeken: undefined;
   Instellingen: undefined;
+  /** Suggested settings (23-12), VoorstelScreen. */
+  Voorstel: undefined;
   /** vanAlert: opened by tapping an alert (meldingOpenen.ts); then no ad under it. */
   Detail: { melding: Melding; vanAlert?: boolean };
   Groep: { leden: Melding[] };
@@ -299,6 +302,7 @@ function InstellingenStapel() {
   return (
     <Stapel.Navigator screenOptions={kop}>
       <Stapel.Screen name="Instellingen" component={InstellingenScreen} options={{ title: 'Settings', ...groteTitel }} />
+      <Stapel.Screen name="Voorstel" component={VoorstelScreen} options={{ title: 'Suggested settings' }} />
     </Stapel.Navigator>
   );
 }
