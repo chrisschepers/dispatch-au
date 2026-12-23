@@ -43,6 +43,8 @@ import GroepScreen from './screens/GroepScreen';
 import KaartFiltersScreen from './screens/KaartFiltersScreen';
 import KaartLagenScreen from './screens/KaartLagenScreen';
 import VliegtuigScreen from './screens/VliegtuigScreen';
+import BrandScreen from './screens/BrandScreen';
+import { BRAND_BLAD } from './brandBlad';
 import VaartuigScreen from './screens/VaartuigScreen';
 
 /**
@@ -73,6 +75,8 @@ export type StapelParams = {
     | { vliegtuig: Vliegtuig; toestel?: undefined; vlucht?: undefined; spoor?: undefined }
     | { toestel: Toestel; vliegtuig?: undefined; vlucht?: string | null; spoor?: SpoorPunt[] };
   Vaartuig: { vaartuig: Vaartuig };
+  /** Een brand aangetikt op de kaart: een blad, de kaart blijft staan (BrandScreen). */
+  Brand: { melding: Melding };
 };
 
 export type TabParams = {
@@ -192,6 +196,8 @@ const ritBlad: NativeStackNavigationOptions = { sheetAllowedDetents: [0.6, 1] };
  */
 const kaartRitBlad: NativeStackNavigationOptions = { ...ritBlad, sheetLargestUndimmedDetentIndex: 0 };
 
+const brandBlad: NativeStackNavigationOptions = { sheetAllowedDetents: [BRAND_BLAD, 0.85], sheetLargestUndimmedDetentIndex: 0 };
+
 function useKop(): NativeStackNavigationOptions {
   const C = useThema();
   const minderBeweging = useMinderBeweging();
@@ -261,6 +267,7 @@ function KaartStapel() {
         options={({ route }) => ({ ...blad, ...(route.params?.vliegtuig ? kaartRitBlad : ritBlad) })}
       />
       <Stapel.Screen name="Vaartuig" component={VaartuigScreen} options={{ ...blad, ...kaartRitBlad }} />
+      <Stapel.Screen name="Brand" component={BrandScreen} options={{ ...blad, ...brandBlad }} />
     </Stapel.Navigator>
   );
 }

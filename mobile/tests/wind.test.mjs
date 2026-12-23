@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseWind, windNu, windTitel, windRegel, streek, naar, benedenwinds, beeldOm } from '../src/windData.ts';
+import { parseWind, windNu, windTitel, windRegel, streek, naar, benedenwinds, beeldOm, vlakUitleg } from '../src/windData.ts';
 
 const T0 = Date.parse('2026-12-23T08:00:00Z');
 const wind = (hours) => parseWind({ start: '2026-12-23T08:00:00Z', hours });
@@ -40,14 +40,22 @@ void test('downwind: the area lies where the wind blows to, short and broad', ()
   assert.ok(Math.abs(s.zuid + 7) < 0.05 && Math.abs(s.noord - 2) < 0.05, JSON.stringify(s));
 });
 
-void test('downwind: starts at the published area; none in light wind or with a huge area', () => {
+void test('downwind: starts at the published area; none with a huge area', () => {
   const vak = (g) => ({ type: 'Polygon', coordinates: [[[LON - g, LAT - g], [LON + g, LAT - g], [LON + g, LAT + g], [LON - g, LAT + g], [LON - g, LAT - g]]] });
   const v = benedenwinds(LAT, LON, { van: 270, kmh: 20 }, vak(0.05), true);
   const r = uiterste(v);
   assert.ok(Math.abs(r.noord - 0.05 * 111.2 - 3 * Math.sin((35 * Math.PI) / 180)) < 0.05);
   assert.ok(r.oost > 0.05 * 83 + 2.9);
-  assert.equal(benedenwinds(LAT, LON, { van: 270, kmh: 9 }, null, false), null);
   assert.equal(benedenwinds(LAT, LON, { van: 270, kmh: 40 }, vak(0.3), true), null);
   const b = beeldOm(v);
   assert.ok(v.every((p) => Math.abs(p.latitude - b.latitude) < b.latitudeDelta / 2 && Math.abs(p.longitude - b.longitude) < b.longitudeDelta / 2));
+});
+
+void test('downwind: light wind goes all the way around; stronger wind reaches further', () => {
+  const r = uiterste(benedenwinds(LAT, LON, { van: 270, kmh: 6 }, null, false));
+  for (const x of [r.oost, -r.west, r.noord, -r.zuid]) assert.ok(Math.abs(x - 2.5) < 0.05, JSON.stringify(r));
+  const oost = (kmh) => uiterste(benedenwinds(LAT, LON, { van: 270, kmh }, null, false)).oost;
+  assert.ok(oost(20) < oost(35) && oost(35) < oost(60));
+  assert.match(vlakUitleg({ van: 270, kmh: 6 }), /all the way around/);
+  assert.match(vlakUitleg({ van: 270, kmh: 20 }), /downwind/);
 });
