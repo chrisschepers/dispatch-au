@@ -323,6 +323,24 @@ function KaartMetMeldingen() {
     wachtBeeld.current = null;
     mapRef.current?.animateToRegion(naar, ms);
   }, [kaartKlaar, kaartWeg]);
+  // Android tekent de kaart na Detail pas opnieuw als hij beweegt: een gewist
+  // windvlak bleef zichtbaar tot je de kaart verschoof (23-12). Een zetje van
+  // ongeveer een meter is genoeg, en niet te zien.
+  const zetje = React.useCallback(() => {
+    if (isIOS || !klaarRef.current) return;
+    const kaart = mapRef.current;
+    void kaart?.getCamera().then((c) => {
+      kaart.setCamera({ center: { latitude: c.center.latitude + 0.00001, longitude: c.center.longitude } });
+    }).catch(() => {});
+  }, []);
+  const vorigeBoven = useRef(boven);
+  useEffect(() => {
+    const vorige = vorigeBoven.current;
+    vorigeBoven.current = boven;
+    if (vorige !== 'Detail' || boven === 'Detail') return;
+    const t = setTimeout(zetje, 500);
+    return () => clearTimeout(t);
+  }, [boven, zetje]);
   /** De hele feed (alles wat loopt plus het venster); het filter komt hieronder. */
   const [alle, setAlle] = useState<Melding[]>([]);
   const [laden, setLaden] = useState(true);
