@@ -148,6 +148,9 @@ const titelCase = (s: string) =>
   s === s.toUpperCase() ? s.toLowerCase().replace(/\b([a-z])/g, (x) => x.toUpperCase()) : s;
 
 /** Kleur per oorzaak: geen kleur van een dienst, wel herkenbaar. */
+/** Tot zo veel lengtegraden in beeld (± 250 km) krijgen de wegen hun icoon. */
+export const WEG_ICOON_DELTA = 2.5;
+
 export const WEG_KLEUR: Record<WegOorzaak, string> = {
   fire: '#C2410C',
   flood: '#0369A1',

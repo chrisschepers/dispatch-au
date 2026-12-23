@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { vlakken, heeftVlak, binnenGebied, omvang, middenVan, vlakKleur, kaartVlakken, binnenTekst } from '../src/gebied.ts';
+import { vlakken, heeftVlak, binnenGebied, omvang, middenVan, vlakKleur, kaartVlakken, binnenTekst, deltaOm } from '../src/gebied.ts';
 
 // The Mapoon warning from the Queensland feed of 19-11-2026: only an area, no pin.
 const mapoon = { type: 'Polygon', coordinates: [[
@@ -55,4 +55,12 @@ test('a very detailed outline is thinned out, and stays closed', () => {
 test('says which kind of area you are in', () => {
   assert.equal(binnenTekst(2), 'You are inside this Watch and Act area');
   assert.equal(binnenTekst(3), 'You are inside this Emergency Warning area');
+});
+
+void test('the map zooms out far enough for the whole area', () => {
+  const vak = (g) => ({ type: 'Polygon', coordinates: [[[147 - g, -41 - g], [147 + g, -41 - g], [147 + g, -41 + g], [147 - g, -41 + g], [147 - g, -41 - g]]] });
+  assert.ok(Math.abs(deltaOm(vak(0.1), -41, 147) - 0.24) < 1e-9);
+  assert.equal(deltaOm(vak(0.001), -41, 147), 0.03);
+  assert.equal(deltaOm(vak(9), -41, 147), 8);
+  assert.equal(deltaOm({ type: 'Point', coordinates: [147, -41] }, -41, 147), null);
 });

@@ -25,7 +25,7 @@ import { misschienTussendoor } from '../tussendoor';
 import { LookAround } from '../../modules/look-around';
 import { useInstellingen } from '../instellingen';
 import { bepaalPlekSnel } from '../locatie';
-import { binnenGebied, binnenTekst, heeftVlak } from '../gebied';
+import { binnenGebied, binnenTekst, deltaOm, heeftVlak } from '../gebied';
 import { niveauVan } from '../kaartFilter';
 import { Reclame } from '../components/Reclame';
 import { reclameOnderMelding } from '../reclameRegels';
@@ -497,8 +497,9 @@ export default function DetailScreen() {
             naarKaart.current = true;
             navigation.navigate('KaartTab', {
               screen: 'Kaart',
-              // Bij een vlak onder de wind ver genoeg uitzoomen om het te zien.
-              params: { lat, lon, id: melding.id, t: Date.now(), delta: premium && windVlak ? beeldOm(windVlak).latitudeDelta * 1.5 : undefined },
+              // Ver genoeg uitzoomen om het gebied, of het vlak onder de wind, te
+              // zien; anders is de hele kaart één kleur (23-12).
+              params: { lat, lon, id: melding.id, t: Date.now(), delta: premium && windVlak ? beeldOm(windVlak).latitudeDelta * 1.5 : deltaOm(melding.geometry, lat, lon) ?? undefined },
               pop: true,
             });
           }}

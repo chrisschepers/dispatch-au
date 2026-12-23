@@ -324,8 +324,8 @@ export function SchermVergrendel() {
           tijd="now"
         />
         <Push
-          titel="Road crash rescue in Wallan"
-          tekst="Hume Fwy · Responding · 4.8 km"
+          titel="Flood warning in Wallan"
+          tekst="Merri Creek · Advice · 4.8 km"
           tijd="7 min"
         />
       </View>
