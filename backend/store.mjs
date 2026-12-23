@@ -469,6 +469,11 @@ export class IncidentStore {
         lastSeen: record.last_seen,
         listed: !!record.listed,
       };
+      // A start after we first saw it is a typing error at the source
+      // (QLDTraffic, a crash "on 30 December" listed on the 22nd): it would
+      // lead every list for a week. The hour is room for clock differences.
+      if (Date.parse(row.created) > Date.parse(record.first_seen) + 3600000)
+        row.created = record.first_seen;
       if (row.kind === 'warning') {
         if (row.listed) warnings.push(row);
       } else incidents.push(row);

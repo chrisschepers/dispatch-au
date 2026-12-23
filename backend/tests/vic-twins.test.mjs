@@ -113,3 +113,14 @@ void test('Victoria: separate calls are never merged', () => {
   assert.equal(s.withoutTwins('vic', stale), stale);
   s.close();
 });
+
+void test('a start date in the future becomes the moment it was first seen', () => {
+  const s = new IncidentStore(':memory:');
+  const at = '2026-11-22T03:10:00.000Z';
+  round(s, snap([row(1, { created: '2026-11-29T03:08:00.000Z' }), row(9, { location: 'Other Rd, Bright', created: '2026-11-22T03:08:00.000Z' })], at));
+  const feed = s.feed('vic', 24, Date.parse(at));
+  const created = Object.fromEntries(feed.incidents.map((i) => [i.sourceId, i.created]));
+  s.close();
+  assert.ok(Object.values(created).every((c) => Date.parse(c) <= Date.parse(at)), JSON.stringify(created));
+  assert.ok(Object.values(created).includes('2026-11-22T03:08:00.000Z'));
+});

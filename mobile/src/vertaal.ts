@@ -5,17 +5,17 @@
  */
 import type { Melding } from './api';
 import { C } from './theme';
-import { isAfgelopen } from './kaartFilter';
+import { isAfgelopen, niveauVan } from './kaartFilter';
 
 /**
  * Australian Warning System levels, highest first. The feed publishes them as
  * "Emergency Warning", "Watch and Act" and "Advice".
  */
 export function urgentieTekst(priority: string): string | null {
-  const p = (priority || '').toLowerCase();
-  if (p.includes('emergency')) return 'Emergency Warning: act now';
-  if (p.includes('watch')) return 'Watch and Act: conditions are changing';
-  if (p.includes('advice')) return 'Advice: stay informed';
+  const niveau = niveauVan({ priority });
+  if (niveau === 3) return 'Emergency Warning: act now';
+  if (niveau === 2) return 'Watch and Act: conditions are changing';
+  if (niveau === 1) return 'Advice: stay informed';
   // No warning level: show the agency's status ("Responding", "Under control").
   const status = (priority || '').trim();
   return status ? status.charAt(0).toUpperCase() + status.slice(1) : null;
@@ -46,11 +46,7 @@ export interface VertaaldeMelding {
 
 /** The warning level, if the agency issued one for this incident. */
 export function opschalingLabel(m: Melding): string | null {
-  const lvl = (m.level ?? m.priority ?? '').toLowerCase();
-  if (lvl.includes('emergency')) return 'Emergency Warning';
-  if (lvl.includes('watch')) return 'Watch and Act';
-  if (lvl.includes('advice')) return 'Advice';
-  return null;
+  return [null, 'Advice', 'Watch and Act', 'Emergency Warning'][niveauVan(m)] ?? null;
 }
 
 /** Kept for compatibility with screens that test for a helicopter. */

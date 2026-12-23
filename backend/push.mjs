@@ -183,10 +183,14 @@ function fitsAt(device, row, place, { upgrade = false } = {}) {
   const rank = levelRank(row.level);
   if (!f.notificationsEnabled) return false;
   const service = serviceOf(row);
+  // A service that is switched off still lets its official warnings through
+  // when the device asked for that (23-12-2026): whoever only wants fires
+  // should not miss a flood warning.
   if (
     Array.isArray(f.services) &&
     f.services.length &&
-    !f.services.includes(service)
+    !f.services.includes(service) &&
+    !(f.warningsAllServices === true && rank >= 1)
   )
     return false;
   if (f.warningsOnly && rank === 0) return false;
@@ -578,6 +582,8 @@ const DEFAULT_FILTER = {
   radiusPerService: {},
   services: [],
   warningsOnly: false,
+  // Official warnings also from services that are not in `services`.
+  warningsAllServices: false,
   emergencyWarningsAnywhere: false,
   sound: 'zacht',
   notificationsEnabled: false,
@@ -748,6 +754,7 @@ export class PushService {
         .slice(0, 10);
     for (const k of [
       'warningsOnly',
+      'warningsAllServices',
       'emergencyWarningsAnywhere',
       'notificationsEnabled',
       'critical',

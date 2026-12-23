@@ -49,6 +49,7 @@ import { haalFeed } from '../api';
 import { tikSchakel } from '../trilling';
 import { useInhoudMaat } from '../inhoudMaat';
 import { leesbaar } from '../kleur';
+import { actiefVoorstel, voorstelVan } from '../voorstel';
 
 const SITE = 'https://emergenciesnearme.online';
 const CONTACT = {
@@ -108,6 +109,7 @@ export default function InstellingenScreen() {
     wissel(v);
   };
   const extraPlekken = geldigePlekken(inst.extraPlekken);
+  const voorstel = actiefVoorstel(inst, premium);
   // Bronnen die de backend erbij heeft gezet (verkeer, Western Australia): uit
   // de feed, zodat de lijst altijd klopt met wat de app toont.
   const [extra, setExtra] = useState<ReturnType<typeof extraBronnen>>([]);
@@ -394,6 +396,17 @@ export default function InstellingenScreen() {
                 : 'The app keeps working, you just get no alerts'}
               schakelaar={{ aan: inst.notificaties, wissel: toggleNotificaties }}
             />
+            {/* Voorgestelde instellingen (23-12): eerst dit, daarna pas de
+                losse schakelaars. Voor iedereen, ook zonder Premium. */}
+            <Rij
+              icoon="voorstel" tegelKleur={systeemKleur('systemBlue')} scheiding
+              titel="Suggested settings"
+              sub={voorstel
+                ? `${voorstelVan(voorstel).titel}, within ${straalTekst(inst.straalKm)}`
+                : inst.notificaties ? 'You have your own settings' : 'Pick what you want to hear, with a distance that fits your area'}
+              onPress={() => navigation.navigate('Voorstel')}
+              rechts={<Icoon naam="chevron" grootte={20} kleur={C.textMuted} gewicht="semibold" />}
+            />
             {inst.notificaties && (
               <>
                 {/* Heette "Alleen grote incidenten", maar filtert op spoed:
@@ -580,11 +593,21 @@ export default function InstellingenScreen() {
                   key={d.key}
                   icoon={{ dienst: d }} tegelKleur={d.kleur} scheiding={i > 0}
                   titel={d.label}
-                  sub={aan ? (km >= LANDELIJK_KM ? 'Anywhere in Australia' : `Within ${km} km`) : 'Off'}
+                  sub={aan ? (km >= LANDELIJK_KM ? 'Anywhere in Australia' : `Within ${km} km`) : inst.waarschuwingenAltijd ? 'Official warnings only' : 'Off'}
                   schakelaar={{ aan, wissel: () => toggleDienst(d.key) }}
                 />
               );
             })}
+            {/* Wie een dienst uitzet, zet ook zijn officiële waarschuwingen
+                uit. Alleen in beeld als dat zo is (23-12). */}
+            {premium && inst.disciplines.length < DIENSTEN.length && (
+              <Rij
+                icoon="noodwaarschuwing" tegelKleur={systeemKleur('systemOrange')} scheiding
+                titel="Official warnings from every service"
+                sub="Also from the services you switched off above"
+                schakelaar={{ aan: inst.waarschuwingenAltijd, wissel: (v) => zet('waarschuwingenAltijd', v) }}
+              />
+            )}
             {/* Alleen als de backend een verkeersbron aan heeft: anders is
                 dit een schakelaar zonder iets erachter. */}
             {heeftVerkeer && (

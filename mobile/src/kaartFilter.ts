@@ -54,10 +54,14 @@ export function isAfgelopen(m: Pick<FilterMelding, 'listed' | 'status'>): boolea
 
 /** 3 = Emergency Warning, 2 = Watch and Act, 1 = Advice, 0 = geen niveau. */
 export function niveauVan(m: Pick<FilterMelding, 'level' | 'priority'>): number {
-  const t = `${m.level ?? ''} ${m.priority ?? ''}`.toLowerCase();
-  if (t.includes('emergency')) return 3;
-  if (t.includes('watch')) return 2;
-  if (t.includes('advice')) return 1;
+  // De status is vrije tekst: "Attending: Emergency services" bij een botsing
+  // in New South Wales is geen Emergency Warning (fout tot 23-12). Daarom telt
+  // daar alleen het niveau zoals de diensten het schrijven.
+  const niveau = (m.level ?? '').toLowerCase();
+  const t = (m.priority ?? '').toLowerCase();
+  if (niveau.includes('emergency') || /\bemergency warning\b|^\s*emergency\s*$/.test(t)) return 3;
+  if (niveau.includes('watch') || /\bwatch (?:and|&) act\b/.test(t)) return 2;
+  if (niveau.includes('advice') || /^\s*advice\b/.test(t)) return 1;
   return 0;
 }
 

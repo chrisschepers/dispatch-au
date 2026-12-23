@@ -24,11 +24,15 @@ import { haalBrandgevaar } from '../api';
 import { IOS_KRITIEK_IN_BUILD, maakKritiekKanaal, vraagKritiekToestemming } from '../noodalarm';
 import { INTRO, IntroSchil } from '../components/intro/IntroSchil';
 import { SchermKaart, SchermLijst, SchermStraal, SchermVergrendel } from '../components/intro/Schermpjes';
+import { usePassend } from '../components/usePassend';
 import { PlaatsZoeker } from '../components/PlaatsZoeker';
 import { Schakelaar } from '../components/Schakelaar';
 import { F } from '../theme';
 
 interface Props { klaar: () => void }
+
+/** De afstand waarmee iedereen begint (instellingen.tsx). */
+const STANDAARD_KM = 20;
 
 type Soort = 'welkom' | 'locatie' | 'meldingen' | 'klaar';
 
@@ -83,6 +87,19 @@ export default function IntroScreen({ klaar }: Props) {
     aangeboden.current = true;
     zet('brandgevaarMelding', true);
   }, [soort, gevaarHier, inst.notificaties, zet]);
+
+  // De afstand die bij de drukte van deze plek past (voorstel.ts): buiten de
+  // steden komt er binnen 20 km bijna nooit een waarschuwing. Ook dit alleen
+  // met de schakelaar in beeld, en nooit over een eigen keuze heen.
+  const passend = usePassend(inst, soort === 'meldingen' || soort === 'klaar');
+  const ruimer = passend.soort === 'klaar' && passend.passend.waarschuwingen.km > STANDAARD_KM
+    ? passend.passend.waarschuwingen.km : null;
+  const straalAangeboden = useRef(false);
+  useEffect(() => {
+    if (soort !== 'klaar' || ruimer === null || !inst.notificaties || straalAangeboden.current) return;
+    straalAangeboden.current = true;
+    if (inst.straalKm === STANDAARD_KM) zet('straalKm', ruimer);
+  }, [soort, ruimer, inst.notificaties, inst.straalKm, zet]);
 
   async function verder() {
     if (soort === 'locatie' && !kiesPlaats) {
@@ -188,6 +205,14 @@ export default function IntroScreen({ klaar }: Props) {
         <View style={styles.blok}>
           {inst.notificaties ? (
             <View style={[styles.vlak, styles.keuzes]}>
+              {ruimer !== null ? (
+                <Keuze
+                  titel={`Look up to ${ruimer} km around you`}
+                  uitleg={`It is quieter here, so ${STANDAARD_KM} km would miss a lot`}
+                  aan={inst.straalKm === ruimer}
+                  wissel={(v) => zet('straalKm', v ? ruimer : STANDAARD_KM)}
+                />
+              ) : null}
               {gevaarHier ? (
                 <Keuze
                   titel="Fire danger for tomorrow"

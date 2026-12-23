@@ -98,6 +98,7 @@ function filterVelden(inst: Instellingen) {
     airTankers: e.blusvliegtuigen,
     roadCrashes: e.verkeersongevallen,
     fireDanger: e.brandgevaarMelding,
+    warningsAllServices: e.waarschuwingenAltijd === true,
     ...kritiekVelden(e.noodalarm === true && e.notificaties, Platform.OS, iosKritiekNu),
     places: e.extraPlekken.map((p) => ({ name: p.naam, lat: p.lat, lon: p.lon })),
     follows: (e.gevolgd ?? []).map((g) => g.id),

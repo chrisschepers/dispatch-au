@@ -28,6 +28,10 @@ test('warning levels from level or status', () => {
   assert.equal(niveauVan({ level: 'Watch and Act' }), 2);
   assert.equal(niveauVan({ priority: 'Advice · Under control' }), 1);
   assert.equal(niveauVan({ level: null, priority: 'Responding' }), 0);
+  assert.equal(niveauVan({ priority: 'Emergency Warning' }), 3);
+  assert.equal(niveauVan({ priority: 'Watch and Act · Out of control' }), 2);
+  // A crash in New South Wales, not a warning.
+  assert.equal(niveauVan({ level: null, priority: 'Attending: Emergency services, Tow Truck' }), 0);
 });
 
 test('active now: everything still going, nothing that ended (the Caroline Springs case)', () => {

@@ -17,7 +17,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { haalMeldingenPerVenster, haalBrandgevaar, type Melding } from '../api';
+import { haalFeed, haalMeldingenPerVenster, haalBrandgevaar, type Melding } from '../api';
 import { GevolgdBlok } from '../components/GevolgdBlok';
 import { ratingKleur, ratingTekst, isErnstig, gevaarZin, type Brandgevaar, type DagGevaar } from '../brandgevaar';
 import { periodeVan } from '../vertaal';
@@ -31,6 +31,7 @@ import { binnenGebied, binnenTekst, vlakKleur } from '../gebied';
 import { usePremium } from '../premiumPoort';
 import { geldigePlekken, type Plek } from '../premium';
 import { niveauVan, isAfgelopen } from '../kaartFilter';
+import { eersteAfstand } from '../voorstel';
 import { T, F, isIOS, type Palet } from '../theme';
 import { useThema, useStijlen, useKaartStijl } from '../thema';
 import { DIENSTEN, wisselDienst, straalVoor, straalTekst, LANDELIJK_KM } from '../diensten';
@@ -426,7 +427,7 @@ export default function BuurtScreen() {
       </Text>
 
       {dag.length > 0 && !fout && (
-        <Text style={styles.subkop}>Last 24 h in this list · {dag.length} reports · {dag.filter(r => r.m.discipline === 'Fire').length} fire-related</Text>
+        <Text style={styles.subkop}>Last 24 h in this list · {dag.length} {dag.length === 1 ? 'report' : 'reports'} · {dag.filter(r => r.m.discipline === 'Fire').length} fire-related</Text>
       )}
       {/* Vijf diensten passen niet meer naast elkaar op een telefoon, dus
           schuifbaar in plaats van afgekapt of over twee regels. */}
@@ -513,6 +514,8 @@ export default function BuurtScreen() {
               No incidents within {straalLabel}. Increase your radius in Settings
               to look further.
             </Text>
+            {Object.keys(inst.straalPerDienst).length === 0 && !geenPlek && !buitenAu
+              ? <VerderKijken plek={plekRef.current} /> : null}
           </View>
         )}
         renderItem={({ item }) => (
@@ -523,6 +526,35 @@ export default function BuurtScreen() {
           nothing for Premium. */}
       <VasteBanner />
     </SafeAreaView>
+  );
+}
+
+/**
+ * Stil hier? Dan één tik naar de eerste afstand waar wel iets was, in plaats
+ * van een verwijzing naar Instellingen (23-12). Weg als er tot 100 km niets is.
+ */
+function VerderKijken({ plek }: { plek: { lat: number; lon: number } | null }) {
+  const styles = useStijlen(maak_styles);
+  const { inst, zet } = useInstellingen();
+  const [km, setKm] = useState<number | null>(null);
+  const lat = plek?.lat, lon = plek?.lon;
+  useEffect(() => {
+    setKm(null);
+    if (lat == null || lon == null) return;
+    let geldig = true;
+    haalFeed(168).then(({ meldingen }) => {
+      if (geldig) setKm(eersteAfstand(meldingen, { lat, lon }, inst.straalKm, inst.lijstDiensten));
+    }).catch(() => {});
+    return () => { geldig = false; };
+  }, [lat, lon, inst.straalKm, inst.lijstDiensten]);
+  if (km === null) return null;
+  return (
+    <>
+      <Drukbaar style={styles.opnieuw} rol="button" onPress={() => zet('straalKm', km)}>
+        <Text style={styles.opnieuwTekst}>{`Look within ${km} km`}</Text>
+      </Drukbaar>
+      <Text style={styles.leegNoot}>This is also the distance for your alerts.</Text>
+    </>
   );
 }
 
@@ -635,7 +667,9 @@ const maak_styles = (C: Palet) => StyleSheet.create({
 
 
   leeg: { padding: 24, alignItems: 'center', marginTop: 12 },
-  leegTitel: { ...T.kop, color: C.textPrimary },
+  // Volle breedte: Android kapte de gecentreerde titel af tot "All quiet".
+  leegTitel: { ...T.kop, color: C.textPrimary, alignSelf: 'stretch', textAlign: 'center' },
+  leegNoot: { ...T.klein, color: C.textSecondary, textAlign: 'center' },
   binnen: {
     marginHorizontal: 16, marginTop: 8, padding: 14, borderRadius: 14, borderCurve: 'continuous',
     borderLeftWidth: 6, backgroundColor: C.accentSoft, gap: 2,
