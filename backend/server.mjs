@@ -16,7 +16,12 @@ import { appConfig } from "./app-config.mjs";
 import { IncidentStore } from "./store.mjs";
 import { PushService, apnsConfigured, fcmConfigured } from "./push.mjs";
 import { renderSite, STATES } from "./site.mjs";
-import { AircraftService, trackingOn } from "./aircraft.mjs";
+import {
+  AircraftService,
+  isLandscapeFire,
+  trackingOn,
+  warningFires,
+} from "./aircraft.mjs";
 import { VesselService } from "./vessels.mjs";
 import { Articles } from "./articles.mjs";
 import { mapData } from "./site-map.mjs";
@@ -26,6 +31,7 @@ import { DASHBOARD_CSP, DASHBOARD_HTML } from "./dashboard-page.mjs";
 import { FireDangerService, fireDangerOn, TICK_MS } from "./fire-danger.mjs";
 import { MediaNews, mediaNewsOn, REFRESH_MS } from "./media-news.mjs";
 import { RoadService, roadSourcesOn, ROADS_TICK_MS } from "./roads.mjs";
+import { WindService, inAustralia, windOn } from "./wind.mjs";
 import {
   HotspotService,
   hotspotsOn,
@@ -137,6 +143,7 @@ export function createServer(
   mediaNews = null,
   roads = null,
   hotspots = null,
+  wind = null,
 ) {
   const news = articles ?? new Articles(store.db);
   const pageCache = new Map();
@@ -363,6 +370,35 @@ export function createServer(
           updated: new Date().toISOString(),
         });
       }
+      // Wind for the next 24 hours (wind.mjs), only with MET_USER_AGENT set:
+      // /v1/wind?lat&lon for one place, /v1/wind/fires?bbox=w,s,e,n for the
+      // fires in that part of the map.
+      if (url.pathname === "/v1/wind" || url.pathname === "/v1/wind/fires") {
+        res.setHeader("Cache-Control", "public, max-age=300");
+        if (!wind) return send(200, { enabled: false, wind: null, fires: [] });
+        let answer;
+        if (url.pathname === "/v1/wind") {
+          const lat = Number(url.searchParams.get("lat") ?? NaN);
+          const lon = Number(url.searchParams.get("lon") ?? NaN);
+          if (!inAustralia(lat, lon))
+            return send(400, { error: "Invalid lat or lon" });
+          answer = wind.place(lat, lon);
+        } else {
+          const box = (url.searchParams.get("bbox") ?? "").split(",").map(Number);
+          if (
+            box.length !== 4 ||
+            !box.every(Number.isFinite) ||
+            box[0] >= box[2] ||
+            box[1] >= box[3]
+          )
+            return send(400, { error: "Invalid bbox" });
+          answer = wind.map(box);
+        }
+        return void answer.then(
+          (body) => send(200, body),
+          () => send(502, { error: "Wind unavailable" }),
+        );
+      }
       // Satellite hotspots (hotspots.mjs), only with HOTSPOTS_ENABLED on:
       // one point per grid cell in ?bbox= (or around ?lat&lon&km), for the
       // last ?hours (default 24). Off: an empty answer that says so.
@@ -460,6 +496,7 @@ export function createServer(
             sources: fireDanger ? fireDanger.status() : [],
           },
           roads: { enabled: !!roads, sources: roads ? roads.status() : [] },
+          wind: wind ? { enabled: true, ...wind.status() } : { enabled: false },
           hotspots: hotspots
             ? { enabled: true, ...hotspots.status() }
             : { enabled: false },
@@ -647,6 +684,18 @@ async function main() {
     setTimeout(() => void hotspots.refresh(), 40_000).unref();
     setInterval(() => void hotspots.refresh(), 60_000).unref();
   }
+  // Wind at the fires (wind.mjs): asked only when an app asks.
+  const wind = windOn()
+    ? new WindService({
+        fires: () => [
+          ...warningFires(aircraft.activeWarnings()).map((f) => ({
+            ...f,
+            warning: true,
+          })),
+          ...aircraft.activeFires().filter(isLandscapeFire),
+        ],
+      })
+    : null;
   const server = createServer(
     store,
     push,
@@ -658,6 +707,7 @@ async function main() {
     mediaNews,
     roads,
     hotspots,
+    wind,
   );
   // Keeps the rhythm while someone has the layer open (every 10 s with
   // adsb.fi first). A tick that is not due returns at once.

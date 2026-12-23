@@ -43,6 +43,10 @@ import { useVaartBeeld } from '../vaartuigen';
 import { inWaterLagen, beschikbareWaterLagen, type Vaartuig } from '../vaartuigData';
 import { VaartuigMarker } from '../components/VaartuigMarker';
 import { useWegen } from '../wegen';
+import { useWindKaart } from '../wind';
+import { windOver } from '../windData';
+import { WindMarker } from '../components/WindMarker';
+import { WindSchuif } from '../components/WindSchuif';
 import { WegMarker } from '../components/WegMarker';
 import { useHotspots } from '../hotspots';
 import { gloedMaat, hotspotVak } from '../hotspotData';
@@ -633,6 +637,23 @@ function KaartMetMeldingen() {
     return () => clearTimeout(t);
   }, [hotspotSleutel]);
 
+  // Wind bij de branden in beeld (23-12, Premium), met een schuif vooruit.
+  const windAan = premium && keuze.wind;
+  const windBeeld = useWindKaart(windAan && inBeeld && !!hotspotGebied, hotspotGebied);
+  const [windUur, setWindUur] = useState(0);
+  const winden = (windAan && windBeeld ? windBeeld.branden : []).flatMap((b) => {
+    const u = windOver(b.wind, windUur);
+    return u ? [{ id: b.id, lat: b.lat, lon: b.lon, ...u }] : [];
+  });
+  const windSleutel = winden.map((w) => `${w.id}:${w.van}:${w.kmh}`).join('|');
+  const [windHerteken, setWindHerteken] = useState(true);
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    setWindHerteken(true);
+    const t = setTimeout(() => setWindHerteken(false), 1200);
+    return () => clearTimeout(t);
+  }, [windSleutel]);
+
   // Nooit meer een leeg scherm terwijl we op een plek wachten: weten we nog
   // niets, dan opent de kaart op heel Australië en zoomt hij in zodra de plek
   // binnen is (het effect gaat via animateToRegion, want initialRegion geldt
@@ -786,6 +807,17 @@ function KaartMetMeldingen() {
             tracksViewChanges={Platform.OS === 'android' ? wegHerteken : false}
           />
         ))}
+        {winden.map((w) => (
+          <WindMarker
+            // Op iOS staat een marker stil; een andere wind is een nieuwe marker.
+            key={`wind-${w.id}-${w.van}-${w.kmh}`}
+            lat={w.lat}
+            lon={w.lon}
+            van={w.van}
+            kmh={w.kmh}
+            tracksViewChanges={Platform.OS === 'android' ? windHerteken : false}
+          />
+        ))}
         {vaartuigen.map((v) => (
           <VaartuigMarker
             key={`water-${v.mmsi}`}
@@ -835,8 +867,9 @@ function KaartMetMeldingen() {
           </ZwevendVlak>
         ) : null}
         <View style={styles.knoppenRechts} pointerEvents="box-none">
-          <LagenKnop aan={luchtAan || waterAan || wegenAan || hotspotsAan || keuze.kaartType === 'hybrid'} onPress={() => { sluitRitBlad(); navigation.navigate('KaartLagen'); }} />
+          <LagenKnop aan={luchtAan || waterAan || wegenAan || hotspotsAan || windAan || keuze.kaartType === 'hybrid'} onPress={() => { sluitRitBlad(); navigation.navigate('KaartLagen'); }} />
           <MijnPlekKnop aan={!!mijnPlek} onPress={naarMij} />
+          {winden.length > 0 || windUur > 0 ? <WindSchuif uur={windUur} onKies={setWindUur} /> : null}
         </View>
         {uitleg && inBeeld ? <KaartUitleg onSluit={sluitUitleg} /> : null}
       </KnoppenLaag>

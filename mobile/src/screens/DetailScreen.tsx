@@ -52,6 +52,9 @@ import { klok } from '../spoor';
 import { ToestelRondje, kleurVan } from '../components/VliegtuigMarker';
 import { usePremium } from '../premiumPoort';
 import { haalWegenBij } from '../wegen';
+import { haalWindBij } from '../wind';
+import { WindBlok } from '../components/WindBlok';
+import type { Wind } from '../windData';
 import { wegSoortVoor, wegNaam, wegZin, uniekeWegen, WEG_BRON, WEG_ICOON, WEG_KLEUR, type Weg } from '../wegData';
 
 /** De site van de app; staat onder elk gedeeld incident. */
@@ -240,6 +243,19 @@ export default function DetailScreen() {
     };
     haal();
     const timer = setInterval(haal, 5 * 60_000);
+    return () => { levend = false; clearInterval(timer); };
+  }, [wegSoort, wegLat, wegLon, navigation]);
+  // De wind bij een bos- of grasbrand (23-12, gratis), elk half uur opnieuw.
+  const [wind, setWind] = useState<Wind | null>(null);
+  useEffect(() => {
+    if (wegSoort !== 'fire' || wegLat == null || wegLon == null) return;
+    let levend = true;
+    const haal = () => {
+      if (!navigation.isFocused()) return;
+      void haalWindBij(wegLat, wegLon).then((w) => { if (levend && w) setWind(w); });
+    };
+    haal();
+    const timer = setInterval(haal, 30 * 60_000);
     return () => { levend = false; clearInterval(timer); };
   }, [wegSoort, wegLat, wegLon, navigation]);
   // Een weg die dicht is bij een waarschuwing is veiligheidsinformatie en
@@ -740,6 +756,8 @@ export default function DetailScreen() {
           </Text>
         </View>
       )}
+
+      {wind && !v.afgelopen ? <WindBlok wind={wind} /> : null}
 
       {wegen.length > 0 && (
         <View style={[kaartStijl, styles.blok]}>
