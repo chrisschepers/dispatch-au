@@ -22,6 +22,7 @@ import {
 import { afstandKm } from '../afstand';
 import { misschienVragen } from '../recensie';
 import { misschienTussendoor } from '../tussendoor';
+import { misschienAanbod } from '../aanbod';
 import { LookAround } from '../../modules/look-around';
 import { useInstellingen } from '../instellingen';
 import { bepaalPlekSnel } from '../locatie';
@@ -176,6 +177,8 @@ export default function DetailScreen() {
   // Nooit na een waarschuwing of een melding uit een push: dat beslist
   // magTussendoor met het niveau en vanAlert van deze melding.
   const naarKaart = useRef(false);
+  const vraagRef = useRef(vraag);
+  vraagRef.current = vraag;
   const vertrek = useRef({ niveau: niveauVan(begin), vanAlert: vanAlert === true, premium });
   vertrek.current = { niveau: niveauVan(melding), vanAlert: vanAlert === true, premium };
   useEffect(() => navigation.addListener('focus', () => { naarKaart.current = false; }), [navigation]);
@@ -185,6 +188,8 @@ export default function DetailScreen() {
     setTimeout(() => {
       void (async () => {
         if (await misschienVragen()) return;
+        // Heel af en toe het Premium-scherm, in plaats van de advertentie.
+        if (await misschienAanbod(bij, () => vraagRef.current('incidenten'))) return;
         await misschienTussendoor(bij);
       })();
     }, 700);

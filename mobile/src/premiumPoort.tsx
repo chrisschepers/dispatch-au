@@ -14,6 +14,7 @@ import type { PremiumReden } from './premium';
 import BetaalmuurScreen from './screens/BetaalmuurScreen';
 import { toonRevenueCatPaywall } from './aankopen';
 import { meetStap } from './meting';
+import { aanbodGezien } from './aanbod';
 import { revenueCatPaywallAan } from './appConfig';
 
 interface Ctx {
@@ -58,6 +59,7 @@ export function PremiumPoort({ children }: { children: React.ReactNode }) {
     // muur alleen als hij niet getoond kon worden. Eerst de eigen muur en
     // daar de RevenueCat-muur overheen oogde als twee betaalmuren (25-11).
     rcBezig.current = true;
+    void aanbodGezien();
     void (async () => {
       let uitkomst: 'getoond' | 'niet' | 'heeft' = 'niet';
       try {
