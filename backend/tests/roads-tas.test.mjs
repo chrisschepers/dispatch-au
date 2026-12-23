@@ -113,7 +113,7 @@ void test("closures become roads near a fire; open roads and doubles do not", as
     keys: ["tas"],
     now: () => Date.parse("2026-12-23T08:00:00Z"),
     fetcher: async (url) =>
-      String(url).includes("police.tas")
+      new URL(url).host === "www.police.tas.gov.au"
         ? { ok: true, text: async () => body }
         : list(url),
   });
