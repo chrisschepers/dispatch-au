@@ -5,8 +5,9 @@
  * nalopen (tests/wegen.test.mjs).
  *
  * Bronnen: Live Traffic NSW (Transport for NSW) en VicTraffic (Department of
- * Transport and Planning), beide CC BY 4.0. QLD volgt zodra de eigen sleutel
- * er is; de app toont gewoon wat de backend geeft.
+ * Transport and Planning), beide CC BY 4.0, QLDTraffic, en sinds 23-12-2026
+ * de lijst van Tasmania Police met de ligging uit de LIST (CC BY 3.0 AU). De
+ * app toont gewoon wat de backend geeft.
  *
  * Wat gratis is en wat Premium (keuze 05-12): een afgesloten weg bij een
  * brand- of overstromingswaarschuwing is veiligheidsinformatie en blijft
@@ -163,4 +164,4 @@ export const WEG_ICOON: Record<WegOorzaak, 'fire' | 'waves' | 'car-emergency' | 
 
 /** Bronvermelding (CC BY 4.0) onder de laag en het blok. */
 export const WEG_BRON =
-  'Road closures: Live Traffic NSW (© Transport for NSW) and VicTraffic (© State of Victoria, Department of Transport and Planning), CC BY 4.0.';
+  'Road closures: Live Traffic NSW (© Transport for NSW) and VicTraffic (© State of Victoria, Department of Transport and Planning), CC BY 4.0; QLDTraffic (© State of Queensland); Tasmania Police, road lines from the LIST (© State of Tasmania), CC BY 3.0 AU.';

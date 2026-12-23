@@ -156,16 +156,16 @@ void test("roads near an incident: same cause, within reach, nearest first", () 
 });
 
 void test("off without keys; a failed source keeps its last answer", async () => {
-  assert.deepEqual(roadSourcesOn({}), []);
+  assert.deepEqual(roadSourcesOn({ TAS_ROADS: "off" }), []);
   assert.deepEqual(
     roadSourcesOn({ QLDTRAFFIC_API_KEY: "x", ROADS_ENABLED: "off" }),
     [],
   );
-  assert.deepEqual(roadSourcesOn({ QLDTRAFFIC_API_KEY: "x" }), ["qld"]);
+  assert.deepEqual(roadSourcesOn({ QLDTRAFFIC_API_KEY: "x" }), ["qld", "tas"]);
   let ok = true;
   const body = fixture("qldtraffic-events-spec-example.json");
   const svc = new RoadService({
-    env: { QLDTRAFFIC_API_KEY: "x" },
+    env: { QLDTRAFFIC_API_KEY: "x", TAS_ROADS: "off" },
     fetcher: async () =>
       ok ? { ok: true, json: async () => body } : { ok: false, status: 503 },
   });

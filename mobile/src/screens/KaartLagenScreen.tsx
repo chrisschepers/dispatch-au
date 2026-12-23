@@ -171,7 +171,7 @@ export default function KaartLagenScreen() {
             />
           </View>
           <Text style={styles.voet}>
-            New South Wales and Victoria, updated every five minutes. Roads closed for weeks are shown faded. {WEG_BRON}
+            New South Wales, Victoria, Queensland and Tasmania, updated every five minutes. Roads closed for weeks are shown faded. {WEG_BRON}
           </Text>
         </>
       ) : null}
