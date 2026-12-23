@@ -16,6 +16,7 @@
  * schema); check them against a live answer once a key is in.
  */
 import { distanceKm } from "./places.mjs";
+import { TAS_POLICE_URL, TasRoads, parseTasClosures } from "./roads-tas.mjs";
 
 export const ROADS_TICK_MS = 5 * 60_000;
 const STALE_MS = 20 * 60_000;
@@ -73,7 +74,8 @@ const LONG_WORDS =
  * 167 Victorian flood closures were older than a month).
  */
 export function isLongTerm(r, now = Date.now()) {
-  const started = Date.parse(r.started ?? "");
+  // Tasmania gives no start, only the day the closure was last reviewed.
+  const started = Date.parse(r.started ?? r.reviewed ?? "");
   return (
     (Number.isFinite(started) && now - started > LONG_MS) ||
     LONG_WORDS.test(r.title ?? "")
@@ -122,7 +124,9 @@ function pointsOf(g) {
   walk(g);
   if (out.length <= MAX_LINE) return out;
   const step = out.length / MAX_LINE;
-  return Array.from({ length: MAX_LINE }, (_, i) => out[Math.floor(i * step)]);
+  return Array.from({ length: MAX_LINE }, (_, i) =>
+    i === MAX_LINE - 1 ? out.at(-1) : out[Math.floor(i * step)],
+  );
 }
 
 function item(region, source, id, g, fields) {
@@ -294,6 +298,63 @@ export function roadsFromVicRoads(raw) {
   return out;
 }
 
+/**
+ * Tasmania Police, emergency closures (roads-tas.mjs): "No Access", or
+ * "Authorised Access" when only locals may pass. Other states of a road
+ * (open, caution) are no closure.
+ */
+export async function roadsFromTasPolice(html, geometry) {
+  const closed = parseTasClosures(html).filter((c) =>
+    /no access|authori[sz]ed access|closed/i.test(c.status),
+  );
+  const out = [];
+  for (const c of await geometry.place(closed)) {
+    const local = /authori[sz]ed access/i.test(c.status);
+    const same = (a, b) => distanceKm(a, b) <= 0.5;
+    const r = item(
+      "tas",
+      "Tasmania Police",
+      `tp-${`${c.road} ${c.location}`
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .slice(0, 80)}`,
+      {
+        type: c.points.length > 1 ? "LineString" : "Point",
+        coordinates:
+          c.points.length > 1
+            ? c.points.map(([lat, lon]) => [lon, lat])
+            : [c.points[0][1], c.points[0][0]],
+      },
+      {
+        cause: causeOf(c.reason),
+        closure: "road",
+        title: clean([c.location, c.reason].filter(Boolean).join(". ")),
+        road: c.road,
+        place: null,
+        direction: null,
+        lanes: null,
+        advice: [c.location, c.reason].map((x) => clean(x)).filter(Boolean),
+        delay: local ? "local access only" : null,
+        diversion: false,
+        started: null,
+        reviewed: iso(`${c.reviewed} UTC`),
+        updated: iso(`${c.reviewed} UTC`),
+        url: TAS_POLICE_URL,
+      },
+    );
+    // The page sometimes lists one stretch twice.
+    const twice =
+      r &&
+      out.some((o) => {
+        if (o.road !== r.road || !o.line || !r.line) return false;
+        const [a, b, x, y] = [o.line[0], o.line.at(-1), r.line[0], r.line.at(-1)];
+        return (same(a, x) && same(b, y)) || (same(a, y) && same(b, x));
+      });
+    if (!twice && worth(r)) out.push(r);
+  }
+  return out;
+}
+
 const NSW = "https://api.transport.nsw.gov.au/v1/live/hazards";
 export const roadSources = {
   "nsw-incident": {
@@ -328,12 +389,22 @@ export const roadSources = {
     headers: (env) => ({ KeyId: env.VIC_ROADS_API_KEY }),
     parse: roadsFromVicRoads,
   },
+  // No key: a public page. `TAS_ROADS=off` turns it off.
+  tas: {
+    on: (env) => !/^(off|false|0)$/i.test(env.TAS_ROADS ?? ""),
+    url: () => TAS_POLICE_URL,
+    headers: () => ({ Accept: "text/html" }),
+    read: (res) => res.text(),
+    parse: (html, svc) => roadsFromTasPolice(html, svc.tas),
+  },
 };
 
-/** Which road sources have their key. Empty: the service stays off. */
+/** Which road sources are on: they have their key, or need none. */
 export function roadSourcesOn(env = process.env) {
   if (/^(off|false|0)$/i.test(env.ROADS_ENABLED ?? "")) return [];
-  return Object.keys(roadSources).filter((k) => !!env[roadSources[k].key]);
+  return Object.keys(roadSources).filter((k) =>
+    roadSources[k].on ? roadSources[k].on(env) : !!env[roadSources[k].key],
+  );
 }
 
 /** How far a road may be from an incident to belong to it, in km. */
@@ -370,6 +441,7 @@ export class RoadService {
     this.env = env;
     this.fetcher = fetcher;
     this.now = now;
+    this.tas = new TasRoads({ fetcher, now });
     this.state = new Map(
       keys.map((k) => [k, { roads: [], fetchedAt: null, error: null }]),
     );
@@ -391,7 +463,10 @@ export class RoadService {
             signal: AbortSignal.timeout(15000),
           });
           if (!res.ok) throw Error(`HTTP ${res.status}`);
-          s.roads = src.parse(await res.json());
+          s.roads = await src.parse(
+            await (src.read ? src.read(res) : res.json()),
+            this,
+          );
           s.fetchedAt = new Date(this.now()).toISOString();
           s.error = null;
         } catch (e) {
