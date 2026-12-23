@@ -11,14 +11,18 @@ import { kaartVlakken, omvang, vlakKleur } from '../gebied';
 import { kaartStijlVoor, appleKaartVoor } from '../kaartstijl';
 import { T, type Palet } from '../theme';
 import { useThema, useStijlen } from '../thema';
+import { beeldOm, type WindUur } from '../windData';
+import { WindMarker, WindVlak } from './WindMarker';
 import { KAART_BESCHIKBAAR } from '../kaartBeschikbaar';
 
-export function MiniKaart({ lat, lon, kleur, gebied, niveau = 0, sporen = [] }: {
+export function MiniKaart({ lat, lon, kleur, gebied, niveau = 0, sporen = [], wind = null, windVlak = null }: {
   lat: number; lon: number; kleur: string;
   /** Het gebied van de waarschuwing; het kaartje zoomt dan zo ver uit dat het past. */
   gebied?: Geometry | null; niveau?: number;
   /** Sporen van blustoestellen boven deze brand (12-12), in hun eigen kleur. */
   sporen?: Array<{ sleutel: string; kleur: string; punten: Array<{ lat: number; lon: number }> }>;
+  /** De wind van nu bij een brand, en het vlak onder de wind (23-12). */
+  wind?: WindUur | null; windVlak?: { latitude: number; longitude: number }[] | null;
 }) {
   const C = useThema();
   const styles = useStijlen(maak_styles);
@@ -43,13 +47,15 @@ export function MiniKaart({ lat, lon, kleur, gebied, niveau = 0, sporen = [] }: 
   return (
     <MapView
       style={styles.kaart}
-      initialRegion={regio}
+      // De wind komt na het kaartje binnen; region zoomt dan mee uit.
+      region={windVlak ? beeldOm(windVlak) : regio}
       scrollEnabled={false} zoomEnabled={false} pitchEnabled={false} rotateEnabled={false}
       toolbarEnabled={false}
       // Zelfde ondergrond als het kaarttabblad (Android; iOS = Apple Maps).
       customMapStyle={kaartStijlVoor(C.donker)}
       {...appleKaartVoor(C.donker)}
     >
+      {windVlak ? <WindVlak punten={windVlak} /> : null}
       {vlakken.map((v, i) => (
         <Polygon key={i} coordinates={v.coordinates} holes={v.holes} strokeColor={k.rand} fillColor={k.vulling} strokeWidth={2} />
       ))}
@@ -66,6 +72,7 @@ export function MiniKaart({ lat, lon, kleur, gebied, niveau = 0, sporen = [] }: 
       <Marker coordinate={{ latitude: lat, longitude: lon }} anchor={{ x: 0.5, y: 0.5 }}>
         <View style={[styles.pin, { backgroundColor: kleur }]} />
       </Marker>
+      {wind ? <WindMarker key={`${wind.van}-${wind.kmh}`} lat={lat} lon={lon} van={wind.van} kmh={wind.kmh} top={11} tracksViewChanges /> : null}
     </MapView>
   );
 }

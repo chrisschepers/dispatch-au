@@ -21,7 +21,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SafeAreaView } from 'react-native-screens/experimental';
 import { haalFeed, haalMelding, type Melding } from '../api';
-import { vertaalMelding, plaatsRegel, type VertaaldeMelding } from '../vertaal';
+import { vertaalMelding, plaatsRegel, plaatsOnnauwkeurig, type VertaaldeMelding } from '../vertaal';
 import { useInstellingen } from '../instellingen';
 import { bepaalPlek, bepaalPlekSnel } from '../locatie';
 import { DIENSTEN, ALLE_DIENSTKEYS } from '../diensten';
@@ -43,10 +43,10 @@ import { useVaartBeeld } from '../vaartuigen';
 import { inWaterLagen, beschikbareWaterLagen, type Vaartuig } from '../vaartuigData';
 import { VaartuigMarker } from '../components/VaartuigMarker';
 import { useWegen } from '../wegen';
-import { useWindKaart } from '../wind';
-import { windOver } from '../windData';
-import { WindMarker } from '../components/WindMarker';
-import { WindSchuif } from '../components/WindSchuif';
+import { useWindBij } from '../wind';
+import { benedenwinds } from '../windData';
+import { wegSoortVoor } from '../wegData';
+import { WindMarker, WindVlak } from '../components/WindMarker';
 import { WegMarker } from '../components/WegMarker';
 import { useHotspots } from '../hotspots';
 import { gloedMaat, hotspotVak } from '../hotspotData';
@@ -264,6 +264,7 @@ function KaartMetMeldingen() {
   const [focus, setFocus] = useState<Melding | null>(null);
 
   const beeldDelta = 0.45;
+  const meldingDelta = params.id ? params.delta ?? 0.03 : beeldDelta;
   const [kaartStatus, setKaartStatus] = useState('');
   const uren = feedUren(keuze.periode);
 
@@ -327,7 +328,7 @@ function KaartMetMeldingen() {
       if (eersteBeeld) {
         setStart(eersteBeeld);
         const beeld = { latitude: eersteBeeld.lat, longitude: eersteBeeld.lon,
-          latitudeDelta: params.id ? 0.03 : beeldDelta, longitudeDelta: params.id ? 0.03 : beeldDelta };
+          latitudeDelta: meldingDelta, longitudeDelta: meldingDelta };
         setRegio(beeld);
         mapRef.current?.animateToRegion(beeld, duur(350));
       }
@@ -637,22 +638,14 @@ function KaartMetMeldingen() {
     return () => clearTimeout(t);
   }, [hotspotSleutel]);
 
-  // Wind bij de branden in beeld (23-12, Premium), met een schuif vooruit.
-  const windAan = premium && keuze.wind;
-  const windBeeld = useWindKaart(windAan && inBeeld && !!hotspotGebied, hotspotGebied);
-  const [windUur, setWindUur] = useState(0);
-  const winden = (windAan && windBeeld ? windBeeld.branden : []).flatMap((b) => {
-    const u = windOver(b.wind, windUur);
-    return u ? [{ id: b.id, lat: b.lat, lon: b.lon, ...u }] : [];
-  });
-  const windSleutel = winden.map((w) => `${w.id}:${w.van}:${w.kmh}`).join('|');
-  const [windHerteken, setWindHerteken] = useState(true);
-  useEffect(() => {
-    if (Platform.OS !== 'android') return;
-    setWindHerteken(true);
-    const t = setTimeout(() => setWindHerteken(false), 1200);
-    return () => clearTimeout(t);
-  }, [windSleutel]);
+  // De wind alleen bij de brand waar je op tikte (keuze Chris 23-12), nooit
+  // bij alle branden tegelijk. Het vlak onder de wind is Premium.
+  const windBij = focus && wegSoortVoor(focus) === 'fire' && !isAfgelopen(focus) ? focus : null;
+  const windLon = windBij ? windBij.lon ?? windBij.lng : null;
+  const wind = useWindBij(!!windBij && inBeeld, windBij?.lat, windLon);
+  const windVlak = premium && wind && windBij && windBij.lat != null && windLon != null
+    ? benedenwinds(windBij.lat, windLon, wind, windBij.geometry, plaatsOnnauwkeurig(windBij))
+    : null;
 
   // Nooit meer een leeg scherm terwijl we op een plek wachten: weten we nog
   // niets, dan opent de kaart op heel Australië en zoomt hij in zodra de plek
@@ -661,8 +654,8 @@ function KaartMetMeldingen() {
   const beginRegio = start
     ? {
       latitude: start.lat, longitude: start.lon,
-      latitudeDelta: params.id ? 0.03 : beeldDelta,
-      longitudeDelta: params.id ? 0.03 : beeldDelta,
+      latitudeDelta: meldingDelta,
+      longitudeDelta: meldingDelta,
     }
     : AU_REGIO;
 
@@ -807,17 +800,20 @@ function KaartMetMeldingen() {
             tracksViewChanges={Platform.OS === 'android' ? wegHerteken : false}
           />
         ))}
-        {winden.map((w) => (
+        {windVlak ? <WindVlak punten={windVlak} /> : null}
+        {wind && windBij?.lat != null && windLon != null ? (
           <WindMarker
             // Op iOS staat een marker stil; een andere wind is een nieuwe marker.
-            key={`wind-${w.id}-${w.van}-${w.kmh}`}
-            lat={w.lat}
-            lon={w.lon}
-            van={w.van}
-            kmh={w.kmh}
-            tracksViewChanges={Platform.OS === 'android' ? windHerteken : false}
+            key={`wind-${windBij.id}-${wind.van}-${wind.kmh}`}
+            lat={windBij.lat}
+            lon={windLon}
+            van={wind.van}
+            kmh={wind.kmh}
+            // Apple Maps zet het midden van de pin op de plek, Google de punt.
+            top={isIOS ? 27 : 4}
+            tracksViewChanges={Platform.OS === 'android'}
           />
-        ))}
+        ) : null}
         {vaartuigen.map((v) => (
           <VaartuigMarker
             key={`water-${v.mmsi}`}
@@ -867,9 +863,8 @@ function KaartMetMeldingen() {
           </ZwevendVlak>
         ) : null}
         <View style={styles.knoppenRechts} pointerEvents="box-none">
-          <LagenKnop aan={luchtAan || waterAan || wegenAan || hotspotsAan || windAan || keuze.kaartType === 'hybrid'} onPress={() => { sluitRitBlad(); navigation.navigate('KaartLagen'); }} />
+          <LagenKnop aan={luchtAan || waterAan || wegenAan || hotspotsAan || keuze.kaartType === 'hybrid'} onPress={() => { sluitRitBlad(); navigation.navigate('KaartLagen'); }} />
           <MijnPlekKnop aan={!!mijnPlek} onPress={naarMij} />
-          {winden.length > 0 || windUur > 0 ? <WindSchuif uur={windUur} onKies={setWindUur} /> : null}
         </View>
         {uitleg && inBeeld ? <KaartUitleg onSluit={sluitUitleg} /> : null}
       </KnoppenLaag>

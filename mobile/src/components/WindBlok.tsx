@@ -1,58 +1,47 @@
 /**
- * De wind bij een brand (23-12-2026): hoe hij nu waait, wat er verandert en
- * de komende twaalf uur in stappen van drie. De pijl wijst waar de wind heen
- * waait, zoals op de kaart. Gratis: het is veiligheidsinformatie.
+ * De wind bij een brand (23-12-2026): hoe hij nu waait, met de pijl waar hij
+ * heen waait. Gratis: het is veiligheidsinformatie. Het vlak onder de wind op
+ * de kaart is Premium; zonder Premium staat hier de regel daarnaartoe.
  */
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { T, F, type Palet } from '../theme';
 import { useThema, useStijlen, useKaartStijl } from '../thema';
-import {
-  naar, streek, windOver, windRegel, windTitel, windVerandering, WIND_BRON, WIND_UITLEG, type Wind,
-} from '../windData';
+import { Drukbaar } from './Drukbaar';
+import { Icoon } from './Icoon';
+import { naar, windRegel, windTitel, VLAK_UITLEG, WIND_BRON, WIND_UITLEG, type WindUur } from '../windData';
 
-const STAPPEN = [0, 3, 6, 9, 12];
-
-export function WindBlok({ wind }: { wind: Wind }) {
+export function WindBlok({ wind, vlak, onSlot }: {
+  wind: WindUur;
+  /** Staat het vlak onder de wind op het kaartje? Dan hoort de uitleg erbij. */
+  vlak: boolean;
+  /** Zonder Premium, als er een vlak te zien zou zijn. */
+  onSlot?: () => void;
+}) {
   const C = useThema();
   const styles = useStijlen(maak_styles);
   const kaartStijl = useKaartStijl();
-  const nu = windOver(wind, 0);
-  if (!nu) return null;
-  const anders = windVerandering(wind);
   return (
     <View style={[kaartStijl, styles.blok]}>
       <Text style={styles.kop} accessibilityRole="header">Wind at this fire</Text>
-      <View style={styles.rij} accessible accessibilityLabel={[windTitel(nu), windRegel(nu), anders].filter(Boolean).join('. ')}>
+      <View style={styles.rij} accessible accessibilityLabel={`${windTitel(wind)}. ${windRegel(wind)}`}>
         <View style={styles.vak}>
-          <MaterialCommunityIcons name="arrow-up-thick" size={24} color={C.accentTekst} style={{ transform: [{ rotate: `${naar(nu)}deg` }] }} />
+          <MaterialCommunityIcons name="arrow-up-thick" size={24} color={C.accentTekst} style={{ transform: [{ rotate: `${naar(wind)}deg` }] }} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.titel}>{windTitel(nu)}</Text>
-          <Text style={styles.sub}>{windRegel(nu)}</Text>
-          {anders ? <Text style={styles.anders}>{anders}</Text> : null}
+          <Text style={styles.titel}>{windTitel(wind)}</Text>
+          <Text style={styles.sub}>{windRegel(wind)}</Text>
         </View>
       </View>
-      <View style={styles.strook}>
-        {STAPPEN.map((h) => {
-          const u = windOver(wind, h);
-          if (!u) return null;
-          return (
-            <View
-              key={h}
-              style={styles.stap}
-              accessible
-              accessibilityLabel={`${h === 0 ? 'Now' : `In ${h} hours`}: ${u.kmh} kilometres an hour, towards the ${streek(naar(u))}`}
-            >
-              <Text style={styles.stapKop} maxFontSizeMultiplier={1.4}>{h === 0 ? 'Now' : `+${h} h`}</Text>
-              <MaterialCommunityIcons name="arrow-up-thick" size={18} color={C.textSecondary} style={{ transform: [{ rotate: `${naar(u)}deg` }] }} />
-              <Text style={styles.stapWaarde} maxFontSizeMultiplier={1.4}>{u.kmh}</Text>
-            </View>
-          );
-        })}
-      </View>
-      <Text style={styles.sub}>Speed in km/h; the arrows point where the wind blows to. {WIND_UITLEG} {WIND_BRON}</Text>
+      {vlak ? <Text style={styles.sub}>{VLAK_UITLEG}</Text> : null}
+      {onSlot ? (
+        <Drukbaar style={styles.slot} markeer onPress={onSlot} hint="Shows what Premium adds">
+          <Icoon naam="slot" grootte={18} kleur={C.textSecondary} />
+          <Text style={[styles.sub, { flex: 1 }]}>See the area downwind of this fire on the map, with Premium.</Text>
+        </Drukbaar>
+      ) : null}
+      <Text style={styles.sub}>{WIND_UITLEG} {WIND_BRON}</Text>
     </View>
   );
 }
@@ -67,9 +56,5 @@ const maak_styles = (C: Palet) => StyleSheet.create({
   },
   titel: { ...T.body, fontSize: 16, fontWeight: F.weightSemibold, color: C.textPrimary },
   sub: { ...T.klein, color: C.textSecondary },
-  anders: { ...T.klein, fontWeight: F.weightSemibold, color: C.textPrimary, marginTop: 2 },
-  strook: { flexDirection: 'row', justifyContent: 'space-between' },
-  stap: { flex: 1, alignItems: 'center', gap: 4 },
-  stapKop: { ...T.klein, color: C.textSecondary },
-  stapWaarde: { ...T.body, fontSize: 15, fontWeight: F.weightSemibold, color: C.textPrimary, fontVariant: ['tabular-nums'] },
+  slot: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
 });

@@ -1,57 +1,36 @@
 /**
- * Ophalen van de wind (windData.ts). Bij een melding één plek; op de kaart de
- * branden in beeld (afgerond vak, hotspotVak), zolang de laag aan staat en de
- * kaart in beeld is, elk half uur opnieuw. Mislukt het, dan blijft het vorige
- * beeld staan of is er niets: nooit een foutmelding.
+ * Ophalen van de wind bij een brand (windData.ts), elk half uur opnieuw zolang
+ * de melding in beeld is. Mislukt het, dan blijft de vorige stand staan of is
+ * er niets: nooit een foutmelding.
  */
 import { useEffect, useState } from 'react';
-import { AppState } from 'react-native';
 import { API_BASE } from './api';
-import { parseWind, parseWindKaart, type Wind, type WindBeeld } from './windData';
+import { parseWind, windNu, type Wind, type WindUur } from './windData';
 
 const ELK_MS = 30 * 60_000;
 
-async function haal(pad: string): Promise<unknown> {
+async function haalWindBij(lat: number, lon: number): Promise<Wind | null> {
   if (!/^https:\/\//.test(API_BASE)) return null;
   try {
-    const res = await fetch(`${API_BASE}${pad}`, { headers: { Accept: 'application/json' } });
-    return res.ok ? await res.json() : null;
+    const res = await fetch(`${API_BASE}/v1/wind?lat=${lat.toFixed(1)}&lon=${lon.toFixed(1)}`, { headers: { Accept: 'application/json' } });
+    return res.ok ? parseWind(((await res.json()) as { wind?: unknown } | null)?.wind) : null;
   } catch {
     return null;
   }
 }
 
-/** De wind bij een melding; null als er geen verwachting is. */
-export async function haalWindBij(lat: number, lon: number): Promise<Wind | null> {
-  const raw = await haal(`/v1/wind?lat=${lat.toFixed(1)}&lon=${lon.toFixed(1)}`);
-  return parseWind((raw as { wind?: unknown } | null)?.wind);
-}
-
-/** De wind bij de branden in `vak`. Zonder vak: alleen of de bron aan staat. */
-export function useWindKaart(aan: boolean, vak: string | null): WindBeeld | null {
-  const [beeld, setBeeld] = useState<WindBeeld | null>(null);
+/** De wind van nu op deze plek; null zolang `aan` uit is of er niets bekend is. */
+export function useWindBij(aan: boolean, lat: number | null | undefined, lon: number | null | undefined): WindUur | null {
+  const [beeld, setBeeld] = useState<{ plek: string; wind: Wind } | null>(null);
+  const plek = aan && lat != null && lon != null ? `${lat},${lon}` : null;
   useEffect(() => {
-    if (!aan) return;
-    let weg = false;
-    let timer: ReturnType<typeof setInterval> | null = null;
-    const ronde = () => {
-      // Een vakje midden in zee: geen brand, wel het antwoord of de laag bestaat.
-      void haal(`/v1/wind/fires?bbox=${vak ?? '112,-44,112.1,-43.9'}`).then((raw) => {
-        if (raw && !weg) setBeeld(parseWindKaart(raw));
-      });
-    };
-    const start = () => {
-      if (timer) return;
-      ronde();
-      timer = setInterval(ronde, ELK_MS);
-    };
-    const stop = () => {
-      if (timer) clearInterval(timer);
-      timer = null;
-    };
-    if (AppState.currentState === 'active') start();
-    const sub = AppState.addEventListener('change', (s) => (s === 'active' ? start() : stop()));
-    return () => { weg = true; stop(); sub.remove(); };
-  }, [aan, vak]);
-  return aan ? beeld : null;
+    if (!plek || lat == null || lon == null) return;
+    let levend = true;
+    const haal = () => { void haalWindBij(lat, lon).then((wind) => { if (levend && wind) setBeeld({ plek, wind }); }); };
+    haal();
+    const timer = setInterval(haal, ELK_MS);
+    return () => { levend = false; clearInterval(timer); };
+  }, [plek, lat, lon]);
+  // De wind van de vorige brand hoort niet bij deze.
+  return beeld && beeld.plek === plek ? windNu(beeld.wind) : null;
 }
