@@ -338,7 +338,7 @@ function KaartMetMeldingen() {
       // of alles opnieuw op te halen.
       const eigen = await bepaalPlek(inst);
       if (!levend) return;
-      setMijnPlek(eigen.bron === 'buiten-au' ? null : { lat: eigen.lat, lon: eigen.lon });
+      setMijnPlek(eigen.bron === 'buiten-au' || eigen.bron === 'geen' ? null : { lat: eigen.lat, lon: eigen.lon });
       const verschoven = !snel
         || Math.abs(eigen.lat - snel.lat) > 0.02
         || Math.abs(eigen.lon - snel.lon) > 0.03;

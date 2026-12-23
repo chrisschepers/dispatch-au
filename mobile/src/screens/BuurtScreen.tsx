@@ -26,6 +26,7 @@ import { MeldingRij } from '../components/MeldingRij';
 import { useLive, type LiveStatus } from '../live';
 import { useInstellingen } from '../instellingen';
 import { bepaalPlek, bepaalPlekSnel } from '../locatie';
+import { PlaatsVraag } from '../components/PlaatsVraag';
 import { binnenGebied, binnenTekst, vlakKleur } from '../gebied';
 import { usePremium } from '../premiumPoort';
 import { geldigePlekken, type Plek } from '../premium';
@@ -64,6 +65,9 @@ export default function BuurtScreen() {
   const [plaatsLabel, setPlaatsLabel] = useState<string | null>(null);
   // Outside Australia the list shows Melbourne; the header then says so.
   const [buitenAu, setBuitenAu] = useState(false);
+  // Geen toestemming en geen gekozen plaats: ook dan Melbourne, met de vraag
+  // waar te kijken erboven (PlaatsVraag, 23-12).
+  const [geenPlek, setGeenPlek] = useState(false);
   const [meerBezig, setMeerBezig] = useState(false);
   const [eindeBereikt, setEindeBereikt] = useState(false);
   // Laatst gebruikte plek: de live-verbinding toetst daar nieuwe meldingen aan.
@@ -99,7 +103,11 @@ export default function BuurtScreen() {
       setPlaatsLabel(kijkPlek ? kijkPlek.naam : plek.bron === 'handmatig' ? inst.handPlaats : null);
       setBuitenAu(plek.bron === 'buiten-au');
       plekRef.current = plek;
-      setPlekNu((oud) => (oud && oud.lat === plek.lat && oud.lon === plek.lon ? oud : { lat: plek.lat, lon: plek.lon }));
+      setGeenPlek(plek.bron === 'geen');
+      // Melbourne als noodplek is niet waar je bent: geen "You are inside this
+      // area", geen brandgevaar en geen afstanden daarvandaan.
+      const echt = plek.bron !== 'geen' && plek.bron !== 'buiten-au';
+      setPlekNu((oud) => (!echt ? null : oud && oud.lat === plek.lat && oud.lon === plek.lon ? oud : { lat: plek.lat, lon: plek.lon }));
       // Geen tijdvenster in de lijst (keuze Chris 16-08): het venster is er om
       // de kaart behapbaar te houden, hier wil je gewoon terug kunnen scrollen.
       // strikt: zonder dat wordt een mislukt verzoek stilletjes een lege
@@ -114,7 +122,7 @@ export default function BuurtScreen() {
         limietPerVenster: stil ? Math.max(60, aantalRef.current) : 60,
         strikt: true,
       });
-      const metAfstand = ms.map((m) => ({ m, km: afstandKm(plek.lat, plek.lon, m) }));
+      const metAfstand = ms.map((m) => ({ m, km: echt ? afstandKm(plek.lat, plek.lon, m) : null }));
       metAfstand.sort((a, b) => +new Date(b.m.timestamp) - +new Date(a.m.timestamp));
       setRijen(metAfstand);
       if (!stil) setEindeBereikt(ms.length === 0);
@@ -164,13 +172,13 @@ export default function BuurtScreen() {
         // Op id ontdubbelen: bij gelijke tijdstempels kan er overlap zijn.
         const gezien = new Set(oud.map((r) => r.m.id));
         const nieuw = ms.filter((m) => !gezien.has(m.id))
-          .map((m) => ({ m, km: afstandKm(plek.lat, plek.lon, m) }));
+          .map((m) => ({ m, km: plekNu ? afstandKm(plek.lat, plek.lon, m) : null }));
         if (nieuw.length === 0) setEindeBereikt(true);
         return [...oud, ...nieuw];
       });
     } catch { /* stil: volgende scroll probeert opnieuw */ }
     finally { setMeerBezig(false); }
-  }, [inst, rijen, laden, meerBezig, eindeBereikt, kijkPlek]);
+  }, [inst, rijen, laden, meerBezig, eindeBereikt, kijkPlek, plekNu]);
 
   useEffect(() => { laad(); }, [laad]);
 
@@ -273,7 +281,7 @@ export default function BuurtScreen() {
   // twee keer per dag, dus alleen opnieuw als de plek verandert.
   const [gevaar, setGevaar] = useState<Brandgevaar | null>(null);
   useEffect(() => {
-    if (!plekNu) return;
+    if (!plekNu) { setGevaar(null); return; }
     let geldig = true;
     haalBrandgevaar(plekNu.lat, plekNu.lon).then((g) => { if (geldig) setGevaar(g); });
     return () => { geldig = false; };
@@ -363,6 +371,7 @@ export default function BuurtScreen() {
           {gevaar.bron ? <Text style={styles.gevaarBron}>Source: {gevaar.bron}</Text> : null}
         </Drukbaar>
       ) : null}
+      {geenPlek && !kijkPlek ? <PlaatsVraag onOpnieuw={opnieuw} /> : null}
       {/* Wat je volgt (Premium, 13-12), waar het ook is. */}
       {wensKaart ? (
         <View style={styles.wens}>
@@ -413,7 +422,7 @@ export default function BuurtScreen() {
         </ScrollView>
       )}
       <Text style={styles.subkop}>
-        {plaatsLabel ? `Around ${plaatsLabel}` : buitenAu ? 'Outside Australia, showing Melbourne' : 'Around your current location'} · {straalLabel}
+        {plaatsLabel ? `Around ${plaatsLabel}` : buitenAu ? 'Outside Australia, showing Melbourne' : geenPlek ? 'Showing Melbourne' : 'Around your current location'} · {straalLabel}
       </Text>
 
       {dag.length > 0 && !fout && (
@@ -457,6 +466,7 @@ export default function BuurtScreen() {
         // voor vrij. Android: de tabcontainer houdt de balk al vrij.
         contentInsetAdjustmentBehavior="automatic"
         ListHeaderComponent={lijstKop}
+        keyboardShouldPersistTaps="handled"
         sections={secties}
         keyExtractor={(r) => r.m.id}
         stickySectionHeadersEnabled={false}
