@@ -558,7 +558,7 @@ const tasWarning = {
   areaPoint: [-41.35, 147.17],
 };
 
-test("a bushfire warning is a place to show near; smoke, storm and no place are not", () => {
+void test("a bushfire warning is a place to show near; smoke, storm and no place are not", () => {
   assert.deepEqual(warningFires([tasWarning]), [
     {
       id: "tas:warning:1",
@@ -578,7 +578,7 @@ test("a bushfire warning is a place to show near; smoke, storm and no place are 
   assert.deepEqual(warningFires(undefined), []);
 });
 
-test("a helitak near a warning shows, but its flight is not linked to it", async () => {
+void test("a helitak near a warning shows, but its flight is not linked to it", async () => {
   const s = new AircraftService({
     key: "k",
     tracking: true,
