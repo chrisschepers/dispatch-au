@@ -3,7 +3,7 @@
  * niet bestaat: Metro pakt daar automatisch MiniKaart.web.tsx, zodat de app
  * in een browser te testen is zonder de kaart aan te raken.
  */
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker, Polygon, Polyline } from 'react-native-maps';
 import type { Geometry } from 'geojson';
@@ -26,12 +26,6 @@ export function MiniKaart({ lat, lon, kleur, gebied, niveau = 0, sporen = [], wi
 }) {
   const C = useThema();
   const styles = useStijlen(maak_styles);
-  // De wind komt na het kaartje binnen: dan uitzoomen tot het vlak erin past.
-  const kaart = useRef<MapView>(null);
-  const vlakSleutel = windVlak ? JSON.stringify(beeldOm(windVlak)) : null;
-  useEffect(() => {
-    if (vlakSleutel) kaart.current?.animateToRegion(JSON.parse(vlakSleutel), 300);
-  }, [vlakSleutel]);
   // Android zonder Maps-sleutel: geen kaart, want die crasht (zie kaartBeschikbaar).
   if (!KAART_BESCHIKBAAR) {
     return (
@@ -52,9 +46,9 @@ export function MiniKaart({ lat, lon, kleur, gebied, niveau = 0, sporen = [], wi
     : { latitude: lat, longitude: lon, latitudeDelta: 0.02, longitudeDelta: 0.02 };
   return (
     <MapView
-      ref={kaart}
       style={styles.kaart}
-      initialRegion={regio}
+      // De wind komt na het kaartje binnen; region zoomt dan mee uit.
+      region={windVlak ? beeldOm(windVlak) : regio}
       scrollEnabled={false} zoomEnabled={false} pitchEnabled={false} rotateEnabled={false}
       toolbarEnabled={false}
       // Zelfde ondergrond als het kaarttabblad (Android; iOS = Apple Maps).
@@ -78,7 +72,7 @@ export function MiniKaart({ lat, lon, kleur, gebied, niveau = 0, sporen = [], wi
       <Marker coordinate={{ latitude: lat, longitude: lon }} anchor={{ x: 0.5, y: 0.5 }}>
         <View style={[styles.pin, { backgroundColor: kleur }]} />
       </Marker>
-      {wind ? <WindMarker key={`${wind.van}-${wind.kmh}`} lat={lat} lon={lon} van={wind.van} kmh={wind.kmh} tracksViewChanges /> : null}
+      {wind ? <WindMarker key={`${wind.van}-${wind.kmh}`} lat={lat} lon={lon} van={wind.van} kmh={wind.kmh} top={11} tracksViewChanges /> : null}
     </MapView>
   );
 }

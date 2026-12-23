@@ -809,6 +809,8 @@ function KaartMetMeldingen() {
             lon={windLon}
             van={wind.van}
             kmh={wind.kmh}
+            // Apple Maps zet het midden van de pin op de plek, Google de punt.
+            top={isIOS ? 27 : 4}
             tracksViewChanges={Platform.OS === 'android'}
           />
         ) : null}

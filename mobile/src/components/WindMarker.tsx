@@ -4,16 +4,20 @@
  * onder het punt van de brand, zodat de pin zelf vrij blijft.
  */
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { Marker, Polygon } from 'react-native-maps';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { naar, windRegel, windTitel, type WindUur } from '../windData';
 
 const WIND_KLEUR = '#1D4E89';
+/** Hoogte van de pil. */
+const PIL = 22;
 
-export const WindMarker = React.memo(function WindMarker({ lat, lon, van, kmh, tracksViewChanges }: WindUur & {
+export const WindMarker = React.memo(function WindMarker({ lat, lon, van, kmh, top, tracksViewChanges }: WindUur & {
   lat: number;
   lon: number;
+  /** Hoeveel punten onder de plek de pil begint: net onder de pin die er staat. */
+  top: number;
   tracksViewChanges: boolean;
 }) {
   const u = { van, kmh };
@@ -21,14 +25,14 @@ export const WindMarker = React.memo(function WindMarker({ lat, lon, van, kmh, t
     <Marker
       coordinate={{ latitude: lat, longitude: lon }}
       anchor={{ x: 0.5, y: 0 }}
-      centerOffset={{ x: 0, y: 15 }}
+      centerOffset={{ x: 0, y: top + PIL / 2 }}
       zIndex={0}
       title={windTitel(u)}
       description={`${windRegel(u)} · MET Norway`}
       accessibilityLabel={`${windTitel(u)}. ${windRegel(u)}`}
       tracksViewChanges={tracksViewChanges}
     >
-      <View style={styles.ruimte}>
+      <View style={Platform.OS === 'android' ? { paddingTop: top } : undefined}>
         <View style={styles.pil}>
           <MaterialCommunityIcons name="arrow-up-thick" size={14} color="#fff" style={{ transform: [{ rotate: `${naar(u)}deg` }] }} />
           <Text style={styles.tekst} allowFontScaling={false}>{kmh}</Text>
@@ -53,9 +57,8 @@ export function WindVlak({ punten }: { punten: { latitude: number; longitude: nu
 }
 
 const styles = StyleSheet.create({
-  ruimte: { paddingTop: 4 },
   pil: {
-    flexDirection: 'row', alignItems: 'center', gap: 3, height: 22, paddingHorizontal: 7,
+    flexDirection: 'row', alignItems: 'center', gap: 3, height: PIL, paddingHorizontal: 7,
     borderRadius: 11, backgroundColor: WIND_KLEUR, borderWidth: 1.5, borderColor: '#fff',
   },
   tekst: { color: '#fff', fontSize: 12, fontWeight: '700', fontVariant: ['tabular-nums'] },
