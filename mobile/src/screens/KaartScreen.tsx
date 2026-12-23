@@ -9,14 +9,15 @@
  * De hele feed is één verzoek voor heel Australië (api.ts), dus de kaart laadt
  * op elke zoom; groeperen houdt het tekenwerk klein (kaartGroepen.ts).
  */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   View, Text, StyleSheet, Pressable, Platform, AccessibilityInfo, AppState, ActivityIndicator,
   useWindowDimensions,
 } from 'react-native';
 import MapView, { Marker, Polygon, Polyline, type Region } from 'react-native-maps';
+import { LAAG } from '../kaartLaag';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useIsFocused, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import { useIsFocused, useNavigation, useNavigationState, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SafeAreaView } from 'react-native-screens/experimental';
@@ -28,7 +29,7 @@ import { DIENSTEN, ALLE_DIENSTKEYS } from '../diensten';
 import { kaartStijlVoor, appleKaartVoor } from '../kaartstijl';
 import { BrandendIcoon, BotsingIcoon, VlammenIcoon, type BrandendObject } from '../components/IncidentIcoon';
 import { opKaart, feedUren, filterActief, periodeVoluit, isAfgelopen, niveauVan } from '../kaartFilter';
-import { kaartVlakken, vlakKleur, heeftVlak } from '../gebied';
+import { kaartVlakken, vlakKleur, heeftVlak, omvang } from '../gebied';
 import { useKaartKeuze } from '../kaartKeuze';
 import { useKaartUitleg, toonUitlegEersteKeer, sluitUitleg } from '../kaartUitleg';
 import { KaartUitleg } from '../components/KaartUitleg';
@@ -46,9 +47,10 @@ import { useWegen } from '../wegen';
 import { useWindBij } from '../wind';
 import { benedenwinds } from '../windData';
 import { WEG_ICOON_DELTA, wegSoortVoor } from '../wegData';
-import { pinBijTik } from '../kaartTik';
+import { vasteVolgorde } from '../vasteVolgorde';
+import { pinBijTik, tikAfstand } from '../kaartTik';
 import { WindMarker, WindVlak } from '../components/WindMarker';
-import { WegMarker } from '../components/WegMarker';
+import { WegLijn, WegMarker } from '../components/WegMarker';
 import { useHotspots } from '../hotspots';
 import { gloedMaat, hotspotVak } from '../hotspotData';
 import { HotspotMarker } from '../components/HotspotMarker';
@@ -60,6 +62,7 @@ import { Drukbaar } from '../components/Drukbaar';
 import { ZwevendVlak, useGlas } from '../components/ZwevendVlak';
 import { KAART_BESCHIKBAAR } from '../kaartBeschikbaar';
 import type { StapelParams } from '../navigatie';
+import { BRAND_BLAD } from '../brandBlad';
 import { MAX_SMAL } from '../inhoudMaat';
 import { groepeer, zoomVan, opEenPlek, type GroepPunt, type KaartGroep } from '../kaartGroepen';
 import { leesbaar, opKleur } from '../kleur';
@@ -218,11 +221,25 @@ function KaartMetMeldingen() {
   }, [navigation]);
   const sluitRitBlad = React.useCallback(() => {
     const boven = bovenaan();
-    if (boven !== 'Vliegtuig' && boven !== 'Vaartuig') return false;
+    if (boven !== 'Vliegtuig' && boven !== 'Vaartuig' && boven !== 'Brand') return false;
     navigation.popToTop();
     return true;
   }, [navigation, bovenaan]);
-  const openMelding = (melding: Melding) => { sluitRitBlad(); navigation.navigate('Detail', { melding }); };
+  // Een brand die nog loopt opent op de kaart zelf (23-12, wens Chris): een
+  // blad onderin en de wind op de kaart. De rest opent de pagina, zoals altijd.
+  const [brand, setBrand] = useState<Melding | null>(null);
+  const openMelding = (melding: Melding) => {
+    if (wegSoortVoor(melding) === 'fire' && !isAfgelopen(melding)) {
+      spoorTik.current = Date.now();
+      wisLijn();
+      if (bovenaan() !== 'Brand') sluitRitBlad();
+      setBrand(melding);
+      navigation.navigate('Brand', { melding });
+      return;
+    }
+    sluitRitBlad();
+    navigation.navigate('Detail', { melding });
+  };
   const { width, height } = useWindowDimensions();
   // Bovenrand op Android, voor de knoppenlaag en de kaartpadding. Uit
   // safe-area-context en niet de SafeAreaView van react-native-screens: op
@@ -255,15 +272,29 @@ function KaartMetMeldingen() {
     return () => clearTimeout(klok);
   }, [inBeeld, params.id]);
   const mapRef = useRef<MapView>(null);
-  // Android haalt de kaart uit beeld onder Detail en in een ander tabblad, en
-  // zet hem bij terugkomst opnieuw neer. Komt er in de tussentijd een marker
-  // bij, dan tekent react-native-maps die twee keer, één keer als kale rode
-  // Google-pin; en een camerabeweging gaat verloren (23-12). Daarom blijven de
-  // lagen dan zoals ze waren en wacht de camera tot de kaart weer klaar is.
-  // Onder een blad blijft de kaart gewoon staan, dus daar geldt dit niet.
-  const boven = bovenaan();
-  const kaartWeg = !isIOS && !inBeeld && (boven === 'Kaart' || boven === 'Detail');
-  const [kaartKlaar, setKaartKlaar] = useState(isIOS);
+  // Android maakt de kaart los in een ander tabblad, en react-native-maps kan
+  // zijn lagen daarna niet meer weghalen: er bleven rode Google-pinnen en
+  // windlabels staan (23-12). Daarom gaat de kaart daar weg en komt er bij
+  // terugkomst een verse, in dezelfde stand. Lagen en camera wachten tot die
+  // klaar is. Onder een blad en onder Detail (zie KaartStapel) blijft de kaart
+  // gewoon hangen, dus daar geldt dit niet.
+  // Als hook, zodat het ook klopt als er na een blad een pagina bij komt.
+  const boven = useNavigationState((st) => st.routes[st.index]?.name);
+  const [tabInBeeld, setTabInBeeld] = useState(true);
+  useEffect(() => {
+    const tabs = navigation.getParent();
+    if (isIOS || !tabs) return;
+    const aan = tabs.addListener('focus' as never, () => setTabInBeeld(true));
+    const uit = tabs.addListener('blur' as never, () => setTabInBeeld(false));
+    return () => { aan(); uit(); };
+  }, [navigation]);
+  const kaartWeg = !isIOS && !tabInBeeld;
+  const [gereed, setKaartKlaar] = useState(isIOS);
+  const [stilstaand, setStilstaand] = useState(true);
+  const kaartKlaar = gereed && stilstaand;
+  const [kaartBeurt, setKaartBeurt] = useState(0);
+  const versBeeld = useRef<Region | null>(null);
+  const regioRef = useRef<Region | null>(null);
   const klaarRef = useRef(isIOS);
   klaarRef.current = kaartKlaar && !kaartWeg;
   const wachtBeeld = useRef<{ regio: Region; ms: number } | null>(null);
@@ -273,10 +304,18 @@ function KaartMetMeldingen() {
   };
   useEffect(() => {
     if (isIOS) return;
-    if (kaartWeg) { setKaartKlaar(false); return; }
+    if (kaartWeg) {
+      setKaartKlaar(false);
+      setStilstaand(false);
+      return () => {
+        versBeeld.current = regioRef.current;
+        setKaartBeurt((n) => n + 1);
+      };
+    }
+    const rust = setTimeout(() => setStilstaand(true), 300);
     // Vangnet: normaal zet onMapReady hem op klaar.
     const t = setTimeout(() => setKaartKlaar(true), 2500);
-    return () => clearTimeout(t);
+    return () => { clearTimeout(rust); clearTimeout(t); };
   }, [kaartWeg]);
   useEffect(() => {
     if (!kaartKlaar || kaartWeg || !wachtBeeld.current) return;
@@ -284,6 +323,24 @@ function KaartMetMeldingen() {
     wachtBeeld.current = null;
     mapRef.current?.animateToRegion(naar, ms);
   }, [kaartKlaar, kaartWeg]);
+  // Android tekent de kaart na Detail pas opnieuw als hij beweegt: een gewist
+  // windvlak bleef zichtbaar tot je de kaart verschoof (23-12). Een zetje van
+  // ongeveer een meter is genoeg, en niet te zien.
+  const zetje = React.useCallback(() => {
+    if (isIOS || !klaarRef.current) return;
+    const kaart = mapRef.current;
+    void kaart?.getCamera().then((c) => {
+      kaart.setCamera({ center: { latitude: c.center.latitude + 0.00001, longitude: c.center.longitude } });
+    }).catch(() => {});
+  }, []);
+  const vorigeBoven = useRef(boven);
+  useEffect(() => {
+    const vorige = vorigeBoven.current;
+    vorigeBoven.current = boven;
+    if (vorige !== 'Detail' || boven === 'Detail') return;
+    const t = setTimeout(zetje, 500);
+    return () => clearTimeout(t);
+  }, [boven, zetje]);
   /** De hele feed (alles wat loopt plus het venster); het filter komt hieronder. */
   const [alle, setAlle] = useState<Melding[]>([]);
   const [laden, setLaden] = useState(true);
@@ -293,6 +350,7 @@ function KaartMetMeldingen() {
   // nog steeds naar huis brengen (melding Chris 15-08).
   const [mijnPlek, setMijnPlek] = useState<{ lat: number; lon: number } | null>(null);
   const [regio, setRegio] = useState<Region | null>(null);
+  if (!kaartWeg && regio) regioRef.current = regio;
   // De melding waar je vandaan komt (Detail → kaart) staat er altijd op, ook
   // als hij buiten het filter valt of al lang is afgelopen: anders zoomt de
   // kaart in op een lege plek.
@@ -339,11 +397,13 @@ function KaartMetMeldingen() {
   useEffect(() => {
     let levend = true;
     if (!params.id) { setFocus(null); return; }
+    // Vanaf een andere melding gekomen: de brand van de vorige tik telt niet meer.
+    setBrand(null);
     haalMelding(params.id)
       .then((m) => { if (levend) setFocus(m); })
       .catch(() => { if (levend) setFocus(null); });
     return () => { levend = false; };
-  }, [params.id]);
+  }, [params.id, params.t]);
 
   useEffect(() => {
     let levend = true;
@@ -554,6 +614,12 @@ function KaartMetMeldingen() {
   const spoorGepast = useRef<string | null>(null);
   const spoorTik = useRef(0);
   const spoorHexRef = useRef<string | null>(null);
+  const wisLijn = React.useCallback(() => {
+    spoorHexRef.current = null;
+    spoorGepast.current = null;
+    setSpoorHex(null);
+    setVliegSpoor([]);
+  }, []);
   const openToestel = React.useCallback(
     (v: Vliegtuig) => {
       spoorTik.current = Date.now();
@@ -563,7 +629,8 @@ function KaartMetMeldingen() {
         setVliegSpoor([]);
         setSpoorHex(v.hex);
       }
-      if (bovenaan() === 'Vaartuig') sluitRitBlad();
+      setBrand(null);
+      if (bovenaan() !== 'Vliegtuig') sluitRitBlad();
       navigation.navigate('Vliegtuig', { vliegtuig: v });
     },
     [navigation, sluitRitBlad, bovenaan],
@@ -626,26 +693,40 @@ function KaartMetMeldingen() {
   };
   /** Een tik op een satellietgloed is voor de pin die daar staat, anders voor de kaart. */
   const tikOpGloed = async () => {
-    const punt = vinger.current;
-    const kaart = mapRef.current;
-    if (!punt || !kaart || !regio) return;
-    const plek = await kaart.coordinateForPoint(punt).catch(() => null);
-    const g = plek ? pinBijTik(groepen, plek, regio.longitudeDelta, width, isIOS ? 0 : 18) : null;
+    const g = await groepBijVinger();
     if (g) openGroep(g); else wisSpoor();
   };
-  const tikRef = useRef(tikOpGloed);
-  tikRef.current = tikOpGloed;
-  const opGloed = React.useCallback(() => { void tikRef.current(); }, []);
+  /**
+   * Een toestel of vaartuig ligt vaak half over een brand (een helikopter aan
+   * de grond ernaast). Dan wint wat het dichtst bij de vinger zit (23-12).
+   */
+  const tikOpVoertuig = async (eigen: { lat: number; lon: number }, open: () => void) => {
+    const g = await groepBijVinger(eigen);
+    if (g) openGroep(g); else open();
+  };
+  const groepBijVinger = async (naast?: { lat: number; lon: number }) => {
+    const punt = vinger.current;
+    const kaart = mapRef.current;
+    if (!punt || !kaart || !regio) return null;
+    const plek = await kaart.coordinateForPoint(punt).catch(() => null);
+    if (!plek) return null;
+    const optil = isIOS ? 0 : 18;
+    const g = pinBijTik(groepen, plek, regio.longitudeDelta, width, optil);
+    if (!g || !naast) return g;
+    return tikAfstand(g, plek, regio.longitudeDelta, width, optil) < tikAfstand(naast, plek, regio.longitudeDelta, width) ? g : null;
+  };
+  const tikRef = useRef({ gloed: tikOpGloed, voertuig: tikOpVoertuig });
+  tikRef.current = { gloed: tikOpGloed, voertuig: tikOpVoertuig };
+  const opGloed = React.useCallback(() => { void tikRef.current.gloed(); }, []);
+  const opToestel = React.useCallback((v: Vliegtuig) => { void tikRef.current.voertuig(v, () => openToestel(v)); }, [openToestel]);
   const wisSpoor = React.useCallback(() => {
     // De tik op het toestel zelf komt soms ook als kaarttik binnen.
     if (Date.now() - spoorTik.current < 600) return;
     // Eerst alleen het blad dicht, het spoor blijft; een tweede tik wist het.
     if (sluitRitBlad()) return;
-    spoorHexRef.current = null;
-    spoorGepast.current = null;
-    setSpoorHex(null);
-    setVliegSpoor([]);
-  }, [sluitRitBlad]);
+    setBrand(null);
+    wisLijn();
+  }, [sluitRitBlad, wisLijn]);
 
   // Vaartuigen (13-11): alleen ophalen als er een waterlaag aan staat en de
   // kaart in beeld is (vaartuigen.ts); elk verzoek telt bij de backend als
@@ -669,11 +750,13 @@ function KaartMetMeldingen() {
   const openVaartuig = React.useCallback(
     (v: Vaartuig) => {
       spoorTik.current = Date.now();
-      if (bovenaan() === 'Vliegtuig') sluitRitBlad();
+      setBrand(null);
+      if (bovenaan() !== 'Vaartuig') sluitRitBlad();
       navigation.navigate('Vaartuig', { vaartuig: v });
     },
     [navigation, sluitRitBlad, bovenaan],
   );
+  const opVaartuig = React.useCallback((v: Vaartuig) => { void tikRef.current.voertuig(v, () => openVaartuig(v)); }, [openVaartuig]);
 
   // Afgesloten wegen (05-12, Premium): alleen ophalen met de laag aan en de
   // kaart in beeld (wegen.ts). Zelfde korte herteken-puls als de andere lagen.
@@ -710,12 +793,45 @@ function KaartMetMeldingen() {
 
   // De wind alleen bij de brand waar je op tikte (keuze Chris 23-12), nooit
   // bij alle branden tegelijk. Het vlak onder de wind is Premium.
-  const windBij = focus && wegSoortVoor(focus) === 'fire' && !isAfgelopen(focus) ? focus : null;
+  // Onder een blad blijft hij staan; alleen op een andere pagina of een ander
+  // tabblad niet.
+  const kaartTeZien = inBeeld || (boven !== 'Kaart' && boven !== 'Detail');
+  const windBij = brand ?? (focus && wegSoortVoor(focus) === 'fire' && !isAfgelopen(focus) ? focus : null);
   const windLon = windBij ? windBij.lon ?? windBij.lng : null;
-  const wind = useWindBij(!!windBij && inBeeld, windBij?.lat, windLon);
+  const wind = useWindBij(!!windBij && kaartTeZien, windBij?.lat, windLon);
   const windVlak = premium && wind && windBij && windBij.lat != null && windLon != null
     ? benedenwinds(windBij.lat, windLon, wind, windBij.geometry, plaatsOnnauwkeurig(windBij))
     : null;
+
+  // Na een tik op een brand: het gebied onder de wind (of anders de brand met
+  // zijn waarschuwingsgebied) in de strook boven het blad. Even wachten op de
+  // wind, zodat de kaart één keer beweegt en niet twee.
+  const vlakSleutel = brand && windVlak ? `${brand.id}:${wind?.van}:${wind?.kmh}` : null;
+  const brandGepast = useRef<string | null>(null);
+  useEffect(() => {
+    if (!brand) { brandGepast.current = null; return; }
+    if (brandGepast.current === brand.id) return;
+    const pas = () => {
+      const bLon = brand.lon ?? brand.lng;
+      if (brand.lat == null || bLon == null) return;
+      brandGepast.current = brand.id;
+      const doos = omvang(brand.geometry);
+      const naar = spoorBovenBlad(
+        [
+          { lat: brand.lat, lon: bLon },
+          ...(windVlak ?? []).map((c) => ({ lat: c.latitude, lon: c.longitude })),
+          ...(doos ? [{ lat: doos[0], lon: doos[1] }, { lat: doos[2], lon: doos[3] }] : []),
+        ],
+        { breedte: width, hoogte: height, boven: 120, blad: BRAND_BLAD },
+        // Zonder vlak: niet dieper inzoomen dan je al was, en hooguit ±25 km.
+        windVlak || doos ? 0.05 : Math.min(0.25, regio?.latitudeDelta ?? 0.25),
+      );
+      if (naar) vlieg(naar, duur(400));
+    };
+    if (vlakSleutel) { pas(); return; }
+    const t = setTimeout(pas, 900);
+    return () => clearTimeout(t);
+  }, [brand, vlakSleutel]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Nooit meer een leeg scherm terwijl we op een plek wachten: weten we nog
   // niets, dan opent de kaart op heel Australië en zoomt hij in zodra de plek
@@ -744,6 +860,8 @@ function KaartMetMeldingen() {
 
   const lagen = (
     <>
+        {/* Altijd als eerste: zie WindVlak. */}
+        <WindVlak punten={windVlak} />
         {/* De straalcirkel stond hier tot 18-08. Die hoorde bij een kaart die
             jouw meldingsinstellingen volgde; nu de kaart alles toont, tekende
             hij een grens die nergens meer over gaat (wens Chris). */}
@@ -751,6 +869,7 @@ function KaartMetMeldingen() {
           const k = vlakKleur(niveau);
           return vlakken.map((v, i) => (
             <Polygon
+              {...LAAG}
               key={`vlak-${m.id}-${i}`}
               coordinates={v.coordinates}
               holes={v.holes}
@@ -772,6 +891,7 @@ function KaartMetMeldingen() {
             const plaats = plaatsRegel(eerste.location, eerste.city);
             return (
               <Marker
+                {...LAAG}
                 key={g.sleutel}
                 coordinate={{ latitude: g.lat, longitude: g.lon }}
                 // De punt van de pin staat op de plek.
@@ -802,6 +922,7 @@ function KaartMetMeldingen() {
           const eenPlek = isEenPlek(g);
           return (
             <Marker
+              {...LAAG}
               key={g.sleutel}
               coordinate={{ latitude: g.lat, longitude: g.lon }}
               // Een groepje is een bolletje en staat dus gecentreerd.
@@ -826,38 +947,21 @@ function KaartMetMeldingen() {
             onTik={opGloed}
           />
         ))}
-        {wegen.map((w) => (
-          <WegMarker
-            key={`weg-${w.id}`}
-            w={w}
-            dichtbij={wegDichtbij}
-            tracksViewChanges={Platform.OS === 'android' ? wegHerteken : false}
-          />
-        ))}
-        {windVlak ? <WindVlak punten={windVlak} /> : null}
-        {wind && windBij?.lat != null && windLon != null ? (
-          <WindMarker
-            // Op iOS staat een marker stil; een andere wind is een nieuwe marker.
-            key={`wind-${windBij.id}-${wind.van}-${wind.kmh}`}
-            lat={windBij.lat}
-            lon={windLon}
-            van={wind.van}
-            kmh={wind.kmh}
-            // Apple Maps zet het midden van de pin op de plek, Google de punt.
-            top={isIOS ? 27 : 4}
-            tracksViewChanges={Platform.OS === 'android'}
-          />
-        ) : null}
+        {wegen.map((w) => (w.lijn ? <WegLijn key={`weglijn-${w.id}`} w={w} dichtbij={wegDichtbij} /> : null))}
+        {wegDichtbij ? wegen.map((w) => (
+          <WegMarker key={`weg-${w.id}`} w={w} tracksViewChanges={Platform.OS === 'android' ? wegHerteken : false} />
+        )) : null}
         {vaartuigen.map((v) => (
           <VaartuigMarker
             key={`water-${v.mmsi}`}
             v={v}
             tracksViewChanges={Platform.OS === 'android' ? waterHerteken : false}
-            onPress={openVaartuig}
+            onPress={opVaartuig}
           />
         ))}
         {spoorLijn && spoorToestel ? (
           <Polyline
+            {...LAAG}
             coordinates={spoorLijn}
             strokeColor={kleurVan(spoorToestel)}
             strokeWidth={3}
@@ -874,21 +978,57 @@ function KaartMetMeldingen() {
             stil={stilVan.get(v.hex) ?? false}
             water={waterVan.get(v.hex) ?? false}
             tracksViewChanges={Platform.OS === 'android' ? luchtHerteken : false}
-            onPress={openToestel}
+            onPress={opToestel}
           />
         ))}
+        {/* Als laatste, zodat hij op Android geen andere laag verdringt (WindVlak). */}
+        {wind && windBij?.lat != null && windLon != null ? (
+          <WindMarker
+            // Op iOS staat een marker stil; een andere wind is een nieuwe marker.
+            key={`wind-${windBij.id}-${wind.van}-${wind.kmh}`}
+            lat={windBij.lat}
+            lon={windLon}
+            van={wind.van}
+            kmh={wind.kmh}
+            // Apple Maps zet het midden van de pin op de plek, Google de punt.
+            top={isIOS ? 27 : 4}
+            tracksViewChanges={Platform.OS === 'android'}
+          />
+        ) : null}
     </>
   );
   const lagenRef = useRef<React.ReactNode>(null);
-  if (kaartKlaar && !kaartWeg) lagenRef.current = lagen;
+  // Android: elke laag houdt zijn plek, nieuwe komen achteraan (vasteVolgorde).
+  // De vorige volgorde telt pas als hij ook echt op de kaart staat.
+  const getekend = useRef<string[]>([]);
+  let volgorde = getekend.current;
+  if (isIOS) lagenRef.current = lagen;
+  else if (kaartWeg) { lagenRef.current = null; volgorde = []; }
+  else if (kaartKlaar) {
+    const los = new Map(
+      (React.Children.toArray(lagen.props.children) as React.ReactElement[]).map((el) => [String(el.key), el]),
+    );
+    volgorde = vasteVolgorde(volgorde, [...los.keys()]);
+    lagenRef.current = volgorde.map((k) => los.get(k));
+  }
+  useLayoutEffect(() => { getekend.current = volgorde; });
 
   return (
-    <View style={styles.root} onTouchStart={(e) => { vinger.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY }; }}>
-      <MapView
+    <View
+      style={styles.root}
+      // Android: Detail ligt als doorzichtige pagina boven deze kaart; TalkBack
+      // hoort hem dan niet voor te lezen.
+      importantForAccessibility={!isIOS && boven === 'Detail' ? 'no-hide-descendants' : 'auto'}
+      onTouchStart={(e) => { vinger.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY }; }}
+    >
+      {kaartWeg ? null : <MapView
+        key={kaartBeurt}
         ref={mapRef}
         style={StyleSheet.absoluteFill}
-        initialRegion={beginRegio}
-        onRegionChangeComplete={setRegio}
+        initialRegion={versBeeld.current ?? beginRegio}
+        // Over de datumgrens heen (heel Australië in beeld) geeft Google een
+        // negatieve breedte; de app dacht dan dat je dichtbij was.
+        onRegionChangeComplete={(r) => setRegio(r.longitudeDelta < 0 ? { ...r, longitudeDelta: r.longitudeDelta + 360 } : r)}
         onMapReady={isIOS ? undefined : () => setKaartKlaar(true)}
         onPress={(e) => { if (e.nativeEvent.action !== 'marker-press') wisSpoor(); }}
         showsUserLocation={inst.volgLocatie}
@@ -912,7 +1052,7 @@ function KaartMetMeldingen() {
         customMapStyle={keuze.kaartType === 'standard' ? kaartStijlVoor(C.donker) : undefined}
       >
         {lagenRef.current}
-      </MapView>
+      </MapView>}
       <KnoppenLaag>
         <FilterPil
           tekst={samenvatting}

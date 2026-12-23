@@ -60,8 +60,10 @@ export function windRegel(u: WindUur): string {
   return u.kmh < ZWAK ? 'Hardly any direction' : `Blowing towards the ${streek(naar(u))}`;
 }
 
-/** Onder 10 km/u draait de wind te makkelijk om een kant aan te wijzen. */
-const VLAK_VANAF = 10;
+/** Onder 10 km/u draait de wind te makkelijk om een kant aan te wijzen: dan rondom. */
+const RICHTING_VANAF = 10;
+/** Zo ver (km) loopt het vlak door, naar de kracht van de wind. */
+const bereik = (kmh: number) => (kmh >= 50 ? 7 : kmh >= 30 ? 5 : kmh >= RICHTING_VANAF ? 3 : 2);
 /** Halve hoek van het vlak: ruim, want de wind schommelt en draait om heuvels. */
 const HOEK = 35;
 /** Groter dan dit (km, hoek tot hoek) zegt een gebied niet waar de brand is. */
@@ -73,13 +75,14 @@ type Punt = { latitude: number; longitude: number };
 /**
  * De kant onder de wind van een brand, als omtrek voor de kaart. Hij begint
  * bij het gebied dat de dienst publiceerde, en anders bij een cirkel om de
- * pin (groter als de pin bij benadering is). Hij loopt 3 km door, en 5 km
- * vanaf 30 km/u. Null bij te weinig wind of een te groot gebied.
+ * pin (groter als de pin bij benadering is). Hoe harder de
+ * wind, hoe verder hij doorloopt; bij weinig wind gaat hij rondom (23-12).
+ * Null bij een te groot gebied.
  */
 export function benedenwinds(
   lat: number, lon: number, u: WindUur, gebied: Geometry | null | undefined, onnauwkeurig: boolean,
 ): Punt[] | null {
-  if (u.kmh < VLAK_VANAF || !Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
   const perLon = KM_PER_GRAAD * Math.cos((lat * Math.PI) / 180);
   const doos = omvang(gebied);
   // Rekenen in kilometers rond de pin.
@@ -91,9 +94,10 @@ export function benedenwinds(
     const r = onnauwkeurig ? 2 : 0.5;
     rand = Array.from({ length: 24 }, (_, i) => [r * Math.sin((i * Math.PI) / 12), r * Math.cos((i * Math.PI) / 12)]);
   }
-  const ver = u.kmh >= 30 ? 5 : 3;
+  const ver = bereik(u.kmh);
+  const hoek = u.kmh < RICHTING_VANAF ? 180 : HOEK;
   const punten = [...rand];
-  for (let h = -HOEK; h <= HOEK; h += HOEK / 4) {
+  for (let h = -hoek; h <= hoek; h += hoek / (hoek > HOEK ? 12 : 4)) {
     const g = ((naar(u) + h) * Math.PI) / 180;
     for (const [x, y] of rand) punten.push([x + ver * Math.sin(g), y + ver * Math.cos(g)]);
   }
@@ -128,5 +132,10 @@ export function beeldOm(punten: Punt[]): Punt & { latitudeDelta: number; longitu
   };
 }
 
-export const VLAK_UITLEG =
-  'The dashed area is downwind of the fire: smoke and embers are most likely to go that way, and can travel further. It does not predict where the fire will spread, and outside it is not always safe. Follow the official warnings.';
+/** De uitleg onder het vlak; bij weinig wind wijst het geen kant op. */
+export function vlakUitleg(u: WindUur): string {
+  const kant = u.kmh < RICHTING_VANAF
+    ? 'The wind is light and can turn, so the dashed area goes all the way around the fire. Smoke and embers can travel further.'
+    : 'The dashed area is downwind of the fire: smoke and embers are most likely to go that way, and can travel further.';
+  return `${kant} It does not predict where the fire will spread, and outside it is not always safe. Follow the official warnings.`;
+}

@@ -12,6 +12,7 @@
 import React from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { Marker } from 'react-native-maps';
+import { LAAG } from '../kaartLaag';
 import Svg, { Path } from 'react-native-svg';
 import { mdiAnchor } from '@mdi/js';
 import { opKleur } from '../kleur';
@@ -76,6 +77,7 @@ function VaartuigMarkerInner({ v, tracksViewChanges, onPress }: {
   const laag = waterLaag(v.soort);
   return (
     <Marker
+      {...LAAG}
       // v.lat en v.lon zijn in parseVaartBeeld al tot geldige getallen gemaakt.
       coordinate={{ latitude: v.lat, longitude: v.lon }}
       anchor={{ x: 0.5, y: 0.5 }}

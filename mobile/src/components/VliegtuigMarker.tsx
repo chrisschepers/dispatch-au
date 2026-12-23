@@ -13,6 +13,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import { Marker } from 'react-native-maps';
+import { LAAG } from '../kaartLaag';
 import Svg, { Ellipse, Line, Path, Rect } from 'react-native-svg';
 import { Icoon } from './Icoon';
 import { opKleur } from '../kleur';
@@ -176,6 +177,7 @@ function VliegtuigMarkerInner({ v, stil, water = false, tracksViewChanges, onPre
   const plek = usePlek(v, stil);
   return (
     <Marker
+      {...LAAG}
       coordinate={plek}
       anchor={{ x: 0.5, y: 0.5 }}
       tracksViewChanges={tracksViewChanges}

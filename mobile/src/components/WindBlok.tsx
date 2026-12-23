@@ -10,7 +10,7 @@ import { T, F, type Palet } from '../theme';
 import { useThema, useStijlen, useKaartStijl } from '../thema';
 import { Drukbaar } from './Drukbaar';
 import { Icoon } from './Icoon';
-import { naar, windRegel, windTitel, VLAK_UITLEG, WIND_BRON, WIND_UITLEG, type WindUur } from '../windData';
+import { naar, windRegel, windTitel, vlakUitleg, WIND_BRON, WIND_UITLEG, type WindUur } from '../windData';
 
 export function WindBlok({ wind, vlak, onSlot }: {
   wind: WindUur;
@@ -34,7 +34,7 @@ export function WindBlok({ wind, vlak, onSlot }: {
           <Text style={styles.sub}>{windRegel(wind)}</Text>
         </View>
       </View>
-      {vlak ? <Text style={styles.sub}>{VLAK_UITLEG}</Text> : null}
+      {vlak ? <Text style={styles.sub}>{vlakUitleg(wind)}</Text> : null}
       {onSlot ? (
         <Drukbaar style={styles.slot} markeer onPress={onSlot} hint="Shows what Premium adds">
           <Icoon naam="slot" grootte={18} kleur={C.textSecondary} />

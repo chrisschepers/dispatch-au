@@ -8,6 +8,21 @@
 /** Zo ver (in punten) mag je naast het midden van een pin tikken. */
 export const TIK_MARGE = 28;
 
+/** Hoeveel punten op het scherm er tussen de tik en het midden van een pin zit. */
+export function tikAfstand(
+  p: { lat: number; lon: number },
+  tik: { latitude: number; longitude: number },
+  longitudeDelta: number,
+  breedte: number,
+  optil = 0,
+): number {
+  if (!(longitudeDelta > 0) || !(breedte > 0)) return Infinity;
+  const perGraad = breedte / longitudeDelta;
+  // Mercator: een breedtegraad is op het scherm hoger naarmate je zuidelijker zit.
+  const rek = 1 / Math.cos((tik.latitude * Math.PI) / 180);
+  return Math.hypot((p.lon - tik.longitude) * perGraad, (tik.latitude - p.lat) * perGraad * rek - optil);
+}
+
 /**
  * De dichtstbijzijnde pin binnen TIK_MARGE van de tik, anders null.
  * `optil`: hoeveel punten het midden van de pin boven zijn plek staat.
@@ -19,16 +34,10 @@ export function pinBijTik<T extends { lat: number; lon: number }>(
   breedte: number,
   optil = 0,
 ): T | null {
-  if (!(longitudeDelta > 0) || !(breedte > 0)) return null;
-  const perGraad = breedte / longitudeDelta;
-  // Mercator: een breedtegraad is op het scherm hoger naarmate je zuidelijker zit.
-  const rek = 1 / Math.cos((tik.latitude * Math.PI) / 180);
   let beste: T | null = null;
   let afstand = TIK_MARGE;
   for (const p of pinnen) {
-    const x = (p.lon - tik.longitude) * perGraad;
-    const y = (tik.latitude - p.lat) * perGraad * rek - optil;
-    const d = Math.hypot(x, y);
+    const d = tikAfstand(p, tik, longitudeDelta, breedte, optil);
     if (d <= afstand) { beste = p; afstand = d; }
   }
   return beste;

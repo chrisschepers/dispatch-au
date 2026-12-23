@@ -14,6 +14,7 @@
 import React, { useRef } from 'react';
 import { Image } from 'react-native';
 import { Marker, type MapMarker } from 'react-native-maps';
+import { LAAG } from '../kaartLaag';
 import { gloedDekking, type GloedMaat, type Hotspot } from '../hotspotData';
 
 const GLOED = {
@@ -32,6 +33,7 @@ export const HotspotMarker = React.memo(function HotspotMarker({ h, maat, tracks
   const g = GLOED[maat];
   return (
     <Marker
+      {...LAAG}
       ref={ref}
       coordinate={{ latitude: h.lat, longitude: h.lon }}
       anchor={{ x: 0.5, y: 0.5 }}

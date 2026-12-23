@@ -43,6 +43,8 @@ import GroepScreen from './screens/GroepScreen';
 import KaartFiltersScreen from './screens/KaartFiltersScreen';
 import KaartLagenScreen from './screens/KaartLagenScreen';
 import VliegtuigScreen from './screens/VliegtuigScreen';
+import BrandScreen from './screens/BrandScreen';
+import { BRAND_BLAD } from './brandBlad';
 import VaartuigScreen from './screens/VaartuigScreen';
 
 /**
@@ -73,6 +75,8 @@ export type StapelParams = {
     | { vliegtuig: Vliegtuig; toestel?: undefined; vlucht?: undefined; spoor?: undefined }
     | { toestel: Toestel; vliegtuig?: undefined; vlucht?: string | null; spoor?: SpoorPunt[] };
   Vaartuig: { vaartuig: Vaartuig };
+  /** Een brand aangetikt op de kaart: een blad, de kaart blijft staan (BrandScreen). */
+  Brand: { melding: Melding };
 };
 
 export type TabParams = {
@@ -192,6 +196,8 @@ const ritBlad: NativeStackNavigationOptions = { sheetAllowedDetents: [0.6, 1] };
  */
 const kaartRitBlad: NativeStackNavigationOptions = { ...ritBlad, sheetLargestUndimmedDetentIndex: 0 };
 
+const brandBlad: NativeStackNavigationOptions = { sheetAllowedDetents: [BRAND_BLAD, 0.85], sheetLargestUndimmedDetentIndex: 0 };
+
 function useKop(): NativeStackNavigationOptions {
   const C = useThema();
   const minderBeweging = useMinderBeweging();
@@ -242,13 +248,23 @@ function NieuwsStapel() {
  * blad in glas. Android: een BottomSheet (react-native-screens); de greep
  * tekent GroepScreen zelf, want sheetGrabberVisible is alleen voor iOS.
  */
+/**
+ * Android maakt de kaart los zodra er een gewone pagina overheen schuift, en
+ * react-native-maps kan zijn lagen daarna niet meer weghalen: een windvlak of
+ * een rode Google-pin bleef staan (23-12). Als doorzichtige pagina blijft de
+ * kaart eronder gewoon hangen. De pagina zelf is dicht en ziet er gelijk uit.
+ */
+const kaartDetailOpties: typeof detailOpties = isIOS
+  ? detailOpties
+  : { ...detailOpties, presentation: 'transparentModal', animation: 'slide_from_right' };
+
 function KaartStapel() {
   const kop = useKop();
   const blad = useBlad();
   return (
     <Stapel.Navigator screenOptions={kop}>
       <Stapel.Screen name="Kaart" component={KaartScreen} options={{ title: 'Map', headerShown: false }} />
-      <Stapel.Screen name="Detail" component={DetailScreen} getId={detailId} options={detailOpties} />
+      <Stapel.Screen name="Detail" component={DetailScreen} getId={detailId} options={kaartDetailOpties} />
       <Stapel.Screen name="Groep" component={GroepScreen} options={{ ...blad, sheetAllowedDetents: [0.5, 1] }} />
       {/* Filters: zo hoog als de inhoud, zoals het paneel van de grote app. */}
       <Stapel.Screen name="KaartFilters" component={KaartFiltersScreen} options={{ ...blad, sheetAllowedDetents: 'fitToContents' }} />
@@ -261,6 +277,7 @@ function KaartStapel() {
         options={({ route }) => ({ ...blad, ...(route.params?.vliegtuig ? kaartRitBlad : ritBlad) })}
       />
       <Stapel.Screen name="Vaartuig" component={VaartuigScreen} options={{ ...blad, ...kaartRitBlad }} />
+      <Stapel.Screen name="Brand" component={BrandScreen} options={{ ...blad, ...brandBlad }} />
     </Stapel.Navigator>
   );
 }
