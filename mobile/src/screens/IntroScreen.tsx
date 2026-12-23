@@ -1,176 +1,241 @@
 /**
- * Startscherm (wens Chris 27-09, naar het voorbeeld van Alarmeringen P2000):
- * acht stappen, elk met een telefoontje dat laat zien wat je krijgt. Na de
- * laatste stap volgt de proefperiode (BetaalmuurScreen), in dezelfde opmaak.
+ * Startscherm (wens Chris 27-09, naar het voorbeeld van Alarmeringen P2000).
+ * Sinds 23-12 vier stappen in plaats van acht: wat dit is, je plek, je
+ * meldingen, klaar. Daarna volgt de proefperiode (BetaalmuurScreen).
  *
- * Volgorde met een reden:
- * 1. eerst laten zien wát dit is;
- * 2. dan de twee toestemmingen, elk met uitleg vooraf. Een app die meteen om
- *    je locatie vraagt krijgt vaker "niet toestaan", en dan werkt de kern
- *    niet. Zeg je eerst waaróm, dan is de vraag logisch. Nee zeggen kan
- *    gewoon in de vraag van het systeem; de app gaat daarna door;
- * 3. dan wat je kunt instellen en wat er in een melding zit;
- * 4. als laatste "klaar", zodat wie de proef start een werkende app heeft.
+ * - De twee toestemmingen krijgen eerst uitleg: wie weet waarom, zegt vaker ja.
+ * - Weiger je je locatie, dan kies je meteen een plaats. Zonder plek toont de
+ *   app Melbourne en komen er geen meldingen voor je buurt.
+ * - Op de laatste stap staan de twee gratis waarschuwingen die anders diep in
+ *   Instellingen zitten: brandgevaar (alleen waar we dat hebben) en het
+ *   noodalarm. Dat laatste gaat door Focus of Niet storen, dus het staat uit
+ *   tot je het zelf aanzet.
  *
- * Bewust géén vegen: twee stappen zijn vragen, en die beantwoord je met de
- * knop, niet per ongeluk met je duim. Terug kan met de knop linksboven
- * (behalve op de toestemmingsstappen, zie onder) en op Android met de
- * systeemterug. De twee rondleidingsstappen uit punt 3 hebben rechtsboven
- * "Skip", naar "klaar": die houdt de 000-melding en leidt naar de proef.
+ * Bewust géén vegen: vragen beantwoord je met de knop, niet per ongeluk met
+ * je duim.
  */
-import React, { useEffect, useState } from 'react';
-import { BackHandler, Platform } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { BackHandler, Platform, StyleSheet, Text, View } from 'react-native';
 import { useInstellingen } from '../instellingen';
-import { vraagLocatiePermissie } from '../locatie';
+import { bepaalPlek, vraagLocatiePermissie } from '../locatie';
 import { registreerVoorPushMetInstellingen } from '../push';
 import { PUSH_BESCHIKBAAR } from '../pushBeschikbaar';
-import { IntroSchil } from '../components/intro/IntroSchil';
-import {
-  SchermLijst, SchermStraal, SchermVergrendel, SchermDiensten, SchermDetail, SchermNieuws, SchermKaart,
-} from '../components/intro/Schermpjes';
+import { haalBrandgevaar } from '../api';
+import { IOS_KRITIEK_IN_BUILD, maakKritiekKanaal, vraagKritiekToestemming } from '../noodalarm';
+import { INTRO, IntroSchil } from '../components/intro/IntroSchil';
+import { SchermKaart, SchermLijst, SchermStraal, SchermVergrendel } from '../components/intro/Schermpjes';
+import { PlaatsZoeker } from '../components/PlaatsZoeker';
+import { Schakelaar } from '../components/Schakelaar';
+import { F } from '../theme';
 
 interface Props { klaar: () => void }
 
-interface Stap {
-  titel: string;
-  tekst: string;
-  knop: string;
-  scherm: React.ReactNode;
-  donker?: boolean;
-  actie?: 'locatie' | 'meldingen';
-  /** Rondleiding, geen vraag: mag je overslaan (Apple HIG: onboarding is overslaanbaar). */
-  overslaanbaar?: boolean;
-}
+type Soort = 'welkom' | 'locatie' | 'meldingen' | 'klaar';
 
-const ALLE_STAPPEN: Stap[] = [
-  {
-    titel: 'Welcome to Emergencies Near Me',
-    tekst: 'See what is happening around you right now: fires, rescues, storms, floods and other emergencies, straight from the official agencies.',
-    knop: 'Get started',
-    scherm: <SchermLijst />,
-  },
-  {
-    titel: 'Location',
-    tekst: 'Allow your location to see incidents nearby. Prefer a fixed suburb? You can set one later in Settings.',
-    knop: 'Continue',
-    scherm: <SchermStraal />,
-    actie: 'locatie',
-  },
-  {
-    titel: 'Alerts',
-    tekst: 'Get an alert as soon as something happens inside your radius. You choose which services and how far.',
-    knop: 'Continue',
-    scherm: <SchermVergrendel />,
-    donker: true,
-    actie: 'meldingen',
-  },
-  {
-    titel: 'Your services',
-    tekst: PUSH_BESCHIKBAAR
-      ? 'Choose what you follow, each with its own radius: a bushfire 50 km away matters, a road crash usually only nearby.'
-      : 'Choose how far to look for each service: a bushfire 50 km away matters, a road crash usually only nearby.',
-    knop: 'Continue',
-    scherm: <SchermDiensten metMeldingen={PUSH_BESCHIKBAAR} />,
-    overslaanbaar: true,
-  },
-  // De kaart met de toestellen is waar de app om bekend is en sinds 12-12
-  // gratis; tot 13-12 kwam hij in de rondleiding niet voor.
-  {
-    titel: 'Watch the response live',
-    tekst: 'Water bombers and rescue helicopters fly on the map as it happens. Tap one to see the route it has flown.',
-    knop: 'Continue',
-    scherm: <SchermKaart />,
-    donker: true,
-    overslaanbaar: true,
-  },
-  {
-    titel: 'Everything about an incident',
-    tekst: 'Map, Look Around, directions, the agency, warning level and timeline.',
-    knop: 'Continue',
-    scherm: <SchermDetail />,
-    overslaanbaar: true,
-  },
-  {
-    titel: 'Emergency news',
-    tekst: 'Fires, floods, storms and rescues from Australian news sites, with the incident from the map underneath when it matches. A tap opens the story at the source.',
-    knop: 'Continue',
-    scherm: <SchermNieuws />,
-    overslaanbaar: true,
-  },
-  {
-    titel: 'Ready to go',
-    tekst: 'New incidents appear automatically. Use the magnifier at the bottom to search all of Australia. This app is not an emergency service: in an emergency call 000.',
-    knop: 'Start',
-    scherm: <SchermLijst />,
-  },
-];
-
-/**
- * Zonder push (Android zonder google-services.json, pushBeschikbaar.ts) valt
- * de stap Alerts weg: geen belofte van meldingen en geen toestemmingsvraag
- * die nergens toe leidt. Op iOS blijven alle stappen staan.
- */
-const STAPPEN = ALLE_STAPPEN.filter((s) => PUSH_BESCHIKBAAR || s.actie !== 'meldingen');
+/** Zonder push (pushBeschikbaar.ts) valt de vraag om meldingen weg. */
+const STAPPEN: Soort[] = PUSH_BESCHIKBAAR
+  ? ['welkom', 'locatie', 'meldingen', 'klaar']
+  : ['welkom', 'locatie', 'klaar'];
 
 export default function IntroScreen({ klaar }: Props) {
-  const { inst, zet } = useInstellingen();
+  const { inst, zet, zetVeel } = useInstellingen();
   const [stap, setStap] = useState(0);
   const [bezig, setBezig] = useState(false);
-  const huidig = STAPPEN[stap]!;
+  // Locatie geweigerd: dezelfde stap, nu met de vraag welke plaats.
+  const [kiesPlaats, setKiesPlaats] = useState(false);
+  const [gevaarHier, setGevaarHier] = useState(false);
+  const soort = STAPPEN[stap]!;
 
   // Android: de systeemterug gaat een stap terug en sluit de app pas op de
-  // eerste stap (tot nu toe sloot hij hem op elke stap). Ook op de
-  // toestemmingsstappen: "geen weg terug vóór de systeemvraag" is Apples
-  // 5.1.1(iv) en geldt alleen voor iOS. Terwijl een vraag of de aanmelding
-  // loopt (bezig) slikken we hem in, zodat die niet half wordt afgebroken.
+  // eerste stap. Terwijl een vraag of de aanmelding loopt (bezig) slikken we
+  // hem in, zodat die niet half wordt afgebroken.
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (bezig) return true;
+      if (kiesPlaats) { setKiesPlaats(false); return true; }
       if (stap === 0) return false;
       setStap(stap - 1);
       return true;
     });
     return () => sub.remove();
-  }, [stap, bezig]);
+  }, [stap, bezig, kiesPlaats]);
+
+  // Brandgevaar alleen aanbieden waar we het hebben (VIC, NSW, ACT). Kijken
+  // zodra de plek bekend is, dus terwijl je de vraag over meldingen leest.
+  useEffect(() => {
+    if (soort !== 'meldingen') return;
+    let levend = true;
+    void (async () => {
+      const plek = await bepaalPlek(inst);
+      if (plek.bron === 'geen' || plek.bron === 'buiten-au') return;
+      const gevaar = await haalBrandgevaar(plek.lat, plek.lon);
+      if (levend) setGevaarHier(gevaar != null);
+    })().catch(() => {});
+    return () => { levend = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [soort]);
+
+  // Pas aan als de schakelaar ook in beeld staat: nooit ongezien.
+  const aangeboden = useRef(false);
+  useEffect(() => {
+    if (soort !== 'klaar' || !gevaarHier || !inst.notificaties || aangeboden.current) return;
+    aangeboden.current = true;
+    zet('brandgevaarMelding', true);
+  }, [soort, gevaarHier, inst.notificaties, zet]);
 
   async function verder() {
-    if (huidig.actie === 'locatie') {
+    if (soort === 'locatie' && !kiesPlaats) {
       setBezig(true);
-      await vraagLocatiePermissie().catch(() => false);
+      const ok = await vraagLocatiePermissie().catch(() => false);
       setBezig(false);
-    } else if (huidig.actie === 'meldingen') {
+      if (!ok) { setKiesPlaats(true); return; }
+      zet('volgLocatie', true);
+    } else if (soort === 'meldingen') {
       setBezig(true);
-      // Only switch alerts on when the device is really registered; until the
-      // push service exists (docs/PUSH-API.md) the switch stays off.
+      // Only switch alerts on when the device is really registered.
       const ok = await registreerVoorPushMetInstellingen({ ...inst, notificaties: true }).catch(() => false);
       zet('notificaties', ok === true);
       setBezig(false);
     }
+    setKiesPlaats(false);
     if (stap === STAPPEN.length - 1) klaar();
     else setStap(stap + 1);
   }
 
+  /**
+   * Het filter gaat naar de server zodra de intro klaar is (App.tsx); hier
+   * alleen wat de telefoon zelf nodig heeft. Android moet het kanaal hebben
+   * vóór de server erheen stuurt.
+   */
+  async function wisselAlarm(aan: boolean) {
+    if (aan) {
+      try { await maakKritiekKanaal(); } catch { return; }
+      if (IOS_KRITIEK_IN_BUILD) await vraagKritiekToestemming();
+    }
+    zet('noodalarm', aan);
+  }
+
+  const vast = { stap, aantal: STAPPEN.length, onKnop: () => { void verder(); }, bezig };
+
+  if (soort === 'welkom') {
+    return (
+      <IntroSchil
+        {...vast} sleutel="welkom" scherm={<SchermKaart />} schermDonker
+        titel="Welcome to Emergencies Near Me"
+        tekst="Fires, floods, storms and rescues around you, live on the map and straight from the official agencies."
+        knop="Get started"
+      />
+    );
+  }
+
+  if (soort === 'locatie' && kiesPlaats) {
+    const gekozen = !inst.volgLocatie && inst.handLat != null ? inst.handPlaats : null;
+    return (
+      <IntroSchil
+        {...vast} sleutel="plaats" scherm={null} beeld={<View />}
+        titel="Which place should we watch?"
+        tekst={(
+          <View style={styles.blok}>
+            <Text style={styles.tekst}>Your suburb or town is enough. You can change it later in Settings.</Text>
+            <View style={styles.vlak}>
+              <PlaatsZoeker
+                waarde={gekozen}
+                onKies={(k) => zetVeel({ volgLocatie: false, handPlaats: k.naam, handLat: k.lat, handLon: k.lon })}
+                onWis={() => zetVeel({ volgLocatie: true, handPlaats: null, handLat: null, handLon: null })}
+              />
+            </View>
+          </View>
+        )}
+        knop="Continue"
+        knopUit={!gekozen}
+        // De systeemvraag is al geweest, dus hier mag je verder zonder keuze.
+        onOverslaan={() => { void verder(); }}
+      />
+    );
+  }
+
+  // No way back on a permission step: Apple rejects a screen before the system
+  // prompt that lets you leave without seeing it (5.1.1(iv), UV Sun Index
+  // 02-07). The button always leads to the prompt, labelled "Continue".
+  if (soort === 'locatie') {
+    return (
+      <IntroSchil
+        {...vast} sleutel="locatie" scherm={<SchermStraal />}
+        titel="What is near you?"
+        tekst="Your location shows what is happening around you, and which warnings are for your place. If you would rather not share it, you can pick a suburb next."
+        knop="Continue"
+      />
+    );
+  }
+
+  if (soort === 'meldingen') {
+    return (
+      <IntroSchil
+        {...vast} sleutel="meldingen" scherm={<SchermVergrendel />} schermDonker
+        titel="Hear about it in time"
+        tekst="Get an alert when there is an official warning for your place: Advice, Watch and Act or Emergency Warning."
+        knop="Continue"
+      />
+    );
+  }
+
   return (
     <IntroSchil
-      sleutel={stap}
-      scherm={huidig.scherm}
-      schermDonker={huidig.donker}
-      titel={huidig.titel}
-      tekst={huidig.tekst}
-      stap={stap}
-      aantal={STAPPEN.length}
-      knop={huidig.knop}
-      onKnop={verder}
-      bezig={bezig}
-      // No way back on a permission step: Apple rejects a screen before the
-      // system prompt that lets you leave without seeing it (5.1.1(iv), UV Sun
-      // Index 02-07). The button always leads to the prompt, labelled
-      // "Continue" rather than "Allow", which Apple also flags.
-      onTerug={stap > 0 && !huidig.actie ? () => setStap(stap - 1) : undefined}
-      // Skip landt op "klaar", niet meteen in de app: daar staan de
-      // 000-melding en de weg naar de proefperiode.
-      onOverslaan={huidig.overslaanbaar ? () => setStap(STAPPEN.length - 1) : undefined}
+      {...vast} sleutel="klaar" scherm={<SchermLijst />}
+      titel="Ready to go"
+      tekst={(
+        <View style={styles.blok}>
+          {inst.notificaties ? (
+            <View style={[styles.vlak, styles.keuzes]}>
+              {gevaarHier ? (
+                <Keuze
+                  titel="Fire danger for tomorrow"
+                  uitleg="Total Fire Bans, and Extreme or higher"
+                  aan={inst.brandgevaarMelding}
+                  wissel={(v) => zet('brandgevaarMelding', v)}
+                />
+              ) : null}
+              <Keuze
+                titel="Emergency Warning alarm"
+                uitleg={Platform.OS === 'android'
+                  ? 'The highest warning for your place, as an alarm'
+                  : IOS_KRITIEK_IN_BUILD
+                    ? 'The highest warning for your place, also on silent'
+                    : 'The highest warning for your place, also through Focus'}
+                aan={inst.noodalarm}
+                wissel={(v) => { void wisselAlarm(v); }}
+              />
+            </View>
+          ) : null}
+          <Text style={styles.tekst}>This app is not an emergency service. In an emergency, call 000.</Text>
+        </View>
+      )}
+      knop="Start"
+      onTerug={() => setStap(stap - 1)}
     />
   );
 }
+
+function Keuze({ titel, uitleg, aan, wissel }: { titel: string; uitleg: string; aan: boolean; wissel: (v: boolean) => void }) {
+  return (
+    <View style={styles.keuze}>
+      <View style={styles.keuzeTekst} accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+        <Text style={styles.keuzeTitel}>{titel}</Text>
+        <Text style={styles.keuzeUitleg}>{uitleg}</Text>
+      </View>
+      <Schakelaar value={aan} onValueChange={wissel} label={titel} hint={uitleg} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  blok: { gap: 14, marginTop: 10 },
+  tekst: { fontSize: 16.5, lineHeight: 23, color: INTRO.zacht, textAlign: 'center' },
+  vlak: { backgroundColor: INTRO.vlak, borderRadius: 16, borderCurve: 'continuous', paddingHorizontal: 14, paddingVertical: 10 },
+  keuzes: { gap: 12 },
+  keuze: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
+  keuzeTekst: { flex: 1, gap: 2 },
+  keuzeTitel: { fontSize: 16, fontWeight: F.weightSemibold, color: INTRO.tekst },
+  keuzeUitleg: { fontSize: 13.5, lineHeight: 18, color: INTRO.zacht },
+});

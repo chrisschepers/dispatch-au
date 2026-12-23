@@ -22,15 +22,9 @@ import { T, F, isIOS, type Palet } from '../theme';
 import { useThema, useStijlen } from '../thema';
 import { Drukbaar } from './Drukbaar';
 import { Icoon } from './Icoon';
+import { plaatsenUit, type PlaatsKeuze, type Ruw } from '../plaatsKeuze';
 
-export interface PlaatsKeuze { naam: string; lat: number; lon: number }
-
-interface Ruw {
-  display_name?: string;
-  lat?: string;
-  lon?: string;
-  address?: Record<string, string>;
-}
+export type { PlaatsKeuze };
 
 /** Minder tekens geeft vooral ruis en onnodige verzoeken. */
 export const MIN_TEKENS = 3;
@@ -66,30 +60,7 @@ export async function zoekPlaatsen(vraag: string): Promise<PlaatsKeuze[]> {
   if (!res.ok) throw new Error(`Nominatim ${res.status}`);
   const data: Ruw[] = await res.json();
 
-  const gezien = new Set<string>();
-  const uit: PlaatsKeuze[] = [];
-  for (const item of data) {
-    const a = item.address ?? {};
-    const naam = a.city ?? a.town ?? a.village ?? a.hamlet ?? a.municipality ?? '';
-    if (!naam || !item.lat || !item.lon) continue;
-    const provincie = a.state ?? a.province ?? '';
-    const sleutel = `${naam.toLowerCase()}|${provincie.toLowerCase()}`;
-    if (gezien.has(sleutel)) continue;
-    gezien.add(sleutel);
-    // Provincie erbij bij dubbele namen (Bergen NH / Bergen L), zodat de
-    // gebruiker ziet welke hij kiest.
-    const dubbel = data.some((x) => {
-      const b = x.address ?? {};
-      const n = b.city ?? b.town ?? b.village ?? b.hamlet ?? '';
-      return n === naam && (b.state ?? '') !== provincie;
-    });
-    uit.push({
-      naam: dubbel && provincie ? `${naam} (${provincie})` : naam,
-      lat: Number(item.lat),
-      lon: Number(item.lon),
-    });
-    if (uit.length >= 6) break;
-  }
+  const uit = plaatsenUit(data, vraag);
   eerder.set(sleutel, uit);
   if (eerder.size > 30) eerder.delete(eerder.keys().next().value as string);
   return uit;
@@ -177,7 +148,7 @@ export function PlaatsZoeker({
             value={tekst}
             onChangeText={typ}
             onSubmitEditing={zoek}
-            placeholder="Suburb or town, then search"
+            placeholder="Suburb or town"
             placeholderTextColor={C.textMuted}
             autoCapitalize="words"
             autoCorrect={false}

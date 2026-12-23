@@ -14,7 +14,6 @@ import React from 'react';
 import {
   View, Text, StyleSheet, Image, type StyleProp, type TextStyle, type ViewStyle,
 } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import Svg, { Defs, LinearGradient, Stop, Rect } from 'react-native-svg';
 import type { Melding } from '../../api';
 import { DIENSTEN, type Dienst } from '../../diensten';
@@ -218,26 +217,6 @@ function Schakelaar({ aan = true }: { aan?: boolean }) {
   );
 }
 
-/**
- * Het icoon vooraan een instellingenrij, als in InstellingenScreen. iOS: wit
- * in een gekleurd tegeltje. Android: los op 24 (M3-lijstitem), een dienst in
- * zijn eigen kleur en de rest in textSecondary.
- */
-function RijIcoon({ icoon, tegel }: { icoon: IcoonNaam | Dienst; tegel: string }) {
-  if (isIOS) {
-    return (
-      <View style={[s.instIcoon, { backgroundColor: tegel }]}>
-        {typeof icoon === 'string'
-          ? <Icoon naam={icoon} grootte={15} kleur="#fff" />
-          : <DienstIcoon dienst={icoon} grootte={15} kleur="#fff" />}
-      </View>
-    );
-  }
-  return typeof icoon === 'string'
-    ? <Icoon naam={icoon} grootte={24} kleur={C.textSecondary} />
-    : <DienstIcoon dienst={icoon} grootte={24} kleur={icoon.kleur} />;
-}
-
 // ── Schermen ────────────────────────────────────────────────────────────────
 
 /**
@@ -370,224 +349,6 @@ function Push({ titel, tekst, tijd }: { titel: string; tekst: string; tijd: stri
   );
 }
 
-/**
- * Diensten aan/uit met een eigen straal, als in Instellingen op dit platform.
- * iOS: de grote titel, kopjes in kapitalen, tegeltjes en haarlijnen. Android:
- * de kleine M3-kopbalk, kopjes in de accentkleur en lijstitems zonder tegel
- * of scheidingslijn.
- *
- * Zonder push (`metMeldingen` false, Android zonder google-services.json)
- * alleen de afstand per dienst, zoals Instellingen die dan toont: geen
- * "Alerts for" en geen "Warnings only".
- */
-export function SchermDiensten({ metMeldingen = true }: { metMeldingen?: boolean }) {
-  const stralen = ['50 km', '10 km', '20 km', '30 km', '100 km', '10 km'];
-  const kop = [s.groepKop, !isIOS && s.instKopAndroid];
-  if (!metMeldingen) {
-    return (
-      <View style={s.scherm}>
-        <Text style={isIOS ? s.schermTitel : s.kopbalkTitel}>Settings</Text>
-        <Text style={kop}>Distance</Text>
-        <View style={s.groep}>
-          {DIENSTEN.map((d, i) => (
-            <View key={d.key} style={[s.instRij, isIOS && i > 0 && s.scheiding]}>
-              <RijIcoon icoon={d} tegel={d.kleur} />
-              <Text style={[s.rijLabel, !isIOS && s.instLabelAndroid, { flex: 1 }]}>{d.label}</Text>
-              <Text style={[s.rijWaarde, { color: d.kleur, fontWeight: '600' }]}>{stralen[i]}</Text>
-            </View>
-          ))}
-        </View>
-        <TabBalk actief="instellingen" />
-      </View>
-    );
-  }
-  return (
-    <View style={s.scherm}>
-      <Text style={isIOS ? s.schermTitel : s.kopbalkTitel}>Settings</Text>
-      <Text style={kop}>Alerts for</Text>
-      <View style={s.groep}>
-        {DIENSTEN.map((d, i) => (
-          <View key={d.key} style={[s.instRij, isIOS && i > 0 && s.scheiding]}>
-            <RijIcoon icoon={d} tegel={d.kleur} />
-            <View style={{ flex: 1 }}>
-              <Text style={[s.rijLabel, !isIOS && s.instLabelAndroid]}>{d.label}</Text>
-              <Text style={s.rijSub}>Within {stralen[i]}</Text>
-            </View>
-            <Schakelaar />
-          </View>
-        ))}
-      </View>
-      <Text style={kop}>General</Text>
-      <View style={s.groep}>
-        <View style={s.instRij}>
-          <RijIcoon icoon="alleenWaarschuwingen" tegel="#ff9500" />
-          <View style={{ flex: 1 }}>
-            <Text style={[s.rijLabel, !isIOS && s.instLabelAndroid]}>Warnings only</Text>
-            <Text style={s.rijSub}>Alert only for Watch and Act or higher</Text>
-          </View>
-          <Schakelaar aan={false} />
-        </View>
-      </View>
-      <TabBalk actief="instellingen" />
-    </View>
-  );
-}
-
-const DETAIL_RIJEN: Array<{ icoon: IcoonNaam; naam: string; post: string; nr: string }> = [
-  { icoon: 'bron', naam: 'CFA', post: 'Country Fire Authority', nr: 'VIC' },
-  { icoon: 'eenheden', naam: '6 resources', post: 'assigned to this incident', nr: 'Live' },
-];
-
-/** Detail van een melding: kaart, straatbeeld, route en voertuigen. */
-export function SchermDetail() {
-  return (
-    <View style={s.scherm}>
-      <View style={s.detailKaart}>
-        <NepKaart b={SCHERM_B} h={250} pinnen={[{ x: 170, y: 150, kleur: C.brandweer }]} />
-        <View style={s.straatbeeld}>
-          <Svg width="100%" height="100%" viewBox="0 0 110 70" preserveAspectRatio="none">
-            <Rect x={0} y={0} width={110} height={40} fill="#c9dcef" />
-            <Rect x={0} y={40} width={110} height={30} fill="#8f9194" />
-            <Rect x={8} y={14} width={40} height={30} fill="#9b5a45" />
-            <Rect x={52} y={10} width={50} height={34} fill="#b46a4f" />
-            <Rect x={14} y={22} width={8} height={9} fill="#e8eef5" />
-            <Rect x={30} y={22} width={8} height={9} fill="#e8eef5" />
-            <Rect x={60} y={18} width={9} height={10} fill="#e8eef5" />
-            <Rect x={78} y={18} width={9} height={10} fill="#e8eef5" />
-          </Svg>
-          <View style={s.verrekijker}>
-            <Icoon naam="straatbeeld" grootte={11} kleur="#fff" />
-          </View>
-        </View>
-      </View>
-      <View style={s.detailInhoud}>
-        <View style={s.titelRij}>
-          <View style={[s.titelIcoon, { backgroundColor: `${C.brandweer}18` }]}>
-            <MaterialCommunityIcons name="fire" size={22} color={C.brandweer} />
-          </View>
-          <Text style={s.detailTitel}>Grass fire</Text>
-        </View>
-        <View style={s.kaartje}>
-          <View style={s.navRij}>
-            <View style={s.navIcoon}>
-              <Icoon naam="route" grootte={15} kleur="#fff" />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={s.rijLabel}>Lancefield Rd, Kilmore</Text>
-              <Text style={s.rijSub}>Directions to the incident</Text>
-            </View>
-            <Text style={s.rijWaarde}>1.2 km</Text>
-          </View>
-        </View>
-        <Text style={s.groepKop}>From the agency</Text>
-        <View style={s.kaartje}>
-          {DETAIL_RIJEN.map(({ icoon, naam, post, nr }, i) => (
-            <View key={nr} style={[s.voertuig, i > 0 && s.scheiding]}>
-              <Icoon naam={icoon} grootte={18} kleur={C.brandweer} />
-              <View style={{ flex: 1 }}>
-                <Text style={s.rijLabel}>{naam}</Text>
-                <Text style={s.rijSub}>{post}</Text>
-              </View>
-              <Text style={s.nummer}>{nr}</Text>
-            </View>
-          ))}
-        </View>
-        <Text style={s.groepKop}>Timeline</Text>
-        <View style={[s.kaartje, { paddingVertical: 10 }]}>
-          {[
-            ['2:02 pm', 'Grass fire reported by CFA', C.brandweer],
-            ['2:09 pm', 'Watch and Act issued for Kilmore', C.accent],
-          ].map(([tijd, tekst, kleur]) => (
-            <View key={tijd} style={s.verloopRij}>
-              <View style={[s.verloopBol, { backgroundColor: kleur }]} />
-              <Text style={s.nummer}>{tijd}</Text>
-              <Text style={[s.rijSub, { flex: 1, marginTop: 0 }]}>{tekst}</Text>
-            </View>
-          ))}
-        </View>
-      </View>
-    </View>
-  );
-}
-
-/**
- * Het News-tabblad (05-12), nagebouwd zoals NieuwsScreen: titel, de keuze
- * staat of heel Australië, bovenaan een groot bericht met beeld en het
- * incident uit onze feed eronder, daaronder compacte berichten.
- *
- * Bewust verzonnen koppen met een algemene bron ("Local news"), en een
- * getekend beeld in plaats van een persfoto: een voorbeeld mag geen echte
- * kop of foto van een nieuwssite tonen alsof die van ons is.
- */
-const NIEUWS_VOORBEELDEN = [
-  { bron: 'Regional radio', kop: 'Firefighters hold bushfire near Kilmore as winds ease', tijd: 'Kilmore, VIC · 12 min ago' },
-  { bron: 'State news', kop: 'Storm warning for central Victoria as heat breaks', tijd: 'Victoria · 1 h ago' },
-  { bron: 'Local news', kop: 'Driver freed after crash on the Hume Freeway', tijd: 'Wallan, VIC · 2 h ago' },
-];
-
-/** Getekend beeld: rook boven een heuvel, in plaats van een persfoto. */
-function NieuwsBeeld({ h }: { h: number }) {
-  return (
-    <Svg width="100%" height={h} viewBox="0 0 296 150" preserveAspectRatio="none">
-      <Defs>
-        <LinearGradient id="lucht" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor="#e9b27a" />
-          <Stop offset="1" stopColor="#f6dcc0" />
-        </LinearGradient>
-      </Defs>
-      <Rect x={0} y={0} width={296} height={150} fill="url(#lucht)" />
-      <Rect x={150} y={18} width={70} height={60} rx={30} fill="#a7a1a0" opacity={0.75} />
-      <Rect x={120} y={40} width={80} height={50} rx={25} fill="#bdb6b3" opacity={0.8} />
-      <Rect x={0} y={92} width={296} height={58} fill="#8a9a5b" />
-      <Rect x={0} y={110} width={296} height={40} fill="#6f7f45" />
-      <Rect x={160} y={86} width={34} height={8} rx={4} fill="#e2541a" />
-    </Svg>
-  );
-}
-
-export function SchermNieuws() {
-  const [groot, ...rest] = NIEUWS_VOORBEELDEN;
-  return (
-    <View style={s.scherm}>
-      <View style={s.nieuwsKop}>
-        <Text style={s.nieuwsTitel}>News</Text>
-        <Text style={s.nieuwsOnder}>Fires, floods, storms, crashes and rescues, from Australian news sites.</Text>
-        <View style={s.segment}>
-          <View style={[s.segmentKnop, s.segmentAan]}><Text style={[s.segmentTekst, s.segmentTekstAan]}>Victoria</Text></View>
-          <View style={s.segmentKnop}><Text style={s.segmentTekst}>All Australia</Text></View>
-        </View>
-      </View>
-      <View style={s.lijst}>
-        <View style={s.nieuwsKaart}>
-          <NieuwsBeeld h={128} />
-          <View style={s.nieuwsTekst}>
-            <View style={s.bronRij}>
-              <Text style={s.bron}>{groot!.bron}</Text>
-              <Icoon naam="extern" grootte={10} kleur={C.textMuted} />
-            </View>
-            <Text style={s.nieuwsKopGroot} numberOfLines={2}>{groot!.kop}</Text>
-            <Text style={s.nieuwsMeta}>{groot!.tijd}</Text>
-          </View>
-          <View style={s.nieuwsIncident}>
-            <MeldingRij m={VOORBEELDEN[0]!} km={AFSTANDEN[0] ?? null} ingebed onPress={niets} />
-          </View>
-        </View>
-        {rest.map((n) => (
-          <View key={n.kop} style={[s.nieuwsKaart, s.nieuwsRij]}>
-            <View style={s.bronRij}>
-              <Text style={s.bron}>{n.bron}</Text>
-              <Icoon naam="extern" grootte={10} kleur={C.textMuted} />
-            </View>
-            <Text style={s.nieuwsKopKlein} numberOfLines={2}>{n.kop}</Text>
-            <Text style={s.nieuwsMeta}>{n.tijd}</Text>
-          </View>
-        ))}
-      </View>
-      <TabBalk actief="nieuws" />
-    </View>
-  );
-}
-
 /** Trial preview on the paywall: what you get today, during and after. */
 export function SchermProef({ prijsZin, proefTekst }: { prijsZin: string | null; proefTekst: string }) {
   const stappen: Array<{ icoon: IcoonNaam; kleur: string; kop: string; tekst: string }> = [
@@ -673,24 +434,6 @@ const s = StyleSheet.create({
   sectie: { ...T.sectie, fontSize: 11, color: C.textSecondary, marginTop: 14, marginBottom: 6, marginLeft: 18 },
   lijst: { paddingHorizontal: 12 },
 
-  // News (SchermNieuws), op de schaal van dit voorbeeld; NieuwsScreen is de maat.
-  nieuwsKop: { paddingHorizontal: 14, paddingTop: 52 },
-  nieuwsTitel: { ...T.display, fontSize: 26, lineHeight: 31, color: C.textPrimary },
-  nieuwsOnder: { ...T.klein, fontSize: 11, lineHeight: 14, color: C.textSecondary, marginTop: 2, marginBottom: 8 },
-  segment: { flexDirection: 'row', backgroundColor: C.chipBg, borderRadius: 9, padding: 2, marginBottom: 8 },
-  segmentKnop: { flex: 1, height: 28, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
-  segmentAan: { backgroundColor: C.card },
-  segmentTekst: { fontSize: 11.5, fontWeight: F.weightMedium, color: C.textSecondary },
-  segmentTekstAan: { color: C.textPrimary, fontWeight: F.weightSemibold },
-  nieuwsKaart: { backgroundColor: C.card, borderRadius: 14, overflow: 'hidden', marginBottom: 8 },
-  nieuwsRij: { padding: 10 },
-  nieuwsTekst: { padding: 10 },
-  bronRij: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  bron: { fontSize: 10.5, fontWeight: F.weightSemibold, color: C.textSecondary },
-  nieuwsKopGroot: { fontSize: 15, lineHeight: 19, fontWeight: F.weightBold, color: C.textPrimary, marginTop: 3 },
-  nieuwsKopKlein: { fontSize: 13, lineHeight: 16.5, fontWeight: F.weightSemibold, color: C.textPrimary, marginTop: 2 },
-  nieuwsMeta: { fontSize: 10.5, color: C.textSecondary, marginTop: 4 },
-  nieuwsIncident: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.separator },
 
   // iOS 26: pil en zoekrondje zweven boven de lijst, als glas.
   tabOmhulsel: {
@@ -759,25 +502,8 @@ const s = StyleSheet.create({
   pushTekst: { fontSize: 12, color: '#3a3a3c', marginTop: 1 },
 
   schermTitel: { ...T.titel, fontSize: 26, color: C.textPrimary, paddingHorizontal: 18, paddingTop: 58 },
-  // Android-instellingen: de titel in de kleine M3-kopbalk (64 hoog, titleLarge).
-  kopbalkTitel: {
-    fontSize: 22, fontWeight: F.weightRegular, lineHeight: 28, color: C.textPrimary,
-    paddingHorizontal: 16, paddingTop: 64, paddingBottom: 18,
-  },
-  groepKop: { ...T.sectie, fontSize: 11, color: C.textSecondary, marginTop: 18, marginBottom: 6, marginLeft: 18 },
-  // Het M3-kopje in de accentkleur, gelijk met de iconen eronder.
-  instKopAndroid: { fontSize: 12, lineHeight: 16, color: C.accentTekst, marginTop: 20, marginLeft: 28 },
-  groep: { backgroundColor: C.card, borderRadius: 14, marginHorizontal: 12, paddingLeft: isIOS ? 12 : 16 },
-  instRij: {
-    flexDirection: 'row', alignItems: 'center', gap: isIOS ? 10 : 16,
-    paddingVertical: 10, paddingRight: isIOS ? 12 : 16,
-  },
-  scheiding: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.separator },
   instIcoon: { width: 28, height: 28, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
-  // M3-lijstitem: de titel in gewoon gewicht (bodyLarge).
-  instLabelAndroid: { fontWeight: F.weightRegular },
   rijLabel: { fontSize: 14, fontWeight: F.weightSemibold, color: C.textPrimary },
-  rijSub: { fontSize: 11.5, color: C.textSecondary, marginTop: 1 },
   rijWaarde: { fontSize: 13, color: C.textSecondary },
   schakelaar: {
     width: 44, height: 26, borderRadius: 13, backgroundColor: C.accent, padding: 2, alignItems: 'flex-end',
@@ -802,29 +528,11 @@ const s = StyleSheet.create({
     boxShadow: '0px 1px 2px rgba(0, 0, 0, 0.20)',
   },
 
-  detailKaart: { height: 250 },
-  straatbeeld: {
-    position: 'absolute', left: 12, top: 58, width: 110, height: 70, borderRadius: 10,
-    overflow: 'hidden', borderWidth: 2, borderColor: C.card,
-  },
-  verrekijker: { position: 'absolute', right: 4, bottom: 4, backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 999, padding: 3 },
-  detailInhoud: { padding: 12, gap: 10 },
-  titelRij: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  titelIcoon: { width: 40, height: 40, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  detailTitel: { ...T.titel, fontSize: 22, color: C.textPrimary },
-  kaartje: { backgroundColor: C.card, borderRadius: 14, paddingHorizontal: 12 },
-  navRij: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
-  navIcoon: { width: 28, height: 28, borderRadius: 8, backgroundColor: '#2f6fde', alignItems: 'center', justifyContent: 'center' },
-  voertuig: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
-  // textSecondary, als in DetailScreen: textMuted haalt als tekst geen 4.5:1.
-  nummer: { fontSize: 12, color: C.textSecondary },
 
   proefKop: { alignItems: 'center', paddingTop: 66 },
   voordelen: { marginHorizontal: 22, marginTop: 20, gap: 10 },
   voordeel: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   voordeelTekst: { fontSize: 13.5, color: C.textPrimary },
-  verloopRij: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
-  verloopBol: { width: 9, height: 9, borderRadius: 5 },
   proefIcoon: { width: 76, height: 76, borderRadius: 18 },
   proefSub: { ...T.body, color: C.textSecondary, marginTop: 4 },
   tijdlijn: { backgroundColor: C.card, borderRadius: 18, marginHorizontal: 14, marginTop: 22, padding: 16, paddingBottom: 2 },

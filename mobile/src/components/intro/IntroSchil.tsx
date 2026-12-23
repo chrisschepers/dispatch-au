@@ -158,6 +158,10 @@ export function IntroSchil({
             style={styles.schuif}
             contentContainerStyle={styles.schuifInhoud}
             alwaysBounceVertical={false}
+            // Een plaats kiezen (IntroScreen): de eerste tik op een suggestie
+            // telt, en het toetsenbord bedekt de lijst niet.
+            keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets
             // Lichte schuifbalk: de standaard donkere valt weg op zwart.
             indicatorStyle="white"
           >
