@@ -10,7 +10,7 @@ export function watNu(niveau: number, discipline: string): WatNu | null {
   return {
     uitleg: niveau >= 3
       ? 'Emergency Warning is the highest level. If you are in or near this area you may be in danger. Read the official advice and act on it immediately.'
-      : 'Watch and Act means the threat is growing. If you are in or near this area, read the official advice and start acting on it now.',
+      : 'Watch and Act means there is a heightened threat and conditions can change. If you are in or near this area, read the official advice and start acting on it now.',
     bellen: [
       { nummer: '000', tel: 'tel:000', waarvoor: 'Life in danger: police, fire or ambulance' },
       // Landelijk nummer van de SES.
