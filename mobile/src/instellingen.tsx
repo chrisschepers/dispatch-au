@@ -30,6 +30,12 @@ export interface Instellingen {
    */
   waarschuwingenAltijd: boolean;
   /**
+   * Stille melding als een waarschuwing die je kreeg is afgeschaald,
+   * ingetrokken of van de lijst is (backend `warningEnds`, 23-12). Gratis,
+   * want het hoort bij de waarschuwing zelf.
+   */
+  waarschuwingVoorbij: boolean;
+  /**
    * Welke diensten je in het overzicht ziet (de chips boven de lijst). Staat
    * LOS van je meldingen: even kijken wat de brandweer doet mag je pushes
    * niet omzetten (wens Chris 16-08, zelfde les als 1.4.6 in de grote app).
@@ -100,6 +106,7 @@ const STANDAARD: Instellingen = {
   straalPerDienst: {},
   disciplines: ['Fire', 'Ambulance', 'Rescue', 'Storm', 'Hazmat', 'Other'],
   waarschuwingenAltijd: false,
+  waarschuwingVoorbij: true,
   lijstDiensten: ['Fire', 'Ambulance', 'Rescue', 'Storm', 'Hazmat', 'Other'],
   geluid: 'zacht',
   geluidPerDienst: {},

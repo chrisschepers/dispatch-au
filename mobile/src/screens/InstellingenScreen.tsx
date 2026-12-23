@@ -608,6 +608,12 @@ export default function InstellingenScreen() {
                 schakelaar={{ aan: inst.waarschuwingenAltijd, wissel: (v) => zet('waarschuwingenAltijd', v) }}
               />
             )}
+            <Rij
+              icoon="inbegrepen" tegelKleur={systeemKleur('systemGreen')} scheiding
+              titel="When a warning ends"
+              sub="A silent alert when a warning you received is lowered or lifted"
+              schakelaar={{ aan: inst.waarschuwingVoorbij, wissel: (v) => zet('waarschuwingVoorbij', v) }}
+            />
             {/* Alleen als de backend een verkeersbron aan heeft: anders is
                 dit een schakelaar zonder iets erachter. */}
             {heeftVerkeer && (

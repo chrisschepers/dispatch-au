@@ -20,10 +20,11 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { haalFeed, haalMeldingenPerVenster, haalBrandgevaar, type Melding } from '../api';
 import { GevolgdBlok } from '../components/GevolgdBlok';
 import { ratingKleur, ratingTekst, isErnstig, gevaarZin, type Brandgevaar, type DagGevaar } from '../brandgevaar';
-import { periodeVan } from '../vertaal';
+import { periodeVan, tijdTekst } from '../vertaal';
 import { afstandKm } from '../afstand';
 import { MeldingRij } from '../components/MeldingRij';
 import { useLive, type LiveStatus } from '../live';
+import { vertraagdBij, type Vertraging } from '../bronVertraagd';
 import { useInstellingen } from '../instellingen';
 import { bepaalPlek, bepaalPlekSnel } from '../locatie';
 import { PlaatsVraag } from '../components/PlaatsVraag';
@@ -60,6 +61,8 @@ export default function BuurtScreen() {
   const [laden, setLaden] = useState(true);
   // Laatste keer laden mislukt: dan zegt een lege lijst dat, niet 'All quiet'.
   const [fout, setFout] = useState(false);
+  // De bron van je staat loopt achter: dan zegt een rustige lijst niets.
+  const [vertraging, setVertraging] = useState<Vertraging | null>(null);
   // Alleen voor het trekken aan de lijst: live- en voorgrondverversingen
   // horen geen draaiertje bovenin te geven.
   const [verversen, setVerversen] = useState(false);
@@ -126,6 +129,9 @@ export default function BuurtScreen() {
       const metAfstand = ms.map((m) => ({ m, km: echt ? afstandKm(plek.lat, plek.lon, m) : null }));
       metAfstand.sort((a, b) => +new Date(b.m.timestamp) - +new Date(a.m.timestamp));
       setRijen(metAfstand);
+      // Dezelfde feed als hierboven (nog in de cache), dus geen extra verzoek.
+      const { feed } = await haalFeed(168);
+      setVertraging(vertraagdBij(feed.sources, echt ? plek : null));
       if (!stil) setEindeBereikt(ms.length === 0);
       setFout(false);
     } catch {
@@ -370,6 +376,20 @@ export default function BuurtScreen() {
             {gevaarDag('Tomorrow', gevaar.morgen)}
           </View>
           {gevaar.bron ? <Text style={styles.gevaarBron}>Source: {gevaar.bron}</Text> : null}
+        </Drukbaar>
+      ) : null}
+      {vertraging ? (
+        <Drukbaar
+          style={styles.vertraagd}
+          rol="link"
+          label={`${vertraging.staat} data is delayed. Check ${vertraging.naam}`}
+          onPress={() => { Linking.openURL(vertraging.url).catch(() => {}); }}
+        >
+          <Icoon naam="waarschuwing" grootte={18} kleur={C.ambulance} />
+          <Text style={styles.vertraagdTekst}>
+            {`${vertraging.staat} data is delayed${vertraging.sinds ? `, last update ${tijdTekst(vertraging.sinds)}` : ''}. New incidents may be missing. `}
+            <Text style={{ color: C.accentTekst }}>{`Check ${vertraging.naam}`}</Text>
+          </Text>
         </Drukbaar>
       ) : null}
       {geenPlek && !kijkPlek ? <PlaatsVraag onOpnieuw={opnieuw} /> : null}
@@ -685,6 +705,12 @@ const maak_styles = (C: Palet) => StyleSheet.create({
     backgroundColor: C.card,
   },
   wensInhoud: { flex: 1, gap: 4 },
+  vertraagd: {
+    flexDirection: 'row', alignItems: 'flex-start', gap: 10,
+    marginHorizontal: 16, marginTop: 8, padding: 14, borderRadius: 14, borderCurve: 'continuous',
+    backgroundColor: C.card,
+  },
+  vertraagdTekst: { ...T.klein, color: C.textPrimary, flex: 1 },
   wensTitel: { ...T.kop, color: C.textPrimary },
   wensTekst: { ...T.body, color: C.textSecondary },
   wensKnop: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 8, marginTop: 2 },

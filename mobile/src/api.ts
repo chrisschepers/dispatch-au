@@ -410,6 +410,8 @@ export async function zetPushFilter(userId: string, filter: {
   fireDanger?: boolean;
   /** Officiële waarschuwingen ook van diensten die uit staan. */
   warningsAllServices?: boolean;
+  /** Stille melding als een waarschuwing die je kreeg voorbij is. */
+  warningEnds?: boolean;
   /** Noodalarm: een Emergency Warning voor je eigen plek mag door stil heen. */
   critical?: boolean;
   /** Alleen iOS: Apple's Critical Alerts mogen (entitlement + toestemming). */
@@ -436,6 +438,7 @@ export async function zetPushFilter(userId: string, filter: {
       roadCrashes: filter.roadCrashes ?? false,
       fireDanger: filter.fireDanger ?? false,
       warningsAllServices: filter.warningsAllServices ?? false,
+      warningEnds: filter.warningEnds ?? false,
       critical: filter.critical ?? false,
       criticalAlerts: filter.criticalAlerts ?? false,
     }),

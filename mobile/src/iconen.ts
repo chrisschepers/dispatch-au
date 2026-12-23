@@ -44,6 +44,7 @@ export const ICONEN = {
   gemeente: { ios: 'building.2', android: 'office-building-outline' },
   meldtekst: { ios: 'text.alignleft', android: 'text' },
   richting: { ios: 'location', android: 'navigation-variant-outline' },
+  bellen: { ios: 'phone.fill', android: 'phone' },
   extern: { ios: 'arrow.up.right.square', android: 'open-in-new' },
   alarmering: { ios: 'bolt.fill', android: 'flash' },
   opschaling: { ios: 'arrow.up', android: 'arrow-up-bold' },
