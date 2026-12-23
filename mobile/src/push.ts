@@ -69,6 +69,13 @@ export function zetNotificatieGedrag(): void {
         sound: `${g.sleutel}.wav`,
       }).catch(() => {});
     }
+    // Zonder geluid of banner: een waarschuwing is voorbij (backend, QUIET_CHANNEL).
+    Notifications.setNotificationChannelAsync('dispatch_rustig', {
+      name: 'When a warning ends',
+      description: 'A warning you were alerted to was lowered, lifted or is no longer listed.',
+      importance: Notifications.AndroidImportance.LOW,
+      sound: null,
+    }).catch(() => {});
   }
 }
 
@@ -99,6 +106,7 @@ function filterVelden(inst: Instellingen) {
     roadCrashes: e.verkeersongevallen,
     fireDanger: e.brandgevaarMelding,
     warningsAllServices: e.waarschuwingenAltijd === true,
+    warningEnds: e.waarschuwingVoorbij === true,
     ...kritiekVelden(e.noodalarm === true && e.notificaties, Platform.OS, iosKritiekNu),
     places: e.extraPlekken.map((p) => ({ name: p.naam, lat: p.lat, lon: p.lon })),
     follows: (e.gevolgd ?? []).map((g) => g.id),

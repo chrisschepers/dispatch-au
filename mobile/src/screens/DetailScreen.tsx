@@ -38,6 +38,7 @@ import { Drukbaar } from '../components/Drukbaar';
 import { Icoon } from '../components/Icoon';
 import { ICONEN, type IcoonNaam } from '../iconen';
 import { bronVan, domeinVan } from '../bronnen';
+import { watNu } from '../watNu';
 import type { StapelParams, TabParams } from '../navigatie';
 import { useInhoudMaat } from '../inhoudMaat';
 import { leesbaar, mengKleur, opKleur } from '../kleur';
@@ -143,6 +144,7 @@ export default function DetailScreen() {
   const groot = useWindowDimensions().fontScale >= 1.5;
   const [melding, setMelding] = useState<Melding>(begin);
   const v = vertaalMelding(melding);
+  const doen = v.afgelopen ? null : watNu(niveauVan(melding), melding.discipline);
   // De uitspaartruc in BrandendIcoon schildert de vlamrand in de fondkleur en
   // heeft dus een dékkende kleur nodig. De tegel achter het titel-icoon is de
   // dienstkleur op 0x18 over de grond van het scherm; dit is diezelfde tint
@@ -474,6 +476,43 @@ export default function DetailScreen() {
         ) : (
           <Text style={styles.buitenGebied}>Your place is outside this area.</Text>
         )
+      ) : null}
+
+      {/* Alleen bij Watch and Act en Emergency Warning (watNu.ts). */}
+      {doen ? (
+        <View style={[kaartStijl, styles.blok]}>
+          <Text style={styles.blokKop} accessibilityRole="header">What to do now</Text>
+          <Text style={styles.blokTekst}>{doen.uitleg}</Text>
+          {melding.officialUrl ? (
+            <Drukbaar
+              style={[styles.rij, { marginTop: 6 }]}
+              rol="link"
+              label={`Read the official advice on ${domeinVan(melding.officialUrl)}`}
+              onPress={() => { Linking.openURL(melding.officialUrl!).catch(() => {}); }}
+            >
+              <Icoon naam="extern" grootte={20} kleur={C.accent} style={styles.rijIcoon} />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.rijTitel, { color: C.accentTekst }]}>Read the official advice</Text>
+                <Text style={styles.rijSub}>{domeinVan(melding.officialUrl)}</Text>
+              </View>
+            </Drukbaar>
+          ) : null}
+          {doen.bellen.map((b) => (
+            <Drukbaar
+              key={b.nummer}
+              style={[styles.rij, styles.scheiding]}
+              rol="button"
+              label={`Call ${b.nummer}. ${b.waarvoor}`}
+              onPress={() => { Linking.openURL(b.tel).catch(() => {}); }}
+            >
+              <Icoon naam="bellen" grootte={20} kleur={C.accent} style={styles.rijIcoon} />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.rijTitel, { color: C.accentTekst }]}>{`Call ${b.nummer}`}</Text>
+                <Text style={styles.rijSub}>{b.waarvoor}</Text>
+              </View>
+            </Drukbaar>
+          ))}
+        </View>
       ) : null}
 
       {lat != null && lon != null && (

@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import {
   PushService,
   apnsPayload,
+  warningEndMessage,
   apnsLevel,
   fits,
   hasArea,
@@ -534,4 +535,87 @@ void test('one fire danger alert per device, district and date, only for who ask
   assert.equal((await push.fireDangerAlerts(districtFor({ date: '2026-11-21', rating: 'High', totalFireBan: false }), SYDNEY_EVENING)).sent, 0);
   assert.equal((await push.fireDangerAlerts(districtFor(other), Date.parse('2026-11-19T13:00:00Z'))).sent, 0);
   assert.equal((await push.fireDangerAlerts(districtFor(other), SYDNEY_EVENING)).sent, 1);
+});
+
+// The end of a warning (23-12-2026): quiet, only for who was alerted to it.
+const MIN = 60_000;
+const warning = (over = {}) => row({ id: 'act:warning:1', sourceId: 'w1', title: 'Bushfire', location: 'Kilmore', point: [-37.8, 144.95], level: 'Watch and Act', ...over });
+const other = row({ id: 'act:incident:9', point: [-20, 140] });
+async function warned(filter = { warningEnds: true }) {
+  const s = service();
+  const id = device(s.push, filter);
+  await s.push.process('act', { incidents: [other] }, now);
+  await s.push.process('act', { incidents: [other], warnings: [warning()] }, now + MIN);
+  assert.equal(s.sent.length, 1);
+  assert.equal(s.sent[0].quiet, undefined);
+  s.sent.length = 0;
+  const round = (minute, warnings) => s.push.process('act', { incidents: [other], warnings }, now + minute * MIN);
+  return { ...s, id, round };
+}
+
+void test('a lowered warning is told once, quietly, and only when it lasts', async () => {
+  const { sent, round } = await warned();
+  await round(2, [warning({ level: 'Advice' })]);
+  await round(5, [warning()]); // corrected: nothing happened
+  await round(6, [warning({ level: 'Advice' })]);
+  assert.equal(sent.length, 0);
+  await round(17, [warning({ level: 'Advice' })]);
+  await round(30, [warning({ level: 'Advice' })]);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].quiet, true);
+  assert.equal(sent[0].msg.title, 'Downgraded to Advice: Bushfire in Kilmore');
+});
+
+void test('a warning that goes back up alerts again, with sound', async () => {
+  const { sent, round } = await warned();
+  await round(2, [warning({ level: 'Advice' })]);
+  await round(13, [warning({ level: 'Advice' })]);
+  await round(40, [warning()]);
+  assert.equal(sent.length, 2);
+  assert.equal(sent[1].quiet, undefined);
+  assert.match(sent[1].msg.title, /^Watch and Act: /);
+  await round(60, [warning({ level: 'Emergency Warning' })]);
+  assert.equal(sent.length, 3); // the ordinary upgrade, not twice
+});
+
+void test('a warning off the list is told after 20 minutes, not after a gap', async () => {
+  const { sent, round } = await warned();
+  await round(10, []);
+  await round(15, [warning()]);
+  await round(30, []);
+  assert.equal(sent.length, 0);
+  await round(36, []);
+  await round(60, []);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].msg.title, 'Warning no longer listed: Bushfire in Kilmore');
+});
+
+void test('replaced by another warning nearby: not called over', async () => {
+  const { sent, round } = await warned();
+  const next = warning({ id: 'act:warning:2', sourceId: 'w2', level: 'Advice' });
+  await round(5, [next]);
+  await round(40, [next]);
+  assert.equal(sent.filter((i) => i.quiet).length, 0);
+});
+
+void test('lifted, then gone: one alert; followers and older apps get none', async () => {
+  const a = await warned();
+  await a.round(2, [warning({ level: null })]);
+  await a.round(13, [warning({ level: null })]);
+  await a.round(60, []);
+  assert.deepEqual(a.sent.map((i) => i.msg.title), ['Warning lifted: Bushfire in Kilmore']);
+  const b = await warned({});
+  await b.round(40, []);
+  assert.equal(b.sent.length, 0);
+  const c = await warned({ warningEnds: true, follows: ['act:warning:1'] });
+  await c.round(40, []);
+  assert.equal(c.sent.filter((i) => i.quiet).length, 0);
+});
+
+void test('quiet alerts have no sound; a level is not repeated as the title', () => {
+  const msg = warningEndMessage(warning({ title: 'Watch and Act', level: 'Advice' }), 'down');
+  assert.equal(msg.title, 'Downgraded to Advice: Kilmore');
+  const p = apnsPayload(msg, 'zacht', 'quiet');
+  assert.equal(p.aps.sound, undefined);
+  assert.equal(p.aps['interruption-level'], 'passive');
 });

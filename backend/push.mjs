@@ -326,6 +326,12 @@ function apnsToken(env) {
  * what an app without the Critical Alerts entitlement gets.
  */
 export function apnsPayload(msg, sound, level = false) {
+  // Good news does not make a sound: it waits in Notification Centre.
+  if (level === 'quiet')
+    return {
+      aps: { alert: { title: msg.title, body: msg.body }, 'interruption-level': 'passive' },
+      ...msg.data,
+    };
   const name = sound ? `${sound}.wav` : 'default';
   const critical = level === true || level === 'critical';
   const timeSensitive = level === 'time-sensitive';
@@ -350,6 +356,9 @@ export function apnsLevel(critical, filter) {
   return filter?.criticalAlerts === true ? 'critical' : 'time-sensitive';
 }
 
+/** Android channel without sound, made by the app (mobile/src/push.ts). */
+const QUIET_CHANNEL = 'dispatch_rustig';
+
 /** Sends one alert per token; returns tokens Apple says are gone. */
 async function sendApns(items, env) {
   const host =
@@ -363,7 +372,7 @@ async function sendApns(items, env) {
   try {
     await Promise.all(
       items.map(
-        ({ token, msg, sound, critical, apns }) =>
+        ({ token, msg, sound, critical, apns, quiet }) =>
           new Promise((resolve) => {
             const req = client.request({
               ':method': 'POST',
@@ -400,7 +409,7 @@ async function sendApns(items, env) {
             });
             req.on('error', () => resolve());
             req.end(
-              JSON.stringify(apnsPayload(msg, sound, apns ?? critical)),
+              JSON.stringify(apnsPayload(msg, sound, quiet ? 'quiet' : (apns ?? critical))),
             );
           }),
       ),
@@ -424,13 +433,13 @@ async function sendExpo(items) {
           Accept: 'application/json',
         },
         body: JSON.stringify(
-          batch.map(({ token, msg, sound }) => ({
+          batch.map(({ token, msg, sound, quiet }) => ({
             to: token,
             title: msg.title,
             body: msg.body,
             data: msg.data,
-            sound: sound ? `${sound}.wav` : 'default',
-            channelId: `dispatch_snd_${sound || 'zacht'}`,
+            sound: quiet ? null : sound ? `${sound}.wav` : 'default',
+            channelId: quiet ? QUIET_CHANNEL : `dispatch_snd_${sound || 'zacht'}`,
           })),
         ),
         signal: AbortSignal.timeout(15_000),
@@ -518,7 +527,7 @@ async function sendFcm(items, env) {
   const url = `https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`;
   for (let i = 0; i < items.length; i += 20) {
     await Promise.all(
-      items.slice(i, i + 20).map(async ({ token, msg, sound, critical }) => {
+      items.slice(i, i + 20).map(async ({ token, msg, sound, critical, quiet }) => {
         try {
           const res = await fetch(url, {
             method: 'POST',
@@ -538,12 +547,14 @@ async function sendFcm(items, env) {
                   priority: 'HIGH',
                   // The app that switches `critical` on also creates this
                   // channel (alarm audio, may bypass Do Not Disturb).
-                  notification: {
-                    channel_id: critical
-                      ? 'dispatch_kritiek'
-                      : `dispatch_snd_${sound || 'zacht'}`,
-                    sound: sound || 'zacht',
-                  },
+                  notification: quiet
+                    ? { channel_id: QUIET_CHANNEL }
+                    : {
+                        channel_id: critical
+                          ? 'dispatch_kritiek'
+                          : `dispatch_snd_${sound || 'zacht'}`,
+                        sound: sound || 'zacht',
+                      },
                 },
               },
             }),
@@ -584,6 +595,10 @@ const DEFAULT_FILTER = {
   warningsOnly: false,
   // Official warnings also from services that are not in `services`.
   warningsAllServices: false,
+  // A quiet alert when a warning this device was alerted to is lowered,
+  // lifted or gone (23-12-2026). Off unless the app asks for it: only an app
+  // that sends this field has the quiet Android channel.
+  warningEnds: false,
   emergencyWarningsAnywhere: false,
   sound: 'zacht',
   notificationsEnabled: false,
@@ -646,6 +661,63 @@ export function followMessage(row, kind) {
   return { title, body, data: { incidentId: row.id } };
 }
 
+/** A lower level must last this long before we say so: agencies correct themselves. */
+const LOWER_MS = 10 * 60_000;
+/** Another warning this close is about the same event, for the "ended" alert. */
+const SAME_EVENT_KM = 10;
+
+const sourceKey = (row, region) => `${row.sourceFeed ?? region}|${row.sourceId ?? row.id}`;
+
+/** The pin, or the middle of the published area. */
+function centreOf(row) {
+  if (row.point) return row.point;
+  let s = 90, n = -90, w = 180, e = -180;
+  const walk = (v) => {
+    if (!Array.isArray(v)) return;
+    if (typeof v[0] === 'number' && typeof v[1] === 'number') {
+      s = Math.min(s, v[1]); n = Math.max(n, v[1]);
+      w = Math.min(w, v[0]); e = Math.max(e, v[0]);
+    } else v.forEach(walk);
+  };
+  const shape = (g) => {
+    if (!g || typeof g !== 'object') return;
+    walk(g.coordinates);
+    if (Array.isArray(g.geometries)) g.geometries.forEach(shape);
+  };
+  shape(row.geometry);
+  return n >= s && e >= w ? [(s + n) / 2, (w + e) / 2] : null;
+}
+
+/**
+ * "Downgraded to Advice: Grass fire in Dereel" for someone who was alerted to
+ * the warning. It repeats what the agency's list says and never calls a place
+ * safe: `kind` is 'down' (lower level), 'lifted' (listed without a level) or
+ * 'ended' (no longer on the list).
+ */
+export function warningEndMessage(row, kind) {
+  const place = suburb(row.location);
+  // Victoria and WA name the row after its level ("Watch and Act", "Bushfire
+  // Advice"): the old level must not stand next to the new one.
+  const event = String(row.title ?? '')
+    .replace(/\b(emergency warning|watch (?:and|&) act|advice)\b/gi, '')
+    .replace(/^[\s:·-]+|[\s:·-]+$/g, '');
+  const what = [event, place].filter(Boolean).join(' in ');
+  const start =
+    kind === 'down'
+      ? `Downgraded to ${row.level}`
+      : kind === 'lifted'
+        ? 'Warning lifted'
+        : 'Warning no longer listed';
+  return {
+    title: what ? `${start}: ${what}` : start,
+    body:
+      kind === 'down'
+        ? 'The agency lowered the warning level. Keep following its advice.'
+        : 'Check the official advice before you go back.',
+    data: { incidentId: row.id },
+  };
+}
+
 export class PushService {
   constructor(db, { env = process.env, send } = {}) {
     this.db = db;
@@ -659,6 +731,7 @@ export class PushService {
       CREATE TABLE IF NOT EXISTS push_seen(incident_id TEXT PRIMARY KEY, region TEXT NOT NULL, rank INTEGER NOT NULL, seen_at TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS push_sent(device TEXT NOT NULL, incident_id TEXT NOT NULL, rank INTEGER NOT NULL, sent_at TEXT NOT NULL, PRIMARY KEY(device, incident_id, rank));
       CREATE TABLE IF NOT EXISTS push_air(flight_id TEXT PRIMARY KEY, sent_at TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS push_warned(device TEXT NOT NULL, incident_id TEXT NOT NULL, region TEXT NOT NULL, source_key TEXT NOT NULL, rank INTEGER NOT NULL, title TEXT NOT NULL, location TEXT NOT NULL, lat REAL, lon REAL, seen_at TEXT NOT NULL, lower_since TEXT, PRIMARY KEY(device, incident_id));
       CREATE TABLE IF NOT EXISTS push_follow(incident_id TEXT PRIMARY KEY, region TEXT NOT NULL, level TEXT NOT NULL, status TEXT NOT NULL, title TEXT NOT NULL, location TEXT NOT NULL, seen_at TEXT NOT NULL, ended INTEGER NOT NULL DEFAULT 0);
     `);
   }
@@ -755,6 +828,7 @@ export class PushService {
     for (const k of [
       'warningsOnly',
       'warningsAllServices',
+      'warningEnds',
       'emergencyWarningsAnywhere',
       'notificationsEnabled',
       'critical',
@@ -861,6 +935,9 @@ export class PushService {
     await this.followUpdates(region, rows, now, ordinary).catch((error) => {
       console.warn(JSON.stringify({ push: 'follow failed', region, error: String(error?.message ?? error) }));
     });
+    await this.warningEnds(region, rows, now, ordinary).catch((error) => {
+      console.warn(JSON.stringify({ push: 'warning ends failed', region, error: String(error?.message ?? error) }));
+    });
     if (!events.length) return { events: 0, sent: 0 };
 
     // One event, one alert. NSW lists a Watch and Act twice: as the incident
@@ -885,6 +962,8 @@ export class PushService {
       for (const d of devices) {
         if (!fits(d, ev.row, { upgrade: ev.upgrade })) continue;
         if (markSent.run(d.id, ev.row.id, ev.rank, at).changes === 0) continue;
+        if (ev.rank >= 1 && d.filter.warningEnds === true)
+          this.rememberWarned(d.id, region, ev.row, ev.rank, at);
         // Never for "Emergency Warnings anywhere": only an Emergency
         // Warning for your own place may wake you up.
         const critical =
@@ -919,6 +998,103 @@ export class PushService {
       }),
     );
     return { events: events.length, sent: items.length };
+  }
+
+  rememberWarned(device, region, row, rank, at) {
+    const [lat, lon] = centreOf(row) ?? [null, null];
+    this.db
+      .prepare(`INSERT INTO push_warned VALUES (?,?,?,?,?,?,?,?,?,?,NULL)
+        ON CONFLICT(device, incident_id) DO UPDATE SET rank=excluded.rank, title=excluded.title,
+          location=excluded.location, lat=excluded.lat, lon=excluded.lon,
+          seen_at=excluded.seen_at, lower_since=NULL`)
+      .run(device, row.id, region, sourceKey(row, region), rank, row.title ?? '', row.location ?? '', lat, lon, at);
+  }
+
+  /**
+   * The end of a warning (23-12-2026): whoever was alerted to it hears,
+   * quietly, that the agency lowered it, lifted it or took it off its list.
+   * When the level goes back up afterwards the device is alerted again with
+   * the normal sound; push_seen only knows the highest level ever, so
+   * without that a fire that flares up after "Downgraded" would stay silent.
+   */
+  async warningEnds(region, rows, now = Date.now(), ordinary = new Map()) {
+    const warned = this.db.prepare('SELECT * FROM push_warned WHERE region=?').all(region);
+    if (!warned.length) return { sent: 0 };
+    const at = new Date(now).toISOString();
+    const devices = new Map(this.devices().map((d) => [d.id, d]));
+    const forget = this.db.prepare('DELETE FROM push_warned WHERE device=? AND incident_id=?');
+    const seen = this.db.prepare('UPDATE push_warned SET seen_at=?, lower_since=? WHERE device=? AND incident_id=?');
+    // The same warning can be listed twice (NSW: with and without a pin), so
+    // the highest level under one source id counts.
+    const byKey = new Map();
+    for (const row of rows) {
+      const key = sourceKey(row, region);
+      const kept = byKey.get(key);
+      if (!kept || levelRank(row.level) > levelRank(kept.level)) byKey.set(key, row);
+    }
+    const active = [...byKey.values()].filter((r) => levelRank(r.level) >= 1);
+    const items = [];
+    for (const w of warned) {
+      const d = devices.get(w.device);
+      const f = d?.filter;
+      if (!d || f.warningEnds !== true || !(f.notificationsEnabled || f.emergencyWarningsAnywhere)) {
+        forget.run(w.device, w.incident_id);
+        continue;
+      }
+      // Following it already brings every change.
+      const follows = f.notificationsEnabled && f.follows.includes(w.incident_id);
+      const quiet = (row, kind) => {
+        if (!follows)
+          items.push({ device: d.id, token: d.push_token, sound: f.sound, critical: false, quiet: true, msg: warningEndMessage(row, kind) });
+      };
+      const row = byKey.get(w.source_key);
+      if (!row) {
+        // A short gap in the list is not the end.
+        if (now - Date.parse(String(w.seen_at)) < FOLLOW_ENDED_MS) continue;
+        forget.run(w.device, w.incident_id);
+        // Already told that it was lifted.
+        if (w.rank === 0) continue;
+        // Agencies also replace a warning by a new one with another id. As
+        // long as one is active here, "no longer listed" would mislead.
+        const replaced = active.some((r) => {
+          const c = centreOf(r);
+          return (
+            (c && w.lat != null && distanceKm([w.lat, w.lon], c) <= SAME_EVENT_KM) ||
+            placesOf(d).some((p) => insideArea(r.geometry, p.lat, p.lon))
+          );
+        });
+        if (!replaced)
+          quiet({ id: w.incident_id, title: w.title, location: w.location, level: null }, 'ended');
+        continue;
+      }
+      const rank = levelRank(row.level);
+      if (rank < w.rank) {
+        const since = w.lower_since ?? at;
+        if (now - Date.parse(String(since)) < LOWER_MS) {
+          seen.run(at, since, w.device, w.incident_id);
+          continue;
+        }
+        const told = { ...row, id: w.incident_id };
+        this.rememberWarned(d.id, region, { ...told, sourceId: row.sourceId ?? row.id }, rank, at);
+        quiet(told, rank === 0 ? 'lifted' : 'down');
+      } else if (rank > w.rank) {
+        this.rememberWarned(d.id, region, { ...row, id: w.incident_id, sourceId: row.sourceId ?? row.id }, rank, at);
+        // A level it never had before is an ordinary alert (process).
+        if (ordinary.has(row.id) || ordinary.has(w.incident_id) || follows) continue;
+        if (!fits(d, row, { upgrade: true })) continue;
+        const critical = f.critical === true && rank === 3 && fitsPlace(d, row, { upgrade: true });
+        items.push({
+          device: d.id, token: d.push_token, sound: f.sound, critical,
+          apns: apnsLevel(critical, f), msg: messageFor(row, d, { upgrade: true }),
+        });
+      } else seen.run(at, null, w.device, w.incident_id);
+    }
+    if (!items.length) return { sent: 0 };
+    const dead = await this.send(items);
+    const clear = this.db.prepare('UPDATE devices SET push_token=NULL WHERE push_token=?');
+    for (const t of dead) clear.run(t);
+    console.log(JSON.stringify({ push: 'warning ends', region, alerts: items.length, dead: dead.length }));
+    return { sent: items.length };
   }
 
   /**
