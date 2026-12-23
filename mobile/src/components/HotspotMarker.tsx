@@ -3,18 +3,18 @@
  * stipje; Chris wilde "echt een soort heatmap"): een zachte vlek die van
  * geel in het hart naar rood aan de rand loopt en naar buiten doorzichtig
  * wordt. Dicht bij elkaar lopen de vlekken in elkaar over. Onder alles, want
- * het is geen melding. Een tik toont het systeemballonnetje met wanneer,
- * welke satelliet en hoe precies.
+ * het is geen melding. Sinds 23-12 zonder ballonnetje (Chris: "spreken voor
+ * zich"): een tik gaat door naar de pin eronder (KaartScreen, kaartTik.ts).
  *
  * Een Image in de marker en niet de `image`-prop: die laatste verscheen in
  * de simulator niet. Op Android maakt de kaart een momentopname van de view,
  * dus daar moet tracksViewChanges even aan tot het beeld geladen is
  * (KaartScreen regelt dat net als bij de andere lagen).
  */
-import React from 'react';
+import React, { useRef } from 'react';
 import { Image } from 'react-native';
-import { Marker } from 'react-native-maps';
-import { gloedDekking, hotspotRegel, hotspotTitel, type GloedMaat, type Hotspot } from '../hotspotData';
+import { Marker, type MapMarker } from 'react-native-maps';
+import { gloedDekking, type GloedMaat, type Hotspot } from '../hotspotData';
 
 const GLOED = {
   s: { bron: require('../../assets/hotspot-gloed-s.png'), maat: 34 },
@@ -22,22 +22,25 @@ const GLOED = {
   l: { bron: require('../../assets/hotspot-gloed-l.png'), maat: 88 },
 } as const;
 
-export const HotspotMarker = React.memo(function HotspotMarker({ h, maat, tracksViewChanges }: {
+export const HotspotMarker = React.memo(function HotspotMarker({ h, maat, tracksViewChanges, onTik }: {
   h: Hotspot;
   maat: GloedMaat;
   tracksViewChanges: boolean;
+  onTik: () => void;
 }) {
-  const titel = hotspotTitel(h);
-  const regel = hotspotRegel(h);
+  const ref = useRef<MapMarker>(null);
   const g = GLOED[maat];
   return (
     <Marker
+      ref={ref}
       coordinate={{ latitude: h.lat, longitude: h.lon }}
       anchor={{ x: 0.5, y: 0.5 }}
       zIndex={-1}
-      title={titel}
-      description={regel}
-      accessibilityLabel={`${titel}. ${regel}`}
+      onPress={() => {
+        // Apple Maps selecteert de gloed en legt hem dan boven de pinnen.
+        setTimeout(() => ref.current?.hideCallout(), 0);
+        onTik();
+      }}
       tracksViewChanges={tracksViewChanges}
     >
       <Image source={g.bron} style={{ width: g.maat, height: g.maat, opacity: gloedDekking(h) }} fadeDuration={0} />

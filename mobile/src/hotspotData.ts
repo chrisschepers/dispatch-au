@@ -116,37 +116,6 @@ export function gloedDekking(h: Pick<Hotspot, 'tijd'>, nu = Date.now()): number 
   return 0.45;
 }
 
-/** "12 min ago", "3 h ago", "yesterday". */
-export function geledenTekst(h: Pick<Hotspot, 'tijd'>, nu = Date.now()): string {
-  const min = Math.round(urenGeleden(h, nu) * 60);
-  if (min < 60) return `${Math.max(1, min)} min ago`;
-  const uur = Math.round(min / 60);
-  if (uur < 24) return `${uur} h ago`;
-  return uur < 48 ? 'yesterday' : `${Math.round(uur / 24)} days ago`;
-}
-
-/** "± 375 m", "± 2 km". */
-export function nauwkeurigTekst(km: number | null): string | null {
-  if (km == null || km <= 0) return null;
-  return km < 1 ? `± ${Math.round(km * 1000)} m` : `± ${Number(km.toFixed(1))} km`;
-}
-
-/** De titel van het ballonnetje: "Satellite hotspot · 3 h ago". */
-export function hotspotTitel(h: Hotspot, nu = Date.now()): string {
-  return `Satellite hotspot · ${geledenTekst(h, nu)}`;
-}
-
-/** De regel eronder: satelliet, nauwkeurigheid, aantal keer gezien. */
-export function hotspotRegel(h: Hotspot): string {
-  const sat = h.satelliet ? (h.sensor ? `${h.satelliet} (${h.sensor})` : h.satelliet) : null;
-  return [
-    sat,
-    nauwkeurigTekst(h.nauwkeurigKm),
-    h.keer > 1 ? `seen ${h.keer} times` : null,
-    'Not every hotspot is a fire',
-  ].filter(Boolean).join(' · ');
-}
-
 /**
  * Het gebied dat de kaart opvraagt: het beeld met een rand eromheen,
  * afgerond, zodat een klein stukje schuiven geen nieuwe vraag geeft.

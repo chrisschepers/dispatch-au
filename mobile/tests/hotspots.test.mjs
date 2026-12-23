@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  parseHotspots, hotspotStijl, gloedMaat, gloedDekking, geledenTekst, nauwkeurigTekst, hotspotTitel, hotspotRegel, hotspotVak, HOTSPOT_UITLEG,
+  parseHotspots, hotspotStijl, gloedMaat, gloedDekking, hotspotVak, HOTSPOT_UITLEG,
 } from '../src/hotspotData.ts';
 import { schoneKeuze, standaardKeuze } from '../src/kaartFilter.ts';
 import { PREMIUM_FUNCTIES, titelVoor } from '../src/premium.ts';
@@ -35,19 +35,6 @@ void test('hotspots: red when fresh, orange and fainter when older', () => {
   assert.deepEqual(hotspotStijl({ tijd: '2026-12-17T07:00:00Z' }, NU), { kleur: '#E5372C', dekking: 1 });
   assert.equal(hotspotStijl({ tijd: '2026-12-16T23:00:00Z' }, NU).dekking, 0.8);
   assert.equal(hotspotStijl({ tijd: '2026-12-16T10:00:00Z' }, NU).dekking, 0.5);
-});
-
-void test('hotspots: the words in the balloon', () => {
-  const [oud, vers] = parseHotspots(antwoord).hotspots;
-  assert.equal(geledenTekst(vers, NU), '20 min ago');
-  assert.equal(geledenTekst(oud, NU), '3 h ago');
-  assert.equal(geledenTekst({ tijd: '2026-12-16T06:00:00Z' }, NU), 'yesterday');
-  assert.equal(nauwkeurigTekst(0.375), '± 375 m');
-  assert.equal(nauwkeurigTekst(2), '± 2 km');
-  assert.equal(nauwkeurigTekst(null), null);
-  assert.equal(hotspotTitel(vers, NU), 'Satellite hotspot · 20 min ago');
-  assert.equal(hotspotRegel(oud), 'NOAA 20 (VIIRS) · ± 375 m · seen 25 times · Not every hotspot is a fire');
-  assert.equal(hotspotRegel(vers), 'HIMAWARI-9 (AHI) · ± 2 km · Not every hotspot is a fire');
 });
 
 void test('hotspots: the area asked is rounded, so a small pan asks nothing new', () => {

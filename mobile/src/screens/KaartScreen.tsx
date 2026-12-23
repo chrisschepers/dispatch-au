@@ -45,7 +45,8 @@ import { VaartuigMarker } from '../components/VaartuigMarker';
 import { useWegen } from '../wegen';
 import { useWindBij } from '../wind';
 import { benedenwinds } from '../windData';
-import { wegSoortVoor } from '../wegData';
+import { WEG_ICOON_DELTA, wegSoortVoor } from '../wegData';
+import { pinBijTik } from '../kaartTik';
 import { WindMarker, WindVlak } from '../components/WindMarker';
 import { WegMarker } from '../components/WegMarker';
 import { useHotspots } from '../hotspots';
@@ -567,6 +568,40 @@ function KaartMetMeldingen() {
     );
     if (regio) mapRef.current?.animateToRegion(regio, duur(400));
   }, [spoorLijn, spoorHex, width, height]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Waar de vinger het laatst neerkwam: Apple Maps geeft bij een marker alleen diens eigen plek. */
+  const vinger = useRef<{ x: number; y: number } | null>(null);
+  const groepCoords = (g: KaartGroep<Melding>) =>
+    g.leden.map((m) => ({ latitude: m.lat as number, longitude: (m.lon ?? m.lng) as number }));
+  const isEenPlek = (g: KaartGroep<Melding>) =>
+    (zoom ?? 0) >= 16 || opEenPlek(groepCoords(g).map((c) => ({ lat: c.latitude, lon: c.longitude })));
+  const openGroep = (g: KaartGroep<Melding>) => {
+    if (g.leden.length === 1) { openMelding(g.leden[0]!); return; }
+    sluitRitBlad();
+    if (isEenPlek(g)) {
+      // Inzoomen maakt ze niet los (één coördinaat, of al zo ver ingezoomd
+      // als zinnig is): dan een blad met de lijst.
+      navigation.navigate('Groep', { leden: g.leden });
+      return;
+    }
+    // Groepje: precies zo ver inzoomen dat alle leden in beeld staan, met
+    // ruimte voor de filterpil bovenin en 'My area' onderin.
+    mapRef.current?.fitToCoordinates(groepCoords(g), {
+      edgePadding: { top: 120, right: 60, bottom: 160, left: 60 },
+      animated: duur(1) > 0,
+    });
+  };
+  /** Een tik op een satellietgloed is voor de pin die daar staat, anders voor de kaart. */
+  const tikOpGloed = async () => {
+    const punt = vinger.current;
+    const kaart = mapRef.current;
+    if (!punt || !kaart || !regio) return;
+    const plek = await kaart.coordinateForPoint(punt).catch(() => null);
+    const g = plek ? pinBijTik(groepen, plek, regio.longitudeDelta, width, isIOS ? 0 : 18) : null;
+    if (g) openGroep(g); else wisSpoor();
+  };
+  const tikRef = useRef(tikOpGloed);
+  tikRef.current = tikOpGloed;
+  const opGloed = React.useCallback(() => { void tikRef.current(); }, []);
   const wisSpoor = React.useCallback(() => {
     // De tik op het toestel zelf komt soms ook als kaarttik binnen.
     if (Date.now() - spoorTik.current < 600) return;
@@ -611,7 +646,8 @@ function KaartMetMeldingen() {
   const wegenAan = premium && keuze.wegen;
   const alleWegen = useWegen(wegenAan && inBeeld);
   const wegen = wegenAan && alleWegen ? alleWegen : [];
-  const wegSleutel = wegen.map((w) => `${w.id}:${w.dicht}:${w.lang ? 'l' : ''}`).join('|');
+  const wegDichtbij = (regio?.longitudeDelta ?? AU_REGIO.longitudeDelta) <= WEG_ICOON_DELTA;
+  const wegSleutel = `${wegDichtbij}:` + wegen.map((w) => `${w.id}:${w.dicht}:${w.lang ? 'l' : ''}`).join('|');
   const [wegHerteken, setWegHerteken] = useState(true);
   useEffect(() => {
     if (Platform.OS !== 'android') return;
@@ -673,7 +709,7 @@ function KaartMetMeldingen() {
   ].filter(Boolean).join(' · ');
 
   return (
-    <View style={styles.root}>
+    <View style={styles.root} onTouchStart={(e) => { vinger.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY }; }}>
       <MapView
         ref={mapRef}
         style={StyleSheet.absoluteFill}
@@ -752,8 +788,7 @@ function KaartMetMeldingen() {
           const kleuren = new Set(g.leden.map((m) => vertaald.get(m.id)?.kleur ?? v.kleur));
           const vulling = kleuren.size === 1 ? v.kleur : C.groepVlak;
           const allesAf = g.leden.every((m) => vertaald.get(m.id)?.afgelopen ?? isAfgelopen(m));
-          const coords = g.leden.map((m) => ({ latitude: m.lat as number, longitude: (m.lon ?? m.lng) as number }));
-          const eenPlek = (zoom ?? 0) >= 16 || opEenPlek(coords.map((c) => ({ lat: c.latitude, lon: c.longitude })));
+          const eenPlek = isEenPlek(g);
           return (
             <Marker
               key={g.sleutel}
@@ -765,21 +800,7 @@ function KaartMetMeldingen() {
               accessibilityLabel={eenPlek ? `${aantal} incidents here` : `${aantal} incidents`}
               accessibilityHint={eenPlek ? 'Lists the incidents here' : 'Zooms in'}
               tracksViewChanges={Platform.OS === 'android' ? herteken : false}
-              onPress={() => {
-                sluitRitBlad();
-                if (eenPlek) {
-                  // Inzoomen maakt ze niet los (één coördinaat, of al zo
-                  // ver ingezoomd als zinnig is): dan een blad met de lijst.
-                  navigation.navigate('Groep', { leden: g.leden });
-                  return;
-                }
-                // Groepje: precies zo ver inzoomen dat alle leden in beeld
-                // staan, met ruimte voor de filterpil bovenin en 'My area' onderin.
-                mapRef.current?.fitToCoordinates(coords, {
-                  edgePadding: { top: 120, right: 60, bottom: 160, left: 60 },
-                  animated: duur(1) > 0,
-                });
-              }}
+              onPress={() => openGroep(g)}
             >
               <GroepBol aantal={aantal} vulling={vulling} afgelopen={allesAf} />
             </Marker>
@@ -791,12 +812,14 @@ function KaartMetMeldingen() {
             h={h}
             maat={gloed}
             tracksViewChanges={Platform.OS === 'android' ? hotspotHerteken : false}
+            onTik={opGloed}
           />
         ))}
         {wegen.map((w) => (
           <WegMarker
             key={`weg-${w.id}`}
             w={w}
+            dichtbij={wegDichtbij}
             tracksViewChanges={Platform.OS === 'android' ? wegHerteken : false}
           />
         ))}
