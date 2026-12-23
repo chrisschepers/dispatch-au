@@ -229,6 +229,29 @@ void test('fetchFleet downloads every source with its own timeout and our User-A
   );
 });
 
+void test('NAFC page gone: the last known call signs stay, the rest is rebuilt', async () => {
+  const bodies = { [PLANE_ALERT_URL]: alertCsv, [TAR1090_URL]: gz };
+  const good = async (url) => new Response(url === NAFC_URL ? nafcPage : bodies[url]);
+  const { fleet: first } = await fetchFleet({ fetcher: good });
+  for (const gone of [
+    () => new Response('gone', { status: 404 }),
+    () => new Response('<p>new site</p>'),
+  ]) {
+    const { fleet } = await fetchFleet({
+      previous: first,
+      fetcher: async (url) => (url === NAFC_URL ? gone() : new Response(bodies[url])),
+    });
+    assert.deepEqual(fleet, first);
+  }
+  await assert.rejects(
+    fetchFleet({
+      fetcher: async (url) =>
+        url === NAFC_URL ? new Response('gone', { status: 404 }) : new Response(bodies[url]),
+    }),
+    /HTTP 404/,
+  );
+});
+
 // ── CASA register (only with FLEET_CASA_REGISTER=on) ────────────────────────
 
 const casaCsv = `﻿Mark,Manu,Type,Model,Serial,regholdname,regholdadd1,regopName,regopadd1,suspendstatus,ICAOtypedesig

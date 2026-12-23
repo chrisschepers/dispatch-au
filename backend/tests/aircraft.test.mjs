@@ -7,6 +7,7 @@ import {
   pauseAfter429,
   isLandscapeFire,
   nearestFire,
+  warningFires,
   loadFleet,
   CADENCE_MS,
   FLEET_REFRESH_MS,
@@ -544,4 +545,55 @@ void test("adsb.fi first: every 30 s, no key sent, budget untouched; adsb.lol on
   assert.match(calls[3].url, /api\.adsb\.lol/);
   assert.equal(calls[3].key, "k");
   assert.ok(s.budget.level(2 * FI_PACE.cadence) < level);
+});
+
+// Tasmania publishes warnings, no incidents (23-12-2026, Launceston).
+const tasWarning = {
+  id: "tas:warning:1",
+  kind: "warning",
+  category: "fire",
+  title: "Bushfire Advice - Underwood, Rocherlea - Monitor conditions",
+  location: "Underwood, Rocherlea",
+  point: null,
+  areaPoint: [-41.35, 147.17],
+};
+
+test("a bushfire warning is a place to show near; smoke, storm and no place are not", () => {
+  assert.deepEqual(warningFires([tasWarning]), [
+    {
+      id: "tas:warning:1",
+      title: "Bushfire Advice",
+      location: "Underwood, Rocherlea",
+      point: [-41.35, 147.17],
+    },
+  ]);
+  assert.deepEqual(
+    warningFires([
+      { ...tasWarning, title: "Smoke Alert - Orford" },
+      { ...tasWarning, category: "storm" },
+      { ...tasWarning, areaPoint: null },
+    ]),
+    [],
+  );
+  assert.deepEqual(warningFires(undefined), []);
+});
+
+test("a helitak near a warning shows, but its flight is not linked to it", async () => {
+  const s = new AircraftService({
+    key: "k",
+    tracking: true,
+    fleet: [
+      { hex: "7c44d1", registration: "VH-NVN", callsign: "HELITAK 747", role: "helitak", rotor: true, type: "B212" },
+    ],
+    activeWarnings: () => [tasWarning],
+    fetcher: async () =>
+      Response.json({ ac: [{ hex: "7c44d1", lat: -41.344, lon: 147.162, alt_baro: 900, gs: 44, seen_pos: 1 }] }),
+  });
+  const now = Date.now();
+  s.lastView = now;
+  await s.tick(now);
+  const [a] = s.snapshot(now).aircraft;
+  assert.equal(a.callsign, "HELITAK 747");
+  assert.equal(a.nearFire.title, "Bushfire Advice");
+  assert.equal(a.workingOn, null);
 });

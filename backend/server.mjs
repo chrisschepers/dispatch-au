@@ -543,8 +543,16 @@ async function main() {
   setInterval(refreshArticles, 5 * 60_000).unref();
   const aircraft = new AircraftService({
     db: store.db,
+    // With the later states (WA, Tasmania) too: without `extra` the national
+    // feed leaves them out, and with them every helitak at work there.
     activeFires: () =>
-      (store.feed("au", 24)?.incidents ?? []).filter((i) => i.listed),
+      (
+        store.feed("au", 24, Date.now(), { extra: store.extraRegions })
+          ?.incidents ?? []
+      ).filter((i) => i.listed),
+    activeWarnings: () =>
+      store.feed("au", 24, Date.now(), { extra: store.extraRegions })
+        ?.warnings ?? [],
     // Flights, fire links and take-offs (flights.mjs); AIRCRAFT_TRACKING=off
     // goes back to polling only while someone looks.
     tracking: trackingOn(),

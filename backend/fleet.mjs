@@ -550,17 +550,46 @@ async function text(res, maxBytes) {
   return Buffer.concat(chunks).toString('utf8');
 }
 
+/**
+ * The NAFC rows of an earlier fleet. NAFC took its call-sign page down
+ * (404 since 17-11-2026, not on the new site): the last known call signs stay,
+ * and the register still drops a mark that no longer exists.
+ */
+export function nafcFrom(fleet) {
+  return (fleet ?? []).flatMap((a) => {
+    const m = String(a?.callsign ?? '').match(/^([A-Z]+) (\d+)$/);
+    if (!m || !NAFC_ROLES[m[1]] || !a.registration) return [];
+    return [
+      {
+        callsign: a.callsign,
+        prefix: m[1],
+        registration: a.registration,
+        category: a.class ?? '',
+        make: '',
+        model: a.model ?? '',
+      },
+    ];
+  });
+}
+
 /** Downloads all sources and builds the fleet. Every fetch has its own timeout. */
 export async function fetchFleet({
+  previous = [],
   fetcher = fetch,
   timeoutMs = 120_000,
   env = process.env,
 } = {}) {
   const [page, alerts] = await Promise.all([
-    get(fetcher, NAFC_URL, 30_000).then((r) => text(r, 4e6)),
+    get(fetcher, NAFC_URL, 30_000)
+      .then((r) => text(r, 4e6))
+      .catch((error) => {
+        if (!nafcFrom(previous).length) throw error;
+        return '';
+      }),
     get(fetcher, PLANE_ALERT_URL, 60_000).then((r) => text(r, 16e6)),
   ]);
-  const nafc = parseNafc(page);
+  const listed = parseNafc(page);
+  const nafc = listed.length ? listed : nafcFrom(previous);
   const planeAlert = parsePlaneAlert(alerts);
   const wanted = new Set([
     ...nafc.map((r) => r.registration),

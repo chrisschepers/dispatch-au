@@ -216,14 +216,36 @@ export function nearestFire(point, fires, maxKm = NEAR_FIRE_KM) {
   );
 }
 
+/**
+ * Current bushfire warnings as places a firefighting aircraft may show near.
+ * Tasmania publishes warnings only, no incidents (23-12-2026: a HELITAK worked
+ * at the Launceston fires and was left out). Only for showing: the centre of a
+ * warning area is no fire ground, so flights are never linked to one.
+ */
+export function warningFires(warnings) {
+  const out = [];
+  for (const w of warnings ?? []) {
+    const point = w?.point ?? w?.areaPoint;
+    if (w?.kind !== "warning" || w.category !== "fire" || !Array.isArray(point))
+      continue;
+    // "Bushfire Advice - Underwood, ... - Monitor conditions": the first part.
+    const title = String(w.title || "Bushfire warning").split(" - ")[0].trim();
+    const text = `${w.title || ""} ${w.status || ""}`;
+    if (/smoke alert|planned burn|recovery|grants?\b/i.test(text)) continue;
+    out.push({ id: w.id, title, location: w.location, point });
+  }
+  return out;
+}
+
 export class AircraftService {
   constructor({
     db = null,
     key = process.env.HELI_ADSB_API_KEY || "",
     fetcher = fetch,
     fleet = null,
-    fleetSource = () => fetchFleet(),
+    fleetSource = (previous) => fetchFleet({ previous }),
     activeFires = () => [],
+    activeWarnings = () => [],
     perDay = budgetPerDay(),
     budget = new Budget(30, perDay),
     tracking = false,
@@ -237,6 +259,7 @@ export class AircraftService {
     this.fetcher = fetcher;
     this.fleetSource = fleetSource;
     this.activeFires = activeFires;
+    this.activeWarnings = activeWarnings;
     this.budget = budget;
     this.primary = primary;
     this.pace = primary === "adsbfi" ? FI_PACE : paceFor(budget.perDay);
@@ -373,7 +396,7 @@ export class AircraftService {
     this.refreshingFleet = true;
     this.fleetCheckedAt = now;
     try {
-      const built = await this.fleetSource();
+      const built = await this.fleetSource([...this.fleet.values()]);
       const list = validFleet(built?.fleet);
       if (list.length < Math.max(MIN_FLEET, 0.8 * this.fleet.size)) {
         this.log({
@@ -423,6 +446,14 @@ export class AircraftService {
     return this.snapshot(now);
   }
 
+  // Fires a firefighting aircraft shows near: the incidents, then the warnings.
+  #showFires() {
+    return [
+      ...this.activeFires().filter(isLandscapeFire),
+      ...warningFires(this.activeWarnings()),
+    ];
+  }
+
   // What one poll asks for. The budget pays per request of CHUNK aircraft, so:
   // - firefighting aircraft only show near a fire; without any active
   //   landscape fire they are not asked for at all;
@@ -433,7 +464,7 @@ export class AircraftService {
   #hexes() {
     let fires = true;
     try {
-      fires = this.activeFires().some(isLandscapeFire);
+      fires = this.#showFires().length > 0;
     } catch {
       // Unknown, so ask for everything as before.
     }
@@ -733,7 +764,7 @@ export class AircraftService {
   }
 
   snapshot(now = Date.now()) {
-    const fires = this.activeFires().filter(isLandscapeFire);
+    const fires = this.#showFires();
     const aircraft = [];
     for (const [hex, p] of this.positions) {
       const a = this.fleet.get(hex);
