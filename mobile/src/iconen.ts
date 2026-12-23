@@ -102,6 +102,7 @@ export const ICONEN = {
   volgen: { ios: 'eye', android: 'eye-outline' },
   volgenAan: { ios: 'eye.fill', android: 'eye' },
   weg: { ios: 'car.fill', android: 'road-variant' },
+  wind: { ios: 'wind', android: 'weather-windy' },
 } as const satisfies Record<string, { ios: SFSymbol; android: MciNaam }>;
 
 export type IcoonNaam = keyof typeof ICONEN;

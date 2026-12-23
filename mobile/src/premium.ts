@@ -21,12 +21,12 @@ export const MAX_GEVOLGD = 10;
 /** Een incident dat je volgt. Titel en plaats erbij, voor als het uit de feed is. */
 export interface Gevolgd { id: string; titel: string; plaats: string; sinds: string }
 
-export type PremiumReden = 'intro' | 'reclame' | 'incidenten' | 'volgen' | 'plekken' | 'straal' | 'landelijk' | 'vliegtuigen' | 'wegen' | 'hotspots' | 'geluid' | 'verlopen';
+export type PremiumReden = 'intro' | 'reclame' | 'incidenten' | 'volgen' | 'plekken' | 'straal' | 'landelijk' | 'vliegtuigen' | 'wegen' | 'hotspots' | 'wind' | 'geluid' | 'verlopen';
 
 export interface PremiumFunctie {
   sleutel: Exclude<PremiumReden, 'intro' | 'verlopen'>;
   /** Naam in iconen.ts. */
-  icoon: 'geenReclame' | 'meldingen' | 'volgen' | 'plaats' | 'blusvliegtuig' | 'weg' | 'brand' | 'perDienst' | 'noodwaarschuwing';
+  icoon: 'geenReclame' | 'meldingen' | 'volgen' | 'plaats' | 'blusvliegtuig' | 'weg' | 'brand' | 'wind' | 'perDienst' | 'noodwaarschuwing';
   titel: string;
   tekst: string;
   /** Kleur van het icoonvlakje (13-12, wens Chris: kleurrijker). */
@@ -82,6 +82,12 @@ export const PREMIUM_FUNCTIES: PremiumFunctie[] = [
     titel: 'Satellite hotspots on the map',
     tekst: 'Heat seen by satellite in the last 24 hours, often before a fire is reported, also where there is no official feed.',
   },
+  // Wind bij branden (23-12): nieuw; bij de melding zelf blijft hij gratis.
+  {
+    sleutel: 'wind', icoon: 'wind', kleur: '#1D4E89',
+    titel: 'Wind on the map',
+    tekst: 'An arrow at every fire: where the wind blows and how hard, now and in the next 24 hours. The wind at one fire stays free.',
+  },
   {
     sleutel: 'straal', icoon: 'perDienst', kleur: '#2FA868',
     titel: 'Your own distance per service',
@@ -109,6 +115,7 @@ export function titelVoor(reden: PremiumReden | undefined, heeftProef: boolean):
     vliegtuigen: 'Follow aircraft and rescue boats',
     wegen: 'See road closures on the map',
     hotspots: 'Explore satellite hotspots',
+    wind: 'See the wind at every fire',
     plekken: 'Watch the places you care about',
     straal: 'Choose a distance for each alert type',
     landelijk: 'Follow Emergency Warnings across Australia',
