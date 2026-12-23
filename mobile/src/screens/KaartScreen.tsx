@@ -9,14 +9,15 @@
  * De hele feed is één verzoek voor heel Australië (api.ts), dus de kaart laadt
  * op elke zoom; groeperen houdt het tekenwerk klein (kaartGroepen.ts).
  */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   View, Text, StyleSheet, Pressable, Platform, AccessibilityInfo, AppState, ActivityIndicator,
   useWindowDimensions,
 } from 'react-native';
 import MapView, { Marker, Polygon, Polyline, type Region } from 'react-native-maps';
+import { LAAG } from '../kaartLaag';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useIsFocused, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import { useIsFocused, useNavigation, useNavigationState, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SafeAreaView } from 'react-native-screens/experimental';
@@ -46,9 +47,10 @@ import { useWegen } from '../wegen';
 import { useWindBij } from '../wind';
 import { benedenwinds } from '../windData';
 import { WEG_ICOON_DELTA, wegSoortVoor } from '../wegData';
+import { vasteVolgorde } from '../vasteVolgorde';
 import { pinBijTik, tikAfstand } from '../kaartTik';
 import { WindMarker, WindVlak } from '../components/WindMarker';
-import { WegMarker } from '../components/WegMarker';
+import { WegLijn, WegMarker } from '../components/WegMarker';
 import { useHotspots } from '../hotspots';
 import { gloedMaat, hotspotVak } from '../hotspotData';
 import { HotspotMarker } from '../components/HotspotMarker';
@@ -270,15 +272,29 @@ function KaartMetMeldingen() {
     return () => clearTimeout(klok);
   }, [inBeeld, params.id]);
   const mapRef = useRef<MapView>(null);
-  // Android haalt de kaart uit beeld onder Detail en in een ander tabblad, en
-  // zet hem bij terugkomst opnieuw neer. Komt er in de tussentijd een marker
-  // bij, dan tekent react-native-maps die twee keer, één keer als kale rode
-  // Google-pin; en een camerabeweging gaat verloren (23-12). Daarom blijven de
-  // lagen dan zoals ze waren en wacht de camera tot de kaart weer klaar is.
-  // Onder een blad blijft de kaart gewoon staan, dus daar geldt dit niet.
-  const boven = bovenaan();
-  const kaartWeg = !isIOS && !inBeeld && (boven === 'Kaart' || boven === 'Detail');
-  const [kaartKlaar, setKaartKlaar] = useState(isIOS);
+  // Android maakt de kaart los in een ander tabblad, en react-native-maps kan
+  // zijn lagen daarna niet meer weghalen: er bleven rode Google-pinnen en
+  // windlabels staan (23-12). Daarom gaat de kaart daar weg en komt er bij
+  // terugkomst een verse, in dezelfde stand. Lagen en camera wachten tot die
+  // klaar is. Onder een blad en onder Detail (zie KaartStapel) blijft de kaart
+  // gewoon hangen, dus daar geldt dit niet.
+  // Als hook, zodat het ook klopt als er na een blad een pagina bij komt.
+  const boven = useNavigationState((st) => st.routes[st.index]?.name);
+  const [tabInBeeld, setTabInBeeld] = useState(true);
+  useEffect(() => {
+    const tabs = navigation.getParent();
+    if (isIOS || !tabs) return;
+    const aan = tabs.addListener('focus' as never, () => setTabInBeeld(true));
+    const uit = tabs.addListener('blur' as never, () => setTabInBeeld(false));
+    return () => { aan(); uit(); };
+  }, [navigation]);
+  const kaartWeg = !isIOS && !tabInBeeld;
+  const [gereed, setKaartKlaar] = useState(isIOS);
+  const [stilstaand, setStilstaand] = useState(true);
+  const kaartKlaar = gereed && stilstaand;
+  const [kaartBeurt, setKaartBeurt] = useState(0);
+  const versBeeld = useRef<Region | null>(null);
+  const regioRef = useRef<Region | null>(null);
   const klaarRef = useRef(isIOS);
   klaarRef.current = kaartKlaar && !kaartWeg;
   const wachtBeeld = useRef<{ regio: Region; ms: number } | null>(null);
@@ -288,10 +304,18 @@ function KaartMetMeldingen() {
   };
   useEffect(() => {
     if (isIOS) return;
-    if (kaartWeg) { setKaartKlaar(false); return; }
+    if (kaartWeg) {
+      setKaartKlaar(false);
+      setStilstaand(false);
+      return () => {
+        versBeeld.current = regioRef.current;
+        setKaartBeurt((n) => n + 1);
+      };
+    }
+    const rust = setTimeout(() => setStilstaand(true), 300);
     // Vangnet: normaal zet onMapReady hem op klaar.
     const t = setTimeout(() => setKaartKlaar(true), 2500);
-    return () => clearTimeout(t);
+    return () => { clearTimeout(rust); clearTimeout(t); };
   }, [kaartWeg]);
   useEffect(() => {
     if (!kaartKlaar || kaartWeg || !wachtBeeld.current) return;
@@ -308,6 +332,7 @@ function KaartMetMeldingen() {
   // nog steeds naar huis brengen (melding Chris 15-08).
   const [mijnPlek, setMijnPlek] = useState<{ lat: number; lon: number } | null>(null);
   const [regio, setRegio] = useState<Region | null>(null);
+  if (!kaartWeg && regio) regioRef.current = regio;
   // De melding waar je vandaan komt (Detail → kaart) staat er altijd op, ook
   // als hij buiten het filter valt of al lang is afgelopen: anders zoomt de
   // kaart in op een lege plek.
@@ -817,6 +842,8 @@ function KaartMetMeldingen() {
 
   const lagen = (
     <>
+        {/* Altijd als eerste: zie WindVlak. */}
+        <WindVlak punten={windVlak} />
         {/* De straalcirkel stond hier tot 18-08. Die hoorde bij een kaart die
             jouw meldingsinstellingen volgde; nu de kaart alles toont, tekende
             hij een grens die nergens meer over gaat (wens Chris). */}
@@ -824,6 +851,7 @@ function KaartMetMeldingen() {
           const k = vlakKleur(niveau);
           return vlakken.map((v, i) => (
             <Polygon
+              {...LAAG}
               key={`vlak-${m.id}-${i}`}
               coordinates={v.coordinates}
               holes={v.holes}
@@ -845,6 +873,7 @@ function KaartMetMeldingen() {
             const plaats = plaatsRegel(eerste.location, eerste.city);
             return (
               <Marker
+                {...LAAG}
                 key={g.sleutel}
                 coordinate={{ latitude: g.lat, longitude: g.lon }}
                 // De punt van de pin staat op de plek.
@@ -875,6 +904,7 @@ function KaartMetMeldingen() {
           const eenPlek = isEenPlek(g);
           return (
             <Marker
+              {...LAAG}
               key={g.sleutel}
               coordinate={{ latitude: g.lat, longitude: g.lon }}
               // Een groepje is een bolletje en staat dus gecentreerd.
@@ -899,28 +929,10 @@ function KaartMetMeldingen() {
             onTik={opGloed}
           />
         ))}
-        {wegen.map((w) => (
-          <WegMarker
-            key={`weg-${w.id}`}
-            w={w}
-            dichtbij={wegDichtbij}
-            tracksViewChanges={Platform.OS === 'android' ? wegHerteken : false}
-          />
-        ))}
-        {windVlak ? <WindVlak punten={windVlak} /> : null}
-        {wind && windBij?.lat != null && windLon != null ? (
-          <WindMarker
-            // Op iOS staat een marker stil; een andere wind is een nieuwe marker.
-            key={`wind-${windBij.id}-${wind.van}-${wind.kmh}`}
-            lat={windBij.lat}
-            lon={windLon}
-            van={wind.van}
-            kmh={wind.kmh}
-            // Apple Maps zet het midden van de pin op de plek, Google de punt.
-            top={isIOS ? 27 : 4}
-            tracksViewChanges={Platform.OS === 'android'}
-          />
-        ) : null}
+        {wegen.map((w) => (w.lijn ? <WegLijn key={`weglijn-${w.id}`} w={w} dichtbij={wegDichtbij} /> : null))}
+        {wegDichtbij ? wegen.map((w) => (
+          <WegMarker key={`weg-${w.id}`} w={w} tracksViewChanges={Platform.OS === 'android' ? wegHerteken : false} />
+        )) : null}
         {vaartuigen.map((v) => (
           <VaartuigMarker
             key={`water-${v.mmsi}`}
@@ -931,6 +943,7 @@ function KaartMetMeldingen() {
         ))}
         {spoorLijn && spoorToestel ? (
           <Polyline
+            {...LAAG}
             coordinates={spoorLijn}
             strokeColor={kleurVan(spoorToestel)}
             strokeWidth={3}
@@ -950,18 +963,54 @@ function KaartMetMeldingen() {
             onPress={opToestel}
           />
         ))}
+        {/* Als laatste, zodat hij op Android geen andere laag verdringt (WindVlak). */}
+        {wind && windBij?.lat != null && windLon != null ? (
+          <WindMarker
+            // Op iOS staat een marker stil; een andere wind is een nieuwe marker.
+            key={`wind-${windBij.id}-${wind.van}-${wind.kmh}`}
+            lat={windBij.lat}
+            lon={windLon}
+            van={wind.van}
+            kmh={wind.kmh}
+            // Apple Maps zet het midden van de pin op de plek, Google de punt.
+            top={isIOS ? 27 : 4}
+            tracksViewChanges={Platform.OS === 'android'}
+          />
+        ) : null}
     </>
   );
   const lagenRef = useRef<React.ReactNode>(null);
-  if (kaartKlaar && !kaartWeg) lagenRef.current = lagen;
+  // Android: elke laag houdt zijn plek, nieuwe komen achteraan (vasteVolgorde).
+  // De vorige volgorde telt pas als hij ook echt op de kaart staat.
+  const getekend = useRef<string[]>([]);
+  let volgorde = getekend.current;
+  if (isIOS) lagenRef.current = lagen;
+  else if (kaartWeg) { lagenRef.current = null; volgorde = []; }
+  else if (kaartKlaar) {
+    const los = new Map(
+      (React.Children.toArray(lagen.props.children) as React.ReactElement[]).map((el) => [String(el.key), el]),
+    );
+    volgorde = vasteVolgorde(volgorde, [...los.keys()]);
+    lagenRef.current = volgorde.map((k) => los.get(k));
+  }
+  useLayoutEffect(() => { getekend.current = volgorde; });
 
   return (
-    <View style={styles.root} onTouchStart={(e) => { vinger.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY }; }}>
-      <MapView
+    <View
+      style={styles.root}
+      // Android: Detail ligt als doorzichtige pagina boven deze kaart; TalkBack
+      // hoort hem dan niet voor te lezen.
+      importantForAccessibility={!isIOS && boven === 'Detail' ? 'no-hide-descendants' : 'auto'}
+      onTouchStart={(e) => { vinger.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY }; }}
+    >
+      {kaartWeg ? null : <MapView
+        key={kaartBeurt}
         ref={mapRef}
         style={StyleSheet.absoluteFill}
-        initialRegion={beginRegio}
-        onRegionChangeComplete={setRegio}
+        initialRegion={versBeeld.current ?? beginRegio}
+        // Over de datumgrens heen (heel Australië in beeld) geeft Google een
+        // negatieve breedte; de app dacht dan dat je dichtbij was.
+        onRegionChangeComplete={(r) => setRegio(r.longitudeDelta < 0 ? { ...r, longitudeDelta: r.longitudeDelta + 360 } : r)}
         onMapReady={isIOS ? undefined : () => setKaartKlaar(true)}
         onPress={(e) => { if (e.nativeEvent.action !== 'marker-press') wisSpoor(); }}
         showsUserLocation={inst.volgLocatie}
@@ -985,7 +1034,7 @@ function KaartMetMeldingen() {
         customMapStyle={keuze.kaartType === 'standard' ? kaartStijlVoor(C.donker) : undefined}
       >
         {lagenRef.current}
-      </MapView>
+      </MapView>}
       <KnoppenLaag>
         <FilterPil
           tekst={samenvatting}

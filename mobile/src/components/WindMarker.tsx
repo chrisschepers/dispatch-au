@@ -6,10 +6,13 @@
 import React from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { Marker, Polygon, Polyline } from 'react-native-maps';
+import { LAAG } from '../kaartLaag';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { naar, windRegel, windTitel, type WindUur } from '../windData';
 
 const WIND_KLEUR = '#1D4E89';
+const VULLING = 'rgba(29,78,137,0.10)';
+const NIETS = 'rgba(0,0,0,0)';
 /** Hoogte van de pil. */
 const PIL = 22;
 
@@ -23,6 +26,7 @@ export const WindMarker = React.memo(function WindMarker({ lat, lon, van, kmh, t
   const u = { van, kmh };
   return (
     <Marker
+      {...LAAG}
       coordinate={{ latitude: lat, longitude: lon }}
       anchor={{ x: 0.5, y: 0 }}
       centerOffset={{ x: 0, y: top + PIL / 2 }}
@@ -42,30 +46,45 @@ export const WindMarker = React.memo(function WindMarker({ lat, lon, van, kmh, t
   );
 });
 
-/** Blauw en gestreept: niet te verwarren met een officieel waarschuwingsgebied. */
-export function WindVlak({ punten }: { punten: { latitude: number; longitude: number }[] }) {
-  // Google Maps tekent de rand van een vlak altijd dicht, ook met een
-  // streeppatroon; daar komt de streep dus van een losse lijn (23-12).
-  const android = Platform.OS === 'android';
-  return (
-    <>
+type Punten = { latitude: number; longitude: number }[];
+/** Geen vlak: drie keer hetzelfde punt midden in zee, zonder kleur. */
+const LEEG: Punten = [0, 1, 2].map(() => ({ latitude: -50, longitude: 100 }));
+
+/**
+ * Blauw en gestreept: niet te verwarren met een officieel waarschuwingsgebied.
+ * Zet hem als allereerste laag op de kaart en laat hem altijd staan, ook met
+ * null: react-native-maps op Android overschrijft bij een ingevoegde laag de
+ * plek van een andere (MapView.safeAddFeature) en kan hem daarna niet meer
+ * weghalen. Het vlak bleef daardoor na het sluiten op de kaart (23-12).
+ */
+export function WindVlak({ punten }: { punten: Punten | null }) {
+  if (Platform.OS !== 'android') {
+    return punten ? (
       <Polygon
+        {...LAAG}
         coordinates={punten}
-        strokeColor={android ? 'rgba(0,0,0,0)' : WIND_KLEUR}
-        fillColor="rgba(29,78,137,0.10)"
-        strokeWidth={android ? 0 : 1.5}
+        strokeColor={WIND_KLEUR}
+        fillColor={VULLING}
+        strokeWidth={1.5}
         lineDashPattern={[6, 5]}
         zIndex={0}
       />
-      {android ? (
-        <Polyline
-          coordinates={[...punten, punten[0]!]}
-          strokeColor={WIND_KLEUR}
-          strokeWidth={2}
-          lineDashPattern={[18, 12]}
-          zIndex={0}
-        />
-      ) : null}
+    ) : null;
+  }
+  // Google Maps tekent de rand van een vlak altijd dicht, ook met een
+  // streeppatroon; daar komt de streep dus van een losse lijn (23-12).
+  const p = punten ?? LEEG;
+  return (
+    <>
+      <Polygon {...LAAG} coordinates={p} strokeColor={NIETS} fillColor={punten ? VULLING : NIETS} strokeWidth={0} zIndex={0} />
+      <Polyline
+        {...LAAG}
+        coordinates={[...p, p[0]!]}
+        strokeColor={punten ? WIND_KLEUR : NIETS}
+        strokeWidth={2}
+        lineDashPattern={[18, 12]}
+        zIndex={0}
+      />
     </>
   );
 }

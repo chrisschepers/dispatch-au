@@ -12,43 +12,54 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Marker, Polyline } from 'react-native-maps';
+import { LAAG } from '../kaartLaag';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { WEG_ICOON, WEG_KLEUR, wegNaam, wegZin, type Weg } from '../wegData';
 
-export const WegMarker = React.memo(function WegMarker({ w, dichtbij, tracksViewChanges }: {
+type Eigen = {
   w: Weg;
   /** Ver genoeg ingezoomd voor iconen. */
   dichtbij: boolean;
+};
+
+/** De lijn van een afgesloten weg. Los van het icoon: elk is één laag op de kaart (vasteVolgorde.ts). */
+export const WegLijn = React.memo(function WegLijn({ w, dichtbij }: Eigen) {
+  const kleur = WEG_KLEUR[w.oorzaak];
+  return (
+    <Polyline
+      {...LAAG}
+      coordinates={w.lijn!.map((p) => ({ latitude: p.lat, longitude: p.lon }))}
+      strokeColor={dichtbij ? (w.lang ? `${kleur}66` : kleur) : (w.lang ? `${kleur}33` : `${kleur}80`)}
+      strokeWidth={dichtbij ? (w.dicht === 'road' ? 4 : 3) : 2}
+      lineDashPattern={w.dicht === 'road' ? undefined : [6, 4]}
+      zIndex={0}
+    />
+  );
+});
+
+/** Het icoon van een afgesloten weg, alleen dichtbij. */
+export const WegMarker = React.memo(function WegMarker({ w, tracksViewChanges }: {
+  w: Weg;
   tracksViewChanges: boolean;
 }) {
   const kleur = WEG_KLEUR[w.oorzaak];
   const naam = wegNaam(w);
   const zin = wegZin(w);
   return (
-    <>
-      {w.lijn ? (
-        <Polyline
-          coordinates={w.lijn.map((p) => ({ latitude: p.lat, longitude: p.lon }))}
-          strokeColor={dichtbij ? (w.lang ? `${kleur}66` : kleur) : (w.lang ? `${kleur}33` : `${kleur}80`)}
-          strokeWidth={dichtbij ? (w.dicht === 'road' ? 4 : 3) : 2}
-          lineDashPattern={w.dicht === 'road' ? undefined : [6, 4]}
-          zIndex={0}
-        />
-      ) : null}
-      {dichtbij ? <Marker
-        coordinate={{ latitude: w.lat, longitude: w.lon }}
-        anchor={{ x: 0.5, y: 0.5 }}
-        zIndex={w.lang ? 0 : 1}
-        title={naam}
-        description={`${zin} · ${w.bron}`}
-        accessibilityLabel={`Road closure: ${naam}. ${zin}`}
-        tracksViewChanges={tracksViewChanges}
-      >
-        <View style={[styles.vak, { backgroundColor: kleur, opacity: w.lang ? 0.45 : 1 }]}>
-          <MaterialCommunityIcons name={WEG_ICOON[w.oorzaak]} size={13} color="#fff" />
-        </View>
-      </Marker> : null}
-    </>
+    <Marker
+      {...LAAG}
+      coordinate={{ latitude: w.lat, longitude: w.lon }}
+      anchor={{ x: 0.5, y: 0.5 }}
+      zIndex={w.lang ? 0 : 1}
+      title={naam}
+      description={`${zin} · ${w.bron}`}
+      accessibilityLabel={`Road closure: ${naam}. ${zin}`}
+      tracksViewChanges={tracksViewChanges}
+    >
+      <View style={[styles.vak, { backgroundColor: kleur, opacity: w.lang ? 0.45 : 1 }]}>
+        <MaterialCommunityIcons name={WEG_ICOON[w.oorzaak]} size={13} color="#fff" />
+      </View>
+    </Marker>
   );
 });
 

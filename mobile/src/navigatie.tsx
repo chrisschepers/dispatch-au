@@ -248,13 +248,23 @@ function NieuwsStapel() {
  * blad in glas. Android: een BottomSheet (react-native-screens); de greep
  * tekent GroepScreen zelf, want sheetGrabberVisible is alleen voor iOS.
  */
+/**
+ * Android maakt de kaart los zodra er een gewone pagina overheen schuift, en
+ * react-native-maps kan zijn lagen daarna niet meer weghalen: een windvlak of
+ * een rode Google-pin bleef staan (23-12). Als doorzichtige pagina blijft de
+ * kaart eronder gewoon hangen. De pagina zelf is dicht en ziet er gelijk uit.
+ */
+const kaartDetailOpties: typeof detailOpties = isIOS
+  ? detailOpties
+  : { ...detailOpties, presentation: 'transparentModal', animation: 'slide_from_right' };
+
 function KaartStapel() {
   const kop = useKop();
   const blad = useBlad();
   return (
     <Stapel.Navigator screenOptions={kop}>
       <Stapel.Screen name="Kaart" component={KaartScreen} options={{ title: 'Map', headerShown: false }} />
-      <Stapel.Screen name="Detail" component={DetailScreen} getId={detailId} options={detailOpties} />
+      <Stapel.Screen name="Detail" component={DetailScreen} getId={detailId} options={kaartDetailOpties} />
       <Stapel.Screen name="Groep" component={GroepScreen} options={{ ...blad, sheetAllowedDetents: [0.5, 1] }} />
       {/* Filters: zo hoog als de inhoud, zoals het paneel van de grote app. */}
       <Stapel.Screen name="KaartFilters" component={KaartFiltersScreen} options={{ ...blad, sheetAllowedDetents: 'fitToContents' }} />
