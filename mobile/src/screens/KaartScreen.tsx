@@ -87,6 +87,11 @@ const AU_REGIO = { latitude: -27.5, longitude: 133.5, latitudeDelta: 36, longitu
 
 /** Zo vaak de feed opnieuw ophalen zolang de kaart in beeld is. */
 const VERVERS_MS = 60_000;
+/**
+ * Zo lang tekent Android nieuwe pinnen opnieuw. Met 1200 ms bleef er op een
+ * trage telefoon soms een half icoon staan (23-12).
+ */
+const HERTEKEN_MS = 2000;
 
 type Nav = NativeStackNavigationProp<StapelParams, 'Kaart'>;
 
@@ -250,6 +255,35 @@ function KaartMetMeldingen() {
     return () => clearTimeout(klok);
   }, [inBeeld, params.id]);
   const mapRef = useRef<MapView>(null);
+  // Android haalt de kaart uit beeld onder Detail en in een ander tabblad, en
+  // zet hem bij terugkomst opnieuw neer. Komt er in de tussentijd een marker
+  // bij, dan tekent react-native-maps die twee keer, één keer als kale rode
+  // Google-pin; en een camerabeweging gaat verloren (23-12). Daarom blijven de
+  // lagen dan zoals ze waren en wacht de camera tot de kaart weer klaar is.
+  // Onder een blad blijft de kaart gewoon staan, dus daar geldt dit niet.
+  const boven = bovenaan();
+  const kaartWeg = !isIOS && !inBeeld && (boven === 'Kaart' || boven === 'Detail');
+  const [kaartKlaar, setKaartKlaar] = useState(isIOS);
+  const klaarRef = useRef(isIOS);
+  klaarRef.current = kaartKlaar && !kaartWeg;
+  const wachtBeeld = useRef<{ regio: Region; ms: number } | null>(null);
+  const vlieg = (naar: Region, ms: number) => {
+    if (klaarRef.current) mapRef.current?.animateToRegion(naar, ms);
+    else wachtBeeld.current = { regio: naar, ms };
+  };
+  useEffect(() => {
+    if (isIOS) return;
+    if (kaartWeg) { setKaartKlaar(false); return; }
+    // Vangnet: normaal zet onMapReady hem op klaar.
+    const t = setTimeout(() => setKaartKlaar(true), 2500);
+    return () => clearTimeout(t);
+  }, [kaartWeg]);
+  useEffect(() => {
+    if (!kaartKlaar || kaartWeg || !wachtBeeld.current) return;
+    const { regio: naar, ms } = wachtBeeld.current;
+    wachtBeeld.current = null;
+    mapRef.current?.animateToRegion(naar, ms);
+  }, [kaartKlaar, kaartWeg]);
   /** De hele feed (alles wat loopt plus het venster); het filter komt hieronder. */
   const [alle, setAlle] = useState<Melding[]>([]);
   const [laden, setLaden] = useState(true);
@@ -331,7 +365,7 @@ function KaartMetMeldingen() {
         const beeld = { latitude: eersteBeeld.lat, longitude: eersteBeeld.lon,
           latitudeDelta: meldingDelta, longitudeDelta: meldingDelta };
         setRegio(beeld);
-        mapRef.current?.animateToRegion(beeld, duur(350));
+        vlieg(beeld, duur(350));
       }
 
       // En dan pas de verse fix. Alleen bijstellen als het echt iets uitmaakt:
@@ -346,13 +380,13 @@ function KaartMetMeldingen() {
       if (!eersteBeeld) {
         // De kaart staat dan op het landelijke beeld: inzoomen op de plek.
         setStart({ lat: eigen.lat, lon: eigen.lon });
-        mapRef.current?.animateToRegion({
+        vlieg({
           latitude: eigen.lat, longitude: eigen.lon,
           latitudeDelta: beeldDelta, longitudeDelta: beeldDelta,
         }, duur(450));
 
       } else if (!vanMelding && verschoven) {
-        mapRef.current?.animateToRegion({
+        vlieg({
           latitude: eigen.lat, longitude: eigen.lon,
           latitudeDelta: beeldDelta, longitudeDelta: beeldDelta,
         }, duur(350));
@@ -368,13 +402,13 @@ function KaartMetMeldingen() {
   // ook een tweede keer werkt).
   useEffect(() => {
     if (!params.overzicht) return;
-    mapRef.current?.animateToRegion(AU_REGIO, duur(500));
+    vlieg(AU_REGIO, duur(500));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.overzicht]);
 
   function naarMij() {
     if (!mijnPlek) return;
-    mapRef.current?.animateToRegion(
+    vlieg(
       { latitude: mijnPlek.lat, longitude: mijnPlek.lon, latitudeDelta: beeldDelta, longitudeDelta: beeldDelta }, duur(350),
     );
   }
@@ -470,9 +504,9 @@ function KaartMetMeldingen() {
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     setHerteken(true);
-    const t = setTimeout(() => setHerteken(false), 1200);
+    const t = setTimeout(() => setHerteken(false), HERTEKEN_MS);
     return () => clearTimeout(t);
-  }, [pinsSleutel]);
+  }, [pinsSleutel, kaartKlaar]);
 
   // Overheidsvliegtuigen (08-11): alleen ophalen als er een luchtlaag aan staat
   // en de kaart in beeld is (vliegtuigen.ts).
@@ -507,9 +541,9 @@ function KaartMetMeldingen() {
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     setLuchtHerteken(true);
-    const t = setTimeout(() => setLuchtHerteken(false), 1200);
+    const t = setTimeout(() => setLuchtHerteken(false), HERTEKEN_MS);
     return () => clearTimeout(t);
-  }, [luchtSleutel]);
+  }, [luchtSleutel, kaartKlaar]);
   // Vliegspoor (06-12, wens Chris, zoals de grote app): tik op een toestel en
   // waar hij deze vlucht geweest is komt als stippellijn op de kaart. Blijft
   // staan als het blad dicht gaat; weg bij een tik op de lege kaart, bij een
@@ -629,9 +663,9 @@ function KaartMetMeldingen() {
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     setWaterHerteken(true);
-    const t = setTimeout(() => setWaterHerteken(false), 1200);
+    const t = setTimeout(() => setWaterHerteken(false), HERTEKEN_MS);
     return () => clearTimeout(t);
-  }, [waterSleutel]);
+  }, [waterSleutel, kaartKlaar]);
   const openVaartuig = React.useCallback(
     (v: Vaartuig) => {
       spoorTik.current = Date.now();
@@ -652,9 +686,9 @@ function KaartMetMeldingen() {
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     setWegHerteken(true);
-    const t = setTimeout(() => setWegHerteken(false), 1200);
+    const t = setTimeout(() => setWegHerteken(false), HERTEKEN_MS);
     return () => clearTimeout(t);
-  }, [wegSleutel]);
+  }, [wegSleutel, kaartKlaar]);
 
   // Satellietbranden (17-12, Premium): het gebied in beeld, afgerond
   // (hotspots.ts). Ingezoomd tot een straat heeft een stip van ± 2 km geen
@@ -670,9 +704,9 @@ function KaartMetMeldingen() {
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     setHotspotHerteken(true);
-    const t = setTimeout(() => setHotspotHerteken(false), 1200);
+    const t = setTimeout(() => setHotspotHerteken(false), HERTEKEN_MS);
     return () => clearTimeout(t);
-  }, [hotspotSleutel]);
+  }, [hotspotSleutel, kaartKlaar]);
 
   // De wind alleen bij de brand waar je op tikte (keuze Chris 23-12), nooit
   // bij alle branden tegelijk. Het vlak onder de wind is Premium.
@@ -708,34 +742,8 @@ function KaartMetMeldingen() {
     keuze.niveau === 'watch' ? 'Watch and Act+' : keuze.niveau === 'emergency' ? 'Emergency Warnings' : null,
   ].filter(Boolean).join(' · ');
 
-  return (
-    <View style={styles.root} onTouchStart={(e) => { vinger.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY }; }}>
-      <MapView
-        ref={mapRef}
-        style={StyleSheet.absoluteFill}
-        initialRegion={beginRegio}
-        onRegionChangeComplete={setRegio}
-        onPress={(e) => { if (e.nativeEvent.action !== 'marker-press') wisSpoor(); }}
-        showsUserLocation={inst.volgLocatie}
-        // Android: geen eigen mijn-plekknop van Google. Die verschijnt alleen
-        // als showsUserLocation aan staat, en precies dan brengt 'My area' je
-        // al naar je GPS-plek: twee knoppen voor hetzelfde.
-        showsMyLocationButton={false}
-        mapPadding={kaartPadding}
-        toolbarEnabled={false}
-        // Android schoof de kaart bij elke tik naar de marker, ook bij een
-        // satellietgloed die verder niets doet (23-12).
-        moveOnMarkerPress={false}
-        // iOS: Apple Maps met het plaatsenfilter en het thema van de app
-        // (kaartstijl.ts). Eerst, zodat de kaartsoort hieronder wint.
-        {...appleKaartVoor(C.donker)}
-        // Standard of Satellite (blad Kaartlagen). Standard is op iOS Apples
-        // gedempte ondergrond; satelliet is hybride, met straatnamen.
-        mapType={keuze.kaartType === 'hybrid' ? 'hybrid' : isIOS ? 'mutedStandard' : 'standard'}
-        // Rustige, getekende ondergrond zonder winkels en wijknamen. Alleen
-        // Android tekent hiermee, en niet over de satellietfoto.
-        customMapStyle={keuze.kaartType === 'standard' ? kaartStijlVoor(C.donker) : undefined}
-      >
+  const lagen = (
+    <>
         {/* De straalcirkel stond hier tot 18-08. Die hoorde bij een kaart die
             jouw meldingsinstellingen volgde; nu de kaart alles toont, tekende
             hij een grens die nergens meer over gaat (wens Chris). */}
@@ -869,6 +877,41 @@ function KaartMetMeldingen() {
             onPress={openToestel}
           />
         ))}
+    </>
+  );
+  const lagenRef = useRef<React.ReactNode>(null);
+  if (kaartKlaar && !kaartWeg) lagenRef.current = lagen;
+
+  return (
+    <View style={styles.root} onTouchStart={(e) => { vinger.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY }; }}>
+      <MapView
+        ref={mapRef}
+        style={StyleSheet.absoluteFill}
+        initialRegion={beginRegio}
+        onRegionChangeComplete={setRegio}
+        onMapReady={isIOS ? undefined : () => setKaartKlaar(true)}
+        onPress={(e) => { if (e.nativeEvent.action !== 'marker-press') wisSpoor(); }}
+        showsUserLocation={inst.volgLocatie}
+        // Android: geen eigen mijn-plekknop van Google. Die verschijnt alleen
+        // als showsUserLocation aan staat, en precies dan brengt 'My area' je
+        // al naar je GPS-plek: twee knoppen voor hetzelfde.
+        showsMyLocationButton={false}
+        mapPadding={kaartPadding}
+        toolbarEnabled={false}
+        // Android schoof de kaart bij elke tik naar de marker, ook bij een
+        // satellietgloed die verder niets doet (23-12).
+        moveOnMarkerPress={false}
+        // iOS: Apple Maps met het plaatsenfilter en het thema van de app
+        // (kaartstijl.ts). Eerst, zodat de kaartsoort hieronder wint.
+        {...appleKaartVoor(C.donker)}
+        // Standard of Satellite (blad Kaartlagen). Standard is op iOS Apples
+        // gedempte ondergrond; satelliet is hybride, met straatnamen.
+        mapType={keuze.kaartType === 'hybrid' ? 'hybrid' : isIOS ? 'mutedStandard' : 'standard'}
+        // Rustige, getekende ondergrond zonder winkels en wijknamen. Alleen
+        // Android tekent hiermee, en niet over de satellietfoto.
+        customMapStyle={keuze.kaartType === 'standard' ? kaartStijlVoor(C.donker) : undefined}
+      >
+        {lagenRef.current}
       </MapView>
       <KnoppenLaag>
         <FilterPil

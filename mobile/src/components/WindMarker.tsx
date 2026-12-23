@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
-import { Marker, Polygon } from 'react-native-maps';
+import { Marker, Polygon, Polyline } from 'react-native-maps';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { naar, windRegel, windTitel, type WindUur } from '../windData';
 
@@ -44,15 +44,29 @@ export const WindMarker = React.memo(function WindMarker({ lat, lon, van, kmh, t
 
 /** Blauw en gestreept: niet te verwarren met een officieel waarschuwingsgebied. */
 export function WindVlak({ punten }: { punten: { latitude: number; longitude: number }[] }) {
+  // Google Maps tekent de rand van een vlak altijd dicht, ook met een
+  // streeppatroon; daar komt de streep dus van een losse lijn (23-12).
+  const android = Platform.OS === 'android';
   return (
-    <Polygon
-      coordinates={punten}
-      strokeColor={WIND_KLEUR}
-      fillColor="rgba(29,78,137,0.10)"
-      strokeWidth={1.5}
-      lineDashPattern={[6, 5]}
-      zIndex={0}
-    />
+    <>
+      <Polygon
+        coordinates={punten}
+        strokeColor={android ? 'rgba(0,0,0,0)' : WIND_KLEUR}
+        fillColor="rgba(29,78,137,0.10)"
+        strokeWidth={android ? 0 : 1.5}
+        lineDashPattern={[6, 5]}
+        zIndex={0}
+      />
+      {android ? (
+        <Polyline
+          coordinates={[...punten, punten[0]!]}
+          strokeColor={WIND_KLEUR}
+          strokeWidth={2}
+          lineDashPattern={[18, 12]}
+          zIndex={0}
+        />
+      ) : null}
+    </>
   );
 }
 
