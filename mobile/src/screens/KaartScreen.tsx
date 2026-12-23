@@ -723,6 +723,9 @@ function KaartMetMeldingen() {
         showsMyLocationButton={false}
         mapPadding={kaartPadding}
         toolbarEnabled={false}
+        // Android schoof de kaart bij elke tik naar de marker, ook bij een
+        // satellietgloed die verder niets doet (23-12).
+        moveOnMarkerPress={false}
         // iOS: Apple Maps met het plaatsenfilter en het thema van de app
         // (kaartstijl.ts). Eerst, zodat de kaartsoort hieronder wint.
         {...appleKaartVoor(C.donker)}
