@@ -52,9 +52,9 @@ import { klok } from '../spoor';
 import { ToestelRondje, kleurVan } from '../components/VliegtuigMarker';
 import { usePremium } from '../premiumPoort';
 import { haalWegenBij } from '../wegen';
-import { haalWindBij } from '../wind';
+import { useWindBij } from '../wind';
 import { WindBlok } from '../components/WindBlok';
-import type { Wind } from '../windData';
+import { beeldOm, benedenwinds } from '../windData';
 import { wegSoortVoor, wegNaam, wegZin, uniekeWegen, WEG_BRON, WEG_ICOON, WEG_KLEUR, type Weg } from '../wegData';
 
 /** De site van de app; staat onder elk gedeeld incident. */
@@ -245,19 +245,6 @@ export default function DetailScreen() {
     const timer = setInterval(haal, 5 * 60_000);
     return () => { levend = false; clearInterval(timer); };
   }, [wegSoort, wegLat, wegLon, navigation]);
-  // De wind bij een bos- of grasbrand (23-12, gratis), elk half uur opnieuw.
-  const [wind, setWind] = useState<Wind | null>(null);
-  useEffect(() => {
-    if (wegSoort !== 'fire' || wegLat == null || wegLon == null) return;
-    let levend = true;
-    const haal = () => {
-      if (!navigation.isFocused()) return;
-      void haalWindBij(wegLat, wegLon).then((w) => { if (levend && w) setWind(w); });
-    };
-    haal();
-    const timer = setInterval(haal, 30 * 60_000);
-    return () => { levend = false; clearInterval(timer); };
-  }, [wegSoort, wegLat, wegLon, navigation]);
   // Een weg die dicht is bij een waarschuwing is veiligheidsinformatie en
   // blijft gratis; de hinder bij een crash is Premium (keuze 05-12).
   const wegenOpSlot = wegSoort === 'crash' && !premium;
@@ -301,6 +288,15 @@ export default function DetailScreen() {
   }, [navigation, melding, C]);
 
   const lat = melding.lat, lon = melding.lon ?? melding.lng;
+  // De wind bij een bos- of grasbrand die nog loopt (23-12, gratis), en het
+  // vlak onder de wind (Premium).
+  const wind = useWindBij(wegSoort === 'fire' && !v.afgelopen, lat, lon);
+  const windVlak = React.useMemo(
+    () => (wind && lat != null && lon != null ? benedenwinds(lat, lon, wind, melding.geometry, plaatsOnnauwkeurig(melding)) : null),
+    // Alleen bij andere cijfers: windNu geeft elke keer een gelijke stand terug.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [wind?.van, wind?.kmh, lat, lon, melding],
+  );
   const opStraat = lat != null && lon != null && !plaatsOnnauwkeurig(melding);
 
   useEffect(() => {
@@ -500,7 +496,10 @@ export default function DetailScreen() {
           onPress={() => {
             naarKaart.current = true;
             navigation.navigate('KaartTab', {
-              screen: 'Kaart', params: { lat, lon, id: melding.id, t: Date.now() }, pop: true,
+              screen: 'Kaart',
+              // Bij een vlak onder de wind ver genoeg uitzoomen om het te zien.
+              params: { lat, lon, id: melding.id, t: Date.now(), delta: premium && windVlak ? beeldOm(windVlak).latitudeDelta * 1.5 : undefined },
+              pop: true,
             });
           }}
         >
@@ -509,6 +508,8 @@ export default function DetailScreen() {
             // De sporen van de blustoestellen boven deze brand (12-12): wie nu
             // werkt, en wie de laatste drie uur langskwam. Premium, zoals de lijst.
             sporen={premium ? brandSporen(toestellen) : []}
+            wind={wind}
+            windVlak={premium ? windVlak : null}
           />
           {/* Straatbeeld linksboven, zoals in de grote app. Alleen als de pin
               op een straat staat: een foto van "midden in de plaats" zegt
@@ -554,6 +555,11 @@ export default function DetailScreen() {
           {' '}and not at the exact spot.
         </Text>
       )}
+
+      {/* De wind van nu, alleen bij een brand die nog loopt (23-12). */}
+      {wind ? (
+        <WindBlok wind={wind} vlak={premium && !!windVlak} onSlot={!premium && windVlak ? () => vraag('wind') : undefined} />
+      ) : null}
 
       {lat != null && lon != null && (
         <Drukbaar
@@ -756,8 +762,6 @@ export default function DetailScreen() {
           </Text>
         </View>
       )}
-
-      {wind && !v.afgelopen ? <WindBlok wind={wind} /> : null}
 
       {wegen.length > 0 && (
         <View style={[kaartStijl, styles.blok]}>

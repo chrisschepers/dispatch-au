@@ -1,31 +1,20 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import {
-  parseWind, parseWindKaart, windOver, windTitel, windRegel, windVerandering, streek, naar, overTekst,
-} from '../src/windData.ts';
-import { schoneKeuze, standaardKeuze } from '../src/kaartFilter.ts';
+import { parseWind, windNu, windTitel, windRegel, streek, naar, benedenwinds, beeldOm } from '../src/windData.ts';
 
 const T0 = Date.parse('2026-12-23T08:00:00Z');
 const wind = (hours) => parseWind({ start: '2026-12-23T08:00:00Z', hours });
-const gelijk = (n, u) => Array.from({ length: n }, () => u);
 
-void test('wind: checked; broken hours end the forecast', () => {
+void test('wind: checked; broken hours end the list', () => {
   assert.equal(wind([[350, 20], ['x', 3], [10, 10]]).uren.length, 1);
   assert.equal(wind([]), null);
   assert.equal(parseWind(null), null);
-  const k = parseWindKaart({ enabled: true, fires: [
-    { id: 'a', lat: -41.3, lon: 147.2, wind: { start: '2026-12-23T08:00:00Z', hours: [[10, 20]] } },
-    { id: 'b', lat: -41.3, lon: 147.2, wind: null }, null,
-  ] });
-  assert.equal(k.branden.length, 1);
-  assert.equal(parseWindKaart(null).aan, false);
 });
 
-void test('the hour follows the clock, not the start of the forecast', () => {
+void test('the hour follows the clock; numbers that are too old show nothing', () => {
   const w = wind([[0, 10], [0, 20], [0, 30]]);
-  assert.equal(windOver(w, 0, T0 + 65 * 60_000).kmh, 20);
-  assert.equal(windOver(w, 1, T0 + 65 * 60_000).kmh, 30);
-  assert.equal(windOver(w, 5, T0), null);
+  assert.equal(windNu(w, T0 + 65 * 60_000).kmh, 20);
+  assert.equal(windNu(w, T0 + 5 * 3_600_000), null);
 });
 
 void test('words: from where, and where to', () => {
@@ -35,24 +24,30 @@ void test('words: from where, and where to', () => {
   assert.equal(naar(u), 135);
   assert.equal(streek(359), 'north');
   assert.equal(windTitel({ van: 10, kmh: 3 }), 'Light wind, 3 km/h');
-  assert.equal(overTekst(6), 'In 6 hours');
 });
 
-void test('change: a turn first, then picking up, else nothing', () => {
-  assert.equal(
-    windVerandering(wind([...gelijk(5, [330, 40]), ...gelijk(10, [220, 45])]), T0),
-    'Expected to turn south-westerly in about 5 hours, 45 km/h',
-  );
-  assert.equal(
-    windVerandering(wind([[0, 20], ...gelijk(12, [10, 38])]), T0),
-    'Expected to pick up to 38 km/h in about an hour',
-  );
-  // Through north is a small turn, not a big one.
-  assert.equal(windVerandering(wind([[350, 20], ...gelijk(12, [15, 22])]), T0), null);
+const LAT = -41.4, LON = 147.2;
+const km = (p) => [(p.longitude - LON) * 111.2 * Math.cos((LAT * Math.PI) / 180), (p.latitude - LAT) * 111.2];
+const uiterste = (v) => { const k = v.map(km); return {
+  west: Math.min(...k.map((q) => q[0])), oost: Math.max(...k.map((q) => q[0])),
+  zuid: Math.min(...k.map((q) => q[1])), noord: Math.max(...k.map((q) => q[1])) }; };
+
+void test('downwind: the area lies where the wind blows to, short and broad', () => {
+  const r = uiterste(benedenwinds(LAT, LON, { van: 270, kmh: 20 }, null, false)); // westerly: to the east
+  assert.ok(Math.abs(r.oost - 3.5) < 0.05 && Math.abs(r.west + 0.5) < 0.05, JSON.stringify(r));
+  assert.ok(r.noord > 2 && r.zuid < -2);
+  const s = uiterste(benedenwinds(LAT, LON, { van: 0, kmh: 45 }, null, true)); // northerly: to the south
+  assert.ok(Math.abs(s.zuid + 7) < 0.05 && Math.abs(s.noord - 2) < 0.05, JSON.stringify(s));
 });
 
-void test('the layer is on by default and an old choice keeps working', () => {
-  assert.equal(standaardKeuze(['Fire']).wind, true);
-  assert.equal(schoneKeuze({ wegen: false }, ['Fire']).wind, true);
-  assert.equal(schoneKeuze({ wind: false }, ['Fire']).wind, false);
+void test('downwind: starts at the published area; none in light wind or with a huge area', () => {
+  const vak = (g) => ({ type: 'Polygon', coordinates: [[[LON - g, LAT - g], [LON + g, LAT - g], [LON + g, LAT + g], [LON - g, LAT + g], [LON - g, LAT - g]]] });
+  const v = benedenwinds(LAT, LON, { van: 270, kmh: 20 }, vak(0.05), true);
+  const r = uiterste(v);
+  assert.ok(Math.abs(r.noord - 0.05 * 111.2 - 3 * Math.sin((35 * Math.PI) / 180)) < 0.05);
+  assert.ok(r.oost > 0.05 * 83 + 2.9);
+  assert.equal(benedenwinds(LAT, LON, { van: 270, kmh: 9 }, null, false), null);
+  assert.equal(benedenwinds(LAT, LON, { van: 270, kmh: 40 }, vak(0.3), true), null);
+  const b = beeldOm(v);
+  assert.ok(v.every((p) => Math.abs(p.latitude - b.latitude) < b.latitudeDelta / 2 && Math.abs(p.longitude - b.longitude) < b.longitudeDelta / 2));
 });

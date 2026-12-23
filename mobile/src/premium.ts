@@ -82,11 +82,11 @@ export const PREMIUM_FUNCTIES: PremiumFunctie[] = [
     titel: 'Satellite hotspots on the map',
     tekst: 'Heat seen by satellite in the last 24 hours, often before a fire is reported, also where there is no official feed.',
   },
-  // Wind bij branden (23-12): nieuw; bij de melding zelf blijft hij gratis.
+  // Het vlak onder de wind (23-12): nieuw; de wind zelf is gratis.
   {
     sleutel: 'wind', icoon: 'wind', kleur: '#1D4E89',
-    titel: 'Wind on the map',
-    tekst: 'An arrow at every fire: where the wind blows and how hard, now and in the next 24 hours. The wind at one fire stays free.',
+    titel: 'Downwind of a bushfire',
+    tekst: 'Open a fire and see on the map which side is downwind, where smoke and embers are most likely to go. The wind itself is free.',
   },
   {
     sleutel: 'straal', icoon: 'perDienst', kleur: '#2FA868',
@@ -115,7 +115,7 @@ export function titelVoor(reden: PremiumReden | undefined, heeftProef: boolean):
     vliegtuigen: 'Follow aircraft and rescue boats',
     wegen: 'See road closures on the map',
     hotspots: 'Explore satellite hotspots',
-    wind: 'See the wind at every fire',
+    wind: 'See what is downwind of a fire',
     plekken: 'Watch the places you care about',
     straal: 'Choose a distance for each alert type',
     landelijk: 'Follow Emergency Warnings across Australia',

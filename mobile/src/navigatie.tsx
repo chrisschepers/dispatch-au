@@ -61,7 +61,7 @@ export type StapelParams = {
   Buurt: undefined;
   /** Emergency news from news sites (05-12), NieuwsScreen. */
   Nieuws: undefined;
-  Kaart: { lat?: number; lon?: number; id?: string; t?: number; overzicht?: number } | undefined;
+  Kaart: { lat?: number; lon?: number; id?: string; t?: number; overzicht?: number; /** Hoe ver uitgezoomd bij `id`. */ delta?: number } | undefined;
   Zoeken: undefined;
   Instellingen: undefined;
   /** vanAlert: opened by tapping an alert (meldingOpenen.ts); then no ad under it. */

@@ -44,9 +44,6 @@ import { usePremium } from '../premiumPoort';
 import { useWegen } from '../wegen';
 import { WEG_BRON } from '../wegData';
 import { useHotspots } from '../hotspots';
-import { useWindKaart } from '../wind';
-import { WIND_UITLEG } from '../windData';
-import { WIND_KLEUR } from '../components/WindMarker';
 import { Icoon } from '../components/Icoon';
 import { toonUitleg } from '../kaartUitleg';
 
@@ -62,7 +59,7 @@ export default function KaartLagenScreen() {
   const opSlot = !premium;
   // Zonder Premium staan water en wegen uit, ook als ze tijdens de proef aan stonden;
   // de keuze zelf blijft bewaard voor als iemand (weer) Premium neemt.
-  const wissel = (zet: (v: boolean) => void, reden: 'vliegtuigen' | 'wegen' | 'hotspots' | 'wind' = 'vliegtuigen') => (v: boolean) => {
+  const wissel = (zet: (v: boolean) => void, reden: 'vliegtuigen' | 'wegen' | 'hotspots' = 'vliegtuigen') => (v: boolean) => {
     if (!premium) { vraag(reden); return; }
     zet(v);
   };
@@ -70,7 +67,6 @@ export default function KaartLagenScreen() {
   const wegen = useWegen(true);
   // Hotspots: alleen of de bron aan staat (geen aantal: dat hangt van het kaartbeeld af).
   const hotspots = useHotspots(true, null);
-  const wind = useWindKaart(true, null);
   // Ook hier ophalen: het aantal per laag, en welke lagen er zijn.
   const beeld = useLuchtBeeld(true);
   const groepen = beschikbareGroepen(beeld?.rollen ?? null);
@@ -200,30 +196,6 @@ export default function KaartLagenScreen() {
           </View>
           <Text style={styles.voet}>
             {hotspots.uitleg} Brightest: seen in the last 6 hours; older heat fades. {hotspots.bron}
-          </Text>
-        </>
-      ) : null}
-
-      {wind?.aan ? (
-        <>
-          <BladKop>Weather</BladKop>
-          <View style={kaartStijl}>
-            <LaagRij
-              groep={{
-                label: 'Wind at fires',
-                sub: 'Where it blows and how hard, up to 24 hours ahead',
-                kleur: WIND_KLEUR,
-                icoon: 'weather-windy',
-              }}
-              telling={null}
-              aan={premium && keuze.wind}
-              scheiding={false}
-              opSlot={opSlot}
-              onWissel={wissel((v) => zetKaartKeuze({ wind: v }), 'wind')}
-            />
-          </View>
-          <Text style={styles.voet}>
-            The arrows point where the wind blows to, with the speed in km/h. {WIND_UITLEG} {wind.bron}
           </Text>
         </>
       ) : null}

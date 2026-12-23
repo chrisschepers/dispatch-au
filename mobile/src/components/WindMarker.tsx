@@ -1,15 +1,15 @@
 /**
- * De wind bij een brand op de kaart (23-12-2026, Premium): een pijl waar hij
- * heen waait, met de snelheid. Hij hangt onder het punt van de brand, zodat
- * de pin zelf vrij blijft en gewoon te tikken is.
+ * De wind bij de brand waar je op tikte (23-12-2026): een pijl waar hij heen
+ * waait, met de snelheid, en het vlak onder de wind (Premium). De pijl hangt
+ * onder het punt van de brand, zodat de pin zelf vrij blijft.
  */
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Marker } from 'react-native-maps';
+import { Marker, Polygon } from 'react-native-maps';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { naar, windRegel, windTitel, type WindUur } from '../windData';
 
-export const WIND_KLEUR = '#1D4E89';
+const WIND_KLEUR = '#1D4E89';
 
 export const WindMarker = React.memo(function WindMarker({ lat, lon, van, kmh, tracksViewChanges }: WindUur & {
   lat: number;
@@ -24,7 +24,7 @@ export const WindMarker = React.memo(function WindMarker({ lat, lon, van, kmh, t
       centerOffset={{ x: 0, y: 15 }}
       zIndex={0}
       title={windTitel(u)}
-      description={`${windRegel(u)} · Forecast, MET Norway`}
+      description={`${windRegel(u)} · MET Norway`}
       accessibilityLabel={`${windTitel(u)}. ${windRegel(u)}`}
       tracksViewChanges={tracksViewChanges}
     >
@@ -37,6 +37,20 @@ export const WindMarker = React.memo(function WindMarker({ lat, lon, van, kmh, t
     </Marker>
   );
 });
+
+/** Blauw en gestreept: niet te verwarren met een officieel waarschuwingsgebied. */
+export function WindVlak({ punten }: { punten: { latitude: number; longitude: number }[] }) {
+  return (
+    <Polygon
+      coordinates={punten}
+      strokeColor={WIND_KLEUR}
+      fillColor="rgba(29,78,137,0.10)"
+      strokeWidth={1.5}
+      lineDashPattern={[6, 5]}
+      zIndex={0}
+    />
+  );
+}
 
 const styles = StyleSheet.create({
   ruimte: { paddingTop: 4 },

@@ -1,32 +1,25 @@
 /**
- * De wind bij een brand (23-12-2026, wens Chris): de vorm van /v1/wind en
- * /v1/wind/fires (backend/wind.mjs) en de zinnen erbij. Los van
- * react-native, zodat tests/wind.test.mjs het zonder toestel naloopt.
+ * De wind bij een brand (23-12-2026, wens Chris): de vorm van /v1/wind
+ * (backend/wind.mjs) en de zinnen erbij. Los van react-native, zodat
+ * tests/wind.test.mjs het zonder toestel naloopt.
  *
- * Wat hier bewust niet staat: waar het vuur heen gaat. We zeggen waar de wind
- * heen waait; terrein, brandstof en blussen bepalen de rest, en een
- * voorspelling van het vuur zou schijnzekerheid geven. Windstoten geeft de
- * bron voor Australië niet; dat staat eerlijk in de voet.
+ * Alleen bij de brand waar je op tikte, en alleen de wind van nu (keuze
+ * Chris 23-12): geen pijlen over de hele kaart en geen verwachting.
  *
- * Gratis bij de melding (veiligheidsinformatie), Premium op de kaart.
+ * benedenwinds() is geen voorspelling van het vuur. Het is de kant waar rook
+ * en vonken het eerst heen gaan, met opzet breed, kort en vast van maat;
+ * terrein, brandstof en blussen bepalen de rest.
  */
-import { plekVan } from './spoor.ts';
+import type { Geometry } from 'geojson';
+import { omvang, vlakken } from './gebied.ts';
 
 export interface WindUur { /** Graden waar de wind vandaan komt. */ van: number; kmh: number }
 
 export interface Wind { /** Begin van het eerste uur, in ms. */ begin: number; uren: WindUur[] }
 
-export interface WindBijBrand { id: string; lat: number; lon: number; wind: Wind }
-
-export interface WindBeeld { aan: boolean; branden: WindBijBrand[]; bron: string }
-
 export const WIND_BRON = 'Based on data from MET Norway, CC BY 4.0.';
 export const WIND_UITLEG =
-  'A forecast, not a measurement. Gusts are not included and can be much stronger, and hills and the fire itself change the wind.';
-
-/** De stappen van de schuif op de kaart, in uren vooruit. */
-export const WIND_STAP = 3;
-export const WIND_MAX = 24;
+  'From a weather model, not measured on site. Gusts are not included and can be much stronger, and hills and the fire itself change the wind.';
 
 /** De wind uit de backend, gecontroleerd; null als er niets bruikbaars in zit. */
 export function parseWind(raw: unknown): Wind | null {
@@ -42,28 +35,15 @@ export function parseWind(raw: unknown): Wind | null {
   return uren.length ? { begin, uren } : null;
 }
 
-export function parseWindKaart(raw: unknown): WindBeeld {
-  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-  const branden = (Array.isArray(r.fires) ? r.fires : []).flatMap((f): WindBijBrand[] => {
-    const plek = f && typeof f === 'object' ? plekVan(f.lat, f.lon) : null;
-    const wind = plek ? parseWind(f.wind) : null;
-    return plek && wind && typeof f.id === 'string' ? [{ id: f.id, lat: plek.lat, lon: plek.lon, wind }] : [];
-  });
-  return { aan: r.enabled === true, branden, bron: typeof r.source === 'string' ? r.source : WIND_BRON };
-}
-
-/** De wind zoveel uur vanaf nu; null als de verwachting zo ver niet loopt. */
-export function windOver(w: Wind, uur: number, nu = Date.now()): WindUur | null {
-  const i = Math.max(0, Math.floor((nu - w.begin) / 3_600_000)) + uur;
-  return w.uren[i] ?? null;
+/** De wind van dit uur; null als de cijfers te oud zijn. */
+export function windNu(w: Wind, nu = Date.now()): WindUur | null {
+  return w.uren[Math.max(0, Math.floor((nu - w.begin) / 3_600_000))] ?? null;
 }
 
 const STREKEN = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'] as const;
-const KORT = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const;
 const achtste = (graden: number) => Math.round((((graden % 360) + 360) % 360) / 45) % 8;
 
 export const streek = (graden: number): string => STREKEN[achtste(graden)]!;
-export const streekKort = (graden: number): string => KORT[achtste(graden)]!;
 /** Waar de wind heen waait: daarheen wijst de pijl. */
 export const naar = (u: WindUur): number => (u.van + 180) % 360;
 
@@ -80,28 +60,73 @@ export function windRegel(u: WindUur): string {
   return u.kmh < ZWAK ? 'Hardly any direction' : `Blowing towards the ${streek(naar(u))}`;
 }
 
-const uren = (n: number) => (n === 1 ? 'in about an hour' : `in about ${n} hours`);
-const verschil = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
+/** Onder 10 km/u draait de wind te makkelijk om een kant aan te wijzen. */
+const VLAK_VANAF = 10;
+/** Halve hoek van het vlak: ruim, want de wind schommelt en draait om heuvels. */
+const HOEK = 35;
+/** Groter dan dit (km, hoek tot hoek) zegt een gebied niet waar de brand is. */
+const GEBIED_MAX = 40;
+const KM_PER_GRAAD = 111.2;
+
+type Punt = { latitude: number; longitude: number };
 
 /**
- * De verandering die ertoe doet in de komende 12 uur: eerst een draai (een
- * windomslag maakt van de flank van een brand het front), dan aantrekken.
+ * De kant onder de wind van een brand, als omtrek voor de kaart. Hij begint
+ * bij het gebied dat de dienst publiceerde, en anders bij een cirkel om de
+ * pin (groter als de pin bij benadering is). Hij loopt 3 km door, en 5 km
+ * vanaf 30 km/u. Null bij te weinig wind of een te groot gebied.
  */
-export function windVerandering(w: Wind, nu = Date.now()): string | null {
-  const eerst = windOver(w, 0, nu);
-  if (!eerst || !windOver(w, 6, nu)) return null;
-  let hardst = { uur: 0, kmh: eerst.kmh };
-  for (let h = 1; h <= 12; h++) {
-    const u = windOver(w, h, nu);
-    if (!u) break;
-    if (eerst.kmh >= ZWAK && u.kmh >= 15 && verschil(u.van, eerst.van) >= 60) {
-      return `Expected to turn ${streek(u.van)}erly ${uren(h)}, ${u.kmh} km/h`;
-    }
-    if (u.kmh > hardst.kmh) hardst = { uur: h, kmh: u.kmh };
+export function benedenwinds(
+  lat: number, lon: number, u: WindUur, gebied: Geometry | null | undefined, onnauwkeurig: boolean,
+): Punt[] | null {
+  if (u.kmh < VLAK_VANAF || !Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  const perLon = KM_PER_GRAAD * Math.cos((lat * Math.PI) / 180);
+  const doos = omvang(gebied);
+  // Rekenen in kilometers rond de pin.
+  let rand: [number, number][];
+  if (doos) {
+    if (Math.hypot((doos[2] - doos[0]) * KM_PER_GRAAD, (doos[3] - doos[1]) * perLon) > GEBIED_MAX) return null;
+    rand = vlakken(gebied).flatMap((r) => r[0]!.map(([x, y]): [number, number] => [(x! - lon) * perLon, (y! - lat) * KM_PER_GRAAD]));
+  } else {
+    const r = onnauwkeurig ? 2 : 0.5;
+    rand = Array.from({ length: 24 }, (_, i) => [r * Math.sin((i * Math.PI) / 12), r * Math.cos((i * Math.PI) / 12)]);
   }
-  if (hardst.kmh >= eerst.kmh + 15) return `Expected to pick up to ${hardst.kmh} km/h ${uren(hardst.uur)}`;
-  return null;
+  const ver = u.kmh >= 30 ? 5 : 3;
+  const punten = [...rand];
+  for (let h = -HOEK; h <= HOEK; h += HOEK / 4) {
+    const g = ((naar(u) + h) * Math.PI) / 180;
+    for (const [x, y] of rand) punten.push([x + ver * Math.sin(g), y + ver * Math.cos(g)]);
+  }
+  return omhulsel(punten).map(([x, y]) => ({ latitude: lat + y / KM_PER_GRAAD, longitude: lon + x / perLon }));
 }
 
-/** "Now", "In 6 hours": de stand van de schuif. */
-export const overTekst = (uur: number): string => (uur === 0 ? 'Now' : `In ${uur} hours`);
+/** Het kleinste bolle vlak om de punten (Andrew's monotone chain). */
+function omhulsel(p: [number, number][]): [number, number][] {
+  const s = [...p].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const helft = (rij: [number, number][]) => {
+    const uit: [number, number][] = [];
+    for (const c of rij) {
+      while (uit.length >= 2) {
+        const a = uit[uit.length - 2]!, b = uit[uit.length - 1]!;
+        if ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 0) break;
+        uit.pop();
+      }
+      uit.push(c);
+    }
+    return uit.slice(0, -1);
+  };
+  return [...helft(s), ...helft(s.reverse())];
+}
+
+/** Het beeld waar al deze punten in passen, met een rand eromheen. */
+export function beeldOm(punten: Punt[]): Punt & { latitudeDelta: number; longitudeDelta: number } {
+  const la = punten.map((q) => q.latitude), lo = punten.map((q) => q.longitude);
+  const z = Math.min(...la), n = Math.max(...la), w = Math.min(...lo), o = Math.max(...lo);
+  return {
+    latitude: (z + n) / 2, longitude: (w + o) / 2,
+    latitudeDelta: Math.max(0.02, (n - z) * 1.3), longitudeDelta: Math.max(0.02, (o - w) * 1.3),
+  };
+}
+
+export const VLAK_UITLEG =
+  'The dashed area is downwind of the fire: smoke and embers are most likely to go that way, and can travel further. It does not predict where the fire will spread, and outside it is not always safe. Follow the official warnings.';
