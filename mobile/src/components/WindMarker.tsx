@@ -30,7 +30,7 @@ export const WindMarker = React.memo(function WindMarker({ lat, lon, van, kmh, t
     >
       <View style={styles.ruimte}>
         <View style={styles.pil}>
-          <MaterialCommunityIcons name="navigation" size={14} color="#fff" style={{ transform: [{ rotate: `${naar(u)}deg` }] }} />
+          <MaterialCommunityIcons name="arrow-up-thick" size={14} color="#fff" style={{ transform: [{ rotate: `${naar(u)}deg` }] }} />
           <Text style={styles.tekst} allowFontScaling={false}>{kmh}</Text>
         </View>
       </View>

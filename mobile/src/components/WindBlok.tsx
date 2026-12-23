@@ -26,7 +26,7 @@ export function WindBlok({ wind }: { wind: Wind }) {
       <Text style={styles.kop} accessibilityRole="header">Wind at this fire</Text>
       <View style={styles.rij} accessible accessibilityLabel={[windTitel(nu), windRegel(nu), anders].filter(Boolean).join('. ')}>
         <View style={styles.vak}>
-          <MaterialCommunityIcons name="navigation" size={24} color={C.accentTekst} style={{ transform: [{ rotate: `${naar(nu)}deg` }] }} />
+          <MaterialCommunityIcons name="arrow-up-thick" size={24} color={C.accentTekst} style={{ transform: [{ rotate: `${naar(nu)}deg` }] }} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.titel}>{windTitel(nu)}</Text>
@@ -46,7 +46,7 @@ export function WindBlok({ wind }: { wind: Wind }) {
               accessibilityLabel={`${h === 0 ? 'Now' : `In ${h} hours`}: ${u.kmh} kilometres an hour, towards the ${streek(naar(u))}`}
             >
               <Text style={styles.stapKop} maxFontSizeMultiplier={1.4}>{h === 0 ? 'Now' : `+${h} h`}</Text>
-              <MaterialCommunityIcons name="navigation" size={18} color={C.textSecondary} style={{ transform: [{ rotate: `${naar(u)}deg` }] }} />
+              <MaterialCommunityIcons name="arrow-up-thick" size={18} color={C.textSecondary} style={{ transform: [{ rotate: `${naar(u)}deg` }] }} />
               <Text style={styles.stapWaarde} maxFontSizeMultiplier={1.4}>{u.kmh}</Text>
             </View>
           );

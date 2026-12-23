@@ -42,7 +42,7 @@ export function WindSchuif({ uur, onKies }: { uur: number; onKies: (uur: number)
 }
 
 const maak_styles = (C: Palet) => StyleSheet.create({
-  vlak: { width: '100%', maxWidth: 480, paddingHorizontal: 16, paddingTop: 10, paddingBottom: isIOS ? 6 : 0 },
+  vlak: { width: '100%', maxWidth: 480, marginBottom: 22, paddingHorizontal: 16, paddingTop: 10, paddingBottom: isIOS ? 6 : 0 },
   tekst: { ...T.klein, fontWeight: F.weightSemibold, color: C.textPrimary },
   schuifAndroid: { height: 48 },
 });
