@@ -54,6 +54,13 @@ export function omvang(g: Geometry | null | undefined): [number, number, number,
   return Number.isFinite(z) ? [z, w, n, o] : null;
 }
 
+/** How far to zoom out (in degrees) around the pin so the whole area shows; null without an area. */
+export function deltaOm(g: Geometry | null | undefined, lat: number, lon: number): number | null {
+  const d = omvang(g);
+  if (!d) return null;
+  return Math.min(8, Math.max(0.03, 2.4 * Math.max(d[2] - lat, lat - d[0], d[3] - lon, lon - d[1])));
+}
+
 /**
  * A place for the pin when the agency only published the area (Queensland
  * and South Australia often do): the middle of the box around it.

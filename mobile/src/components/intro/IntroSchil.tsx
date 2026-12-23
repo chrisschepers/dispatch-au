@@ -173,7 +173,12 @@ export function IntroSchil({
             ) : (
               <Animated.View style={[styles.toestelVak, { opacity: zicht }]} onLayout={opMaat}>
                 {toonToestel ? (
-                  <Toestel breedte={toestelBreedte(vak.b, vak.h)} donker={schermDonker}>{scherm}</Toestel>
+                  // Los van de opmaak: anders houdt het toestel zelf het vak
+                  // groot en duwt het de uitleg uit beeld. Op Android wordt de
+                  // eerste maat genomen vóór de tekst zijn hoogte heeft (23-12).
+                  <View style={styles.toestelLos}>
+                    <Toestel breedte={toestelBreedte(vak.b, vak.h)} donker={schermDonker}>{scherm}</Toestel>
+                  </View>
                 ) : null}
               </Animated.View>
             )}
@@ -237,6 +242,7 @@ const styles = StyleSheet.create({
   schuif: { flex: 1 },
   schuifInhoud: { flexGrow: 1 },
   toestelVak: { flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center' },
+  toestelLos: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   beeldVak: {
     width: '100%', maxWidth: MAX_SMAL, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 2,
   },
