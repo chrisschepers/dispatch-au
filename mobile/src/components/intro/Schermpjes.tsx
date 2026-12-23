@@ -14,7 +14,6 @@ import React from 'react';
 import {
   View, Text, StyleSheet, Image, type StyleProp, type TextStyle, type ViewStyle,
 } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import Svg, { Defs, LinearGradient, Stop, Rect } from 'react-native-svg';
 import type { Melding } from '../../api';
 import { DIENSTEN, type Dienst } from '../../diensten';
@@ -216,26 +215,6 @@ function Schakelaar({ aan = true }: { aan?: boolean }) {
       <View style={aan ? s.m3Knop : s.m3KnopUit} />
     </View>
   );
-}
-
-/**
- * Het icoon vooraan een instellingenrij, als in InstellingenScreen. iOS: wit
- * in een gekleurd tegeltje. Android: los op 24 (M3-lijstitem), een dienst in
- * zijn eigen kleur en de rest in textSecondary.
- */
-function RijIcoon({ icoon, tegel }: { icoon: IcoonNaam | Dienst; tegel: string }) {
-  if (isIOS) {
-    return (
-      <View style={[s.instIcoon, { backgroundColor: tegel }]}>
-        {typeof icoon === 'string'
-          ? <Icoon naam={icoon} grootte={15} kleur="#fff" />
-          : <DienstIcoon dienst={icoon} grootte={15} kleur="#fff" />}
-      </View>
-    );
-  }
-  return typeof icoon === 'string'
-    ? <Icoon naam={icoon} grootte={24} kleur={C.textSecondary} />
-    : <DienstIcoon dienst={icoon} grootte={24} kleur={icoon.kleur} />;
 }
 
 // ── Schermen ────────────────────────────────────────────────────────────────
@@ -455,24 +434,6 @@ const s = StyleSheet.create({
   sectie: { ...T.sectie, fontSize: 11, color: C.textSecondary, marginTop: 14, marginBottom: 6, marginLeft: 18 },
   lijst: { paddingHorizontal: 12 },
 
-  // News (SchermNieuws), op de schaal van dit voorbeeld; NieuwsScreen is de maat.
-  nieuwsKop: { paddingHorizontal: 14, paddingTop: 52 },
-  nieuwsTitel: { ...T.display, fontSize: 26, lineHeight: 31, color: C.textPrimary },
-  nieuwsOnder: { ...T.klein, fontSize: 11, lineHeight: 14, color: C.textSecondary, marginTop: 2, marginBottom: 8 },
-  segment: { flexDirection: 'row', backgroundColor: C.chipBg, borderRadius: 9, padding: 2, marginBottom: 8 },
-  segmentKnop: { flex: 1, height: 28, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
-  segmentAan: { backgroundColor: C.card },
-  segmentTekst: { fontSize: 11.5, fontWeight: F.weightMedium, color: C.textSecondary },
-  segmentTekstAan: { color: C.textPrimary, fontWeight: F.weightSemibold },
-  nieuwsKaart: { backgroundColor: C.card, borderRadius: 14, overflow: 'hidden', marginBottom: 8 },
-  nieuwsRij: { padding: 10 },
-  nieuwsTekst: { padding: 10 },
-  bronRij: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  bron: { fontSize: 10.5, fontWeight: F.weightSemibold, color: C.textSecondary },
-  nieuwsKopGroot: { fontSize: 15, lineHeight: 19, fontWeight: F.weightBold, color: C.textPrimary, marginTop: 3 },
-  nieuwsKopKlein: { fontSize: 13, lineHeight: 16.5, fontWeight: F.weightSemibold, color: C.textPrimary, marginTop: 2 },
-  nieuwsMeta: { fontSize: 10.5, color: C.textSecondary, marginTop: 4 },
-  nieuwsIncident: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.separator },
 
   // iOS 26: pil en zoekrondje zweven boven de lijst, als glas.
   tabOmhulsel: {
@@ -541,25 +502,8 @@ const s = StyleSheet.create({
   pushTekst: { fontSize: 12, color: '#3a3a3c', marginTop: 1 },
 
   schermTitel: { ...T.titel, fontSize: 26, color: C.textPrimary, paddingHorizontal: 18, paddingTop: 58 },
-  // Android-instellingen: de titel in de kleine M3-kopbalk (64 hoog, titleLarge).
-  kopbalkTitel: {
-    fontSize: 22, fontWeight: F.weightRegular, lineHeight: 28, color: C.textPrimary,
-    paddingHorizontal: 16, paddingTop: 64, paddingBottom: 18,
-  },
-  groepKop: { ...T.sectie, fontSize: 11, color: C.textSecondary, marginTop: 18, marginBottom: 6, marginLeft: 18 },
-  // Het M3-kopje in de accentkleur, gelijk met de iconen eronder.
-  instKopAndroid: { fontSize: 12, lineHeight: 16, color: C.accentTekst, marginTop: 20, marginLeft: 28 },
-  groep: { backgroundColor: C.card, borderRadius: 14, marginHorizontal: 12, paddingLeft: isIOS ? 12 : 16 },
-  instRij: {
-    flexDirection: 'row', alignItems: 'center', gap: isIOS ? 10 : 16,
-    paddingVertical: 10, paddingRight: isIOS ? 12 : 16,
-  },
-  scheiding: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.separator },
   instIcoon: { width: 28, height: 28, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
-  // M3-lijstitem: de titel in gewoon gewicht (bodyLarge).
-  instLabelAndroid: { fontWeight: F.weightRegular },
   rijLabel: { fontSize: 14, fontWeight: F.weightSemibold, color: C.textPrimary },
-  rijSub: { fontSize: 11.5, color: C.textSecondary, marginTop: 1 },
   rijWaarde: { fontSize: 13, color: C.textSecondary },
   schakelaar: {
     width: 44, height: 26, borderRadius: 13, backgroundColor: C.accent, padding: 2, alignItems: 'flex-end',
@@ -584,29 +528,11 @@ const s = StyleSheet.create({
     boxShadow: '0px 1px 2px rgba(0, 0, 0, 0.20)',
   },
 
-  detailKaart: { height: 250 },
-  straatbeeld: {
-    position: 'absolute', left: 12, top: 58, width: 110, height: 70, borderRadius: 10,
-    overflow: 'hidden', borderWidth: 2, borderColor: C.card,
-  },
-  verrekijker: { position: 'absolute', right: 4, bottom: 4, backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 999, padding: 3 },
-  detailInhoud: { padding: 12, gap: 10 },
-  titelRij: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  titelIcoon: { width: 40, height: 40, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  detailTitel: { ...T.titel, fontSize: 22, color: C.textPrimary },
-  kaartje: { backgroundColor: C.card, borderRadius: 14, paddingHorizontal: 12 },
-  navRij: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
-  navIcoon: { width: 28, height: 28, borderRadius: 8, backgroundColor: '#2f6fde', alignItems: 'center', justifyContent: 'center' },
-  voertuig: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
-  // textSecondary, als in DetailScreen: textMuted haalt als tekst geen 4.5:1.
-  nummer: { fontSize: 12, color: C.textSecondary },
 
   proefKop: { alignItems: 'center', paddingTop: 66 },
   voordelen: { marginHorizontal: 22, marginTop: 20, gap: 10 },
   voordeel: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   voordeelTekst: { fontSize: 13.5, color: C.textPrimary },
-  verloopRij: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
-  verloopBol: { width: 9, height: 9, borderRadius: 5 },
   proefIcoon: { width: 76, height: 76, borderRadius: 18 },
   proefSub: { ...T.body, color: C.textSecondary, marginTop: 4 },
   tijdlijn: { backgroundColor: C.card, borderRadius: 18, marginHorizontal: 14, marginTop: 22, padding: 16, paddingBottom: 2 },

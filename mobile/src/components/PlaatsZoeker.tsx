@@ -148,7 +148,7 @@ export function PlaatsZoeker({
             value={tekst}
             onChangeText={typ}
             onSubmitEditing={zoek}
-            placeholder="Suburb or town, then search"
+            placeholder="Suburb or town"
             placeholderTextColor={C.textMuted}
             autoCapitalize="words"
             autoCorrect={false}
