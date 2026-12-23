@@ -47,7 +47,13 @@ import type { IcoonNaam } from '../iconen';
 
 type Nav = NativeStackNavigationProp<StapelParams, 'Vliegtuig'>;
 
+/** Een ander toestel aantikken terwijl het blad open is: dan schoon beginnen. */
 export default function VliegtuigScreen() {
+  const { params } = useRoute<RouteProp<StapelParams, 'Vliegtuig'>>();
+  return <VliegtuigBlad key={(params.vliegtuig ?? params.toestel)?.hex} />;
+}
+
+function VliegtuigBlad() {
   const C = useThema();
   const styles = useStijlen(maak_styles);
   const kaartStijl = useKaartStijl();

@@ -184,6 +184,14 @@ function useBlad(): NativeStackNavigationOptions {
  */
 const ritBlad: NativeStackNavigationOptions = { sheetAllowedDetents: [0.6, 1] };
 
+/**
+ * Hetzelfde blad boven de kaart. Zolang het half open is, blijft de kaart
+ * erboven helder en te bedienen (23-12, melding Chris): met de waas van het
+ * systeem ging de eerste tik op een brandpin op aan het sluiten van het blad.
+ * Alleen als je van de kaart komt; vanaf een incident blijft de waas.
+ */
+const kaartRitBlad: NativeStackNavigationOptions = { ...ritBlad, sheetLargestUndimmedDetentIndex: 0 };
+
 function useKop(): NativeStackNavigationOptions {
   const C = useThema();
   const minderBeweging = useMinderBeweging();
@@ -247,8 +255,12 @@ function KaartStapel() {
       {/* Kaartlagen schuift sinds 13-11: met de vaartuigen erbij past het
           niet meer op elk scherm. */}
       <Stapel.Screen name="KaartLagen" component={KaartLagenScreen} options={{ ...blad, sheetAllowedDetents: [0.7, 1] }} />
-      <Stapel.Screen name="Vliegtuig" component={VliegtuigScreen} options={{ ...blad, ...ritBlad }} />
-      <Stapel.Screen name="Vaartuig" component={VaartuigScreen} options={{ ...blad, ...ritBlad }} />
+      <Stapel.Screen
+        name="Vliegtuig"
+        component={VliegtuigScreen}
+        options={({ route }) => ({ ...blad, ...(route.params?.vliegtuig ? kaartRitBlad : ritBlad) })}
+      />
+      <Stapel.Screen name="Vaartuig" component={VaartuigScreen} options={{ ...blad, ...kaartRitBlad }} />
     </Stapel.Navigator>
   );
 }

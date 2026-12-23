@@ -31,7 +31,13 @@ import type { IcoonNaam } from '../iconen';
 
 type Nav = NativeStackNavigationProp<StapelParams, 'Vaartuig'>;
 
+/** Een ander toestel aantikken terwijl het blad open is: dan schoon beginnen. */
 export default function VaartuigScreen() {
+  const { params } = useRoute<RouteProp<StapelParams, 'Vaartuig'>>();
+  return <VaartuigBlad key={params.vaartuig.mmsi} />;
+}
+
+function VaartuigBlad() {
   const C = useThema();
   const styles = useStijlen(maak_styles);
   const kaartStijl = useKaartStijl();

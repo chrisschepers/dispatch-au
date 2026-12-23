@@ -199,6 +199,20 @@ function KaartMetMeldingen() {
   // Alleen ophalen en verversen zolang de kaart echt in beeld is: niet onder
   // Detail of een blad, en niet in een ander tabblad.
   const inBeeld = useIsFocused();
+  // Boven een half open toestelblad blijft de kaart te bedienen (navigatie.tsx).
+  // Wie dan iets anders opent, krijgt eerst dat blad dicht; anders komt het
+  // volgende scherm er bovenop. Geeft terug of er een blad open stond.
+  const bovenaan = React.useCallback(() => {
+    const { routes, index } = navigation.getState();
+    return routes[index]?.name;
+  }, [navigation]);
+  const sluitRitBlad = React.useCallback(() => {
+    const boven = bovenaan();
+    if (boven !== 'Vliegtuig' && boven !== 'Vaartuig') return false;
+    navigation.popToTop();
+    return true;
+  }, [navigation, bovenaan]);
+  const openMelding = (melding: Melding) => { sluitRitBlad(); navigation.navigate('Detail', { melding }); };
   const { width, height } = useWindowDimensions();
   // Bovenrand op Android, voor de knoppenlaag en de kaartpadding. Uit
   // safe-area-context en niet de SafeAreaView van react-native-screens: op
@@ -509,9 +523,10 @@ function KaartMetMeldingen() {
         setVliegSpoor([]);
         setSpoorHex(v.hex);
       }
+      if (bovenaan() === 'Vaartuig') sluitRitBlad();
       navigation.navigate('Vliegtuig', { vliegtuig: v });
     },
-    [navigation],
+    [navigation, sluitRitBlad, bovenaan],
   );
   const spoorToestel = spoorHex ? toestellen.find((v) => v.hex === spoorHex) ?? null : null;
   useEffect(() => {
@@ -550,11 +565,13 @@ function KaartMetMeldingen() {
   const wisSpoor = React.useCallback(() => {
     // De tik op het toestel zelf komt soms ook als kaarttik binnen.
     if (Date.now() - spoorTik.current < 600) return;
+    // Eerst alleen het blad dicht, het spoor blijft; een tweede tik wist het.
+    if (sluitRitBlad()) return;
     spoorHexRef.current = null;
     spoorGepast.current = null;
     setSpoorHex(null);
     setVliegSpoor([]);
-  }, []);
+  }, [sluitRitBlad]);
 
   // Vaartuigen (13-11): alleen ophalen als er een waterlaag aan staat en de
   // kaart in beeld is (vaartuigen.ts); elk verzoek telt bij de backend als
@@ -576,8 +593,12 @@ function KaartMetMeldingen() {
     return () => clearTimeout(t);
   }, [waterSleutel]);
   const openVaartuig = React.useCallback(
-    (v: Vaartuig) => navigation.navigate('Vaartuig', { vaartuig: v }),
-    [navigation],
+    (v: Vaartuig) => {
+      spoorTik.current = Date.now();
+      if (bovenaan() === 'Vliegtuig') sluitRitBlad();
+      navigation.navigate('Vaartuig', { vaartuig: v });
+    },
+    [navigation, sluitRitBlad, bovenaan],
   );
 
   // Afgesloten wegen (05-12, Premium): alleen ophalen met de laag aan en de
@@ -677,7 +698,7 @@ function KaartMetMeldingen() {
               strokeWidth={niveau >= 2 ? 2.5 : 1.5}
               zIndex={niveau}
               tappable
-              onPress={() => navigation.navigate('Detail', { melding: m })}
+              onPress={() => openMelding(m)}
             />
           ));
         })}
@@ -704,7 +725,7 @@ function KaartMetMeldingen() {
                 // Doorlopend her-tekenen kost bij honderden pins de vloeiendheid
                 // van het slepen; alleen de korte puls hieronder staat het toe.
                 tracksViewChanges={Platform.OS === 'android' ? herteken : false}
-                onPress={() => navigation.navigate('Detail', { melding: eerste })}
+                onPress={() => openMelding(eerste)}
               >
                 <Pin
                   kleur={v.kleur} icoon={v.kaartIcoon} groot={v.groot} vers={vers} afgelopen={v.afgelopen}
@@ -731,6 +752,7 @@ function KaartMetMeldingen() {
               accessibilityHint={eenPlek ? 'Lists the incidents here' : 'Zooms in'}
               tracksViewChanges={Platform.OS === 'android' ? herteken : false}
               onPress={() => {
+                sluitRitBlad();
                 if (eenPlek) {
                   // Inzoomen maakt ze niet los (één coördinaat, of al zo
                   // ver ingezoomd als zinnig is): dan een blad met de lijst.
@@ -800,7 +822,7 @@ function KaartMetMeldingen() {
           aantal={meldingen.length}
           laden={laden}
           actief={actief}
-          onPress={() => navigation.navigate('KaartFilters')}
+          onPress={() => { sluitRitBlad(); navigation.navigate('KaartFilters'); }}
         />
         {kaartStatus ? (
           <ZwevendVlak
@@ -813,7 +835,7 @@ function KaartMetMeldingen() {
           </ZwevendVlak>
         ) : null}
         <View style={styles.knoppenRechts} pointerEvents="box-none">
-          <LagenKnop aan={luchtAan || waterAan || wegenAan || hotspotsAan || keuze.kaartType === 'hybrid'} onPress={() => navigation.navigate('KaartLagen')} />
+          <LagenKnop aan={luchtAan || waterAan || wegenAan || hotspotsAan || keuze.kaartType === 'hybrid'} onPress={() => { sluitRitBlad(); navigation.navigate('KaartLagen'); }} />
           <MijnPlekKnop aan={!!mijnPlek} onPress={naarMij} />
         </View>
         {uitleg && inBeeld ? <KaartUitleg onSluit={sluitUitleg} /> : null}
