@@ -1,18 +1,13 @@
 /**
- * Om een beoordeling en feedback vragen (wens Chris 27-09, tekst 25-11).
+ * Om een beoordeling en feedback vragen (wens Chris 27-09).
  *
- * Android (Chris 24-12): op hetzelfde moment het beoordelingsvenster van
- * Google zelf, zodat iemand sterren geeft zonder de app te verlaten. Google
- * wil daar geen eigen vraag voor hebben, dus dan geen eigen melding; feedback
- * blijft via Instellingen. Google bepaalt zelf of het venster echt komt.
- *
- * iOS: een eigen melding en niet het systeemvenster van Apple: dat kan
- * geen eigen tekst tonen, en Chris wil zeggen dat hij net begonnen is en
- * feedback welkom is. Beide knoppen staan er altijd naast elkaar, zonder
- * eerst te vragen of iemand de app goed vindt (dat mag niet volgens Google,
- * en ook niet de tevreden mensen naar de winkel sturen en de rest niet).
- * "Rate the app" opent de schrijfpagina in de winkel; die werkt altijd, het
- * systeemvenster niet (Apple's quotum).
+ * Sinds 24-12 (Chris) het beoordelingsvenster van Apple en Google zelf: zo
+ * geeft iemand sterren zonder de app te verlaten. Apple staat een eigen
+ * beoordelingsvraag niet toe (richtlijn 5.6.1) en Google wil er geen vraag
+ * voor hebben, dus geen eigen melding ervoor. Apple en Google bepalen of het
+ * venster echt komt en laten dat niet weten. Alleen op een Android-toestel
+ * zonder Play Store komt nog de eigen melding (tekst 25-11). Feedback sturen
+ * en de winkelpagina openen kan altijd in Instellingen.
  *
  * Wanneer: recensieRegels.ts. Net nadat iemand een melding heeft bekeken en
  * teruggaat (DetailScreen), nooit midden in het lezen.
@@ -54,11 +49,10 @@ export async function aantalOpeningen(): Promise<number> {
 }
 
 /**
- * Het beoordelingsvenster van Google Play. False als het niet kon (geen Play
- * Store op het toestel); dan komt de eigen melding. Of Google het venster
- * toonde, laat Google bewust niet weten.
+ * Het beoordelingsvenster van Apple of Google. False als het niet gevraagd
+ * kon worden (TestFlight, geen Play Store, app net naar de achtergrond).
  */
-async function googleVenster(): Promise<boolean> {
+async function winkelVenster(): Promise<boolean> {
   try {
     const StoreReview = await import('expo-store-review');
     if (!(await StoreReview.isAvailableAsync())) return false;
@@ -78,8 +72,11 @@ export async function misschienVragen(): Promise<boolean> {
   const s = await lees();
   const nu = Date.now();
   if (!magVragen(s, nu)) return false;
+  const gevraagd = await winkelVenster();
+  // iPhone: nooit een eigen vraag. Lukte het niet, dan een volgende keer.
+  if (!gevraagd && Platform.OS === 'ios') return false;
   schrijf({ ...s, gevraagd: nu });
-  if (Platform.OS === 'android' && await googleVenster()) return true;
+  if (gevraagd) return true;
   Alert.alert(VRAAG.titel, VRAAG.tekst, [
     { text: VRAAG.later, style: 'cancel' },
     { text: VRAAG.feedback, onPress: () => { void stuurFeedback(); } },
