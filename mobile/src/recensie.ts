@@ -1,7 +1,12 @@
 /**
  * Om een beoordeling en feedback vragen (wens Chris 27-09, tekst 25-11).
  *
- * Een eigen melding en niet het systeemvenster van Apple en Google: dat kan
+ * Android (Chris 24-12): op hetzelfde moment het beoordelingsvenster van
+ * Google zelf, zodat iemand sterren geeft zonder de app te verlaten. Google
+ * wil daar geen eigen vraag voor hebben, dus dan geen eigen melding; feedback
+ * blijft via Instellingen. Google bepaalt zelf of het venster echt komt.
+ *
+ * iOS: een eigen melding en niet het systeemvenster van Apple: dat kan
  * geen eigen tekst tonen, en Chris wil zeggen dat hij net begonnen is en
  * feedback welkom is. Beide knoppen staan er altijd naast elkaar, zonder
  * eerst te vragen of iemand de app goed vindt (dat mag niet volgens Google,
@@ -49,6 +54,22 @@ export async function aantalOpeningen(): Promise<number> {
 }
 
 /**
+ * Het beoordelingsvenster van Google Play. False als het niet kon (geen Play
+ * Store op het toestel); dan komt de eigen melding. Of Google het venster
+ * toonde, laat Google bewust niet weten.
+ */
+async function googleVenster(): Promise<boolean> {
+  try {
+    const StoreReview = await import('expo-store-review');
+    if (!(await StoreReview.isAvailableAsync())) return false;
+    await StoreReview.requestReview();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Na het bekijken van een melding: vraag het als het er de tijd voor is.
  * Geeft true als de vraag kwam; dan geen schermvullende advertentie erbij
  * (DetailScreen).
@@ -58,6 +79,7 @@ export async function misschienVragen(): Promise<boolean> {
   const nu = Date.now();
   if (!magVragen(s, nu)) return false;
   schrijf({ ...s, gevraagd: nu });
+  if (Platform.OS === 'android' && await googleVenster()) return true;
   Alert.alert(VRAAG.titel, VRAAG.tekst, [
     { text: VRAAG.later, style: 'cancel' },
     { text: VRAAG.feedback, onPress: () => { void stuurFeedback(); } },
