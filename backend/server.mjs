@@ -16,6 +16,7 @@ import { appConfig } from "./app-config.mjs";
 import { IncidentStore } from "./store.mjs";
 import { PushService, apnsConfigured, fcmConfigured } from "./push.mjs";
 import { renderSite, STATES } from "./site.mjs";
+import { SITE } from "./site-layout.mjs";
 import {
   AircraftService,
   isLandscapeFire,
@@ -188,6 +189,22 @@ export function createServer(
     if (!["GET", "HEAD"].includes(req.method))
       return send(405, { error: "Method not allowed" });
     try {
+      // One address per page: www. goes to the main domain. Google found the
+      // whole site twice (Search Console, 26-12-2026). The API stays where it
+      // is, for anything that calls it on www.
+      if (
+        /^www\.emergenciesnearme\.online(:\d+)?$/i.test(req.headers.host ?? "") &&
+        !url.pathname.startsWith("/v1/") &&
+        !url.pathname.startsWith("/health")
+      ) {
+        res.setHeader(
+          "Location",
+          SITE + url.pathname.replace(/^\/+/, "/") + url.search,
+        );
+        res.setHeader("Cache-Control", "public, max-age=3600");
+        res.writeHead(301);
+        return res.end();
+      }
       if (url.pathname === '/v1/archive-places') {
         if (!store.history) return send(503,{});
         res.setHeader('Cache-Control', 'public, max-age=300');
