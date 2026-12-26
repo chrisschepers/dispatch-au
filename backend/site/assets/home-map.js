@@ -65,7 +65,7 @@
     for (const l of m.getStyle().layers || []) {
       try {
         if (l.type === 'background') m.setPaintProperty(l.id, 'background-color', '#27352f');
-        else if (/^water/.test(l.id) && l.type === 'fill') m.setPaintProperty(l.id, 'fill-color', '#16204a');
+        else if (l.id.startsWith('water') && l.type === 'fill') m.setPaintProperty(l.id, 'fill-color', '#16204a');
         else if (l.id === 'waterway') m.setPaintProperty(l.id, 'line-color', '#16204a');
         else if (/landcover|landuse|park/.test(l.id) && l.type === 'fill') m.setPaintProperty(l.id, 'fill-color', '#2d3d35');
         else if (l.id === 'building') m.setPaintProperty(l.id, 'fill-color', '#263129');

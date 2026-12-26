@@ -44,7 +44,10 @@ const asset = (f) => `/assets/${f}?v=${ASSET_VERSION}`;
 const screen = (f, alt, extra = 'loading="lazy"') =>
   `<img src="${asset(`app-${f}.webp`)}" alt="${esc(alt)}" width="640" height="1312" ${extra} decoding="async">`;
 
-/** Tabs of the app tour: [id, tab, screen, alt, caption, title, text, points]. */
+/**
+ * Tabs of the app tour: [id, tab, screen, alt, caption, title, text, points].
+ * @type {[string, string, string, string, string, string, string, string[]][]}
+ */
 const TOUR = [
   [
     'map', 'The map', 'map', 'Map in the app with fires, a warning area, a rescue helicopter and boats around Melbourne',
