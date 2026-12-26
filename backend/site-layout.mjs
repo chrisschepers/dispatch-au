@@ -5,7 +5,7 @@
 export const SITE = (
   process.env.SITE_URL || 'https://emergenciesnearme.online'
 ).replace(/\/$/, '');
-export const APP_STORE = 'https://apps.apple.com/app/id6811057872';
+export const APP_STORE = 'https://apps.apple.com/au/app/id6811057872';
 /** Set once the Play listing is public (production access, expected mid November 2026). */
 export const PLAY_STORE =
   process.env.PLAY_STORE_URL ||
