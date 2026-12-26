@@ -7,7 +7,9 @@ export const SITE = (
 ).replace(/\/$/, '');
 export const APP_STORE = 'https://apps.apple.com/app/id6811057872';
 /** Set once the Play listing is public (production access, expected mid November 2026). */
-export const PLAY_STORE = process.env.PLAY_STORE_URL || '';
+export const PLAY_STORE =
+  process.env.PLAY_STORE_URL ||
+  'https://play.google.com/store/apps/details?id=com.chrisschepers.dispatchau';
 export const CONTACT = 'chrisschepers22@gmail.com';
 /**
  * Search engine ownership checks (Google Search Console "HTML tag", Bing
@@ -24,7 +26,7 @@ const VERIFY = [
   )
   .join('');
 /** Bumped when site/assets/site.js or site.css change, so browsers fetch the new file. */
-export const ASSET_VERSION = '2026-11-09';
+export const ASSET_VERSION = '2026-12-26';
 
 export const STATES = {
   vic: {
@@ -191,16 +193,44 @@ export function crumbs(trail) {
   return { html, ld };
 }
 
+/**
+ * The navy header and footer, on every page (26-12-2026, wish of Chris: the
+ * same design as alarmeringenp2000.nl). The home page has its own stylesheet
+ * (home.css) for the rest, the other pages use CSS below.
+ */
+const FRAME_CSS = `
+body{margin:0}
+.skip{position:absolute;left:-9999px}.skip:focus{left:12px;top:8px;z-index:9;background:#fff;color:#111;padding:8px 14px;border-radius:8px}
+header.top{background:#1c2635;color:#f6f7fa;border-bottom:3px solid #d42a1f;font:16px/1.4 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.top-in,.foot-in{box-sizing:border-box;max-width:1440px;margin:0 auto;padding:0 64px}
+.top-in{display:flex;align-items:center;gap:28px;min-height:64px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;text-decoration:none;font-size:17px;flex:none;color:#f6f7fa}
+.brand img{width:34px;height:34px;border-radius:9px}
+nav.main{display:flex;gap:4px;overflow-x:auto;margin-left:auto}
+nav.main a{display:flex;align-items:center;min-height:44px;padding:0 12px;text-decoration:none;color:#c4cddb;font-weight:600;font-size:15px;white-space:nowrap}
+nav.main a:hover,nav.main a[aria-current]{color:#fff}nav.main a[aria-current]{box-shadow:inset 0 -3px 0 #ff5246}
+.top .get{flex:none;display:flex;align-items:center;min-height:40px;padding:0 16px;border-radius:8px;background:#d42a1f;color:#fff;font-weight:700;font-size:15px;text-decoration:none}
+.top .get:hover{background:#b8231a}
+.top a:focus-visible,.foot a:focus-visible{outline:2px solid #ffbc5b;outline-offset:2px}
+footer.foot{margin-top:0;padding:48px 0 40px;border:0;background:#101b2b;color:#c4cddb;font:14px/1.6 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.foot-cols{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:32px}
+.foot strong{color:#f6f7fa;font-size:16px}.foot-cols p{margin:6px 0 0;max-width:38ch}
+.foot h2{margin:0 0 6px;font:700 14px/1.6 inherit;font-size:14px;letter-spacing:0;color:#f6f7fa}
+.foot ul{list-style:none;margin:0;padding:0}.foot li a{display:inline-flex;align-items:center;min-height:32px;margin:0;text-decoration:none}
+.foot a{color:#dbe3ed;margin:0}.foot a:hover{text-decoration:underline}
+.foot-legal{margin-top:32px;padding-top:20px;border-top:1px solid #ffffff24;font-size:13px}
+.foot-legal p{margin:0 0 8px;max-width:110ch}.foot .attr{white-space:pre-line}
+@media (max-width:1100px){.top-in,.foot-in{padding:0 32px}}
+@media (max-width:760px){.top-in,.foot-in{padding:0 16px}.top-in{gap:12px;min-height:56px}.top .get{display:none}.foot-cols{grid-template-columns:1fr 1fr;gap:24px}.foot-cols>div:first-child{grid-column:1/-1}nav.main a{padding:0 9px}}
+@media (max-width:520px){.brand .bn{display:none}}
+`;
+
 const CSS = `
 :root{--bg:#f6f6f7;--card:#fff;--text:#141414;--soft:#55575d;--muted:#8e8e93;--line:#e6e6e9;--red:#e5372c;--redsoft:#fdeceb;--chip:#efeff2}
 @media (prefers-color-scheme:dark){:root{--bg:#0b0b0c;--card:#1c1c1e;--text:#f2f2f7;--soft:#c7c7cc;--muted:#8e8e93;--line:#2c2c2e;--red:#ff5247;--redsoft:#3a1512;--chip:#2c2c2e}}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-a{color:inherit}.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
-header.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 0}
-.brand{display:flex;align-items:center;gap:10px;font-weight:800;text-decoration:none;font-size:17px;flex:none}
-.brand img{width:34px;height:34px;border-radius:9px}
-nav.main{display:flex;gap:18px;overflow-x:auto}nav.main a{text-decoration:none;color:var(--soft);font-weight:600;font-size:15px;white-space:nowrap}nav.main a:hover,nav.main a[aria-current]{color:var(--text)}
+a{color:inherit}.wrap{max-width:1080px;margin:0 auto;padding:18px 20px 56px}
 
 .finder{display:grid;grid-template-columns:1.35fr 1fr;gap:clamp(24px,6vw,80px);align-items:center;margin:32px 0}
 .finder h1{font-size:clamp(39px,6vw,68px);line-height:1;letter-spacing:-.05em;margin:0;font-weight:850}
@@ -269,11 +299,8 @@ h3{font-size:18px;margin:26px 0 8px}
 blockquote{margin:14px 0;padding:12px 16px;border-left:4px solid var(--red);background:var(--card);border-radius:0 12px 12px 0}
 article.news{max-width:760px}article.news p{font-size:17px}
 .cta{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin:28px 0}.cta p{margin:0;flex:1 1 260px}
-footer{margin-top:56px;padding:28px 0 40px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
-footer a{margin-right:16px}
-@media (max-width:520px){.brand .bn{display:none}nav.main{gap:14px}.row .r{font-size:12px}.facts dt{min-width:104px}}
+@media (max-width:520px){.row .r{font-size:12px}.facts dt{min-width:104px}}
 .row>div:nth-child(2){min-width:0;overflow-wrap:anywhere}.attr{white-space:pre-line;margin:8px 0 0}
-.maker{margin-top:10px}footer p a{margin-right:0}
 `;
 
 const NAV = [
@@ -336,7 +363,8 @@ export function creditHtml(list) {
  * One page. `robots` is the robots meta ('noindex,follow' for thin pages);
  * `jsonld` a list of schema.org objects; `credits` the sources of the data
  * shown (creditHtml); `canonical` false for pages without an address of
- * their own (the 404 page).
+ * their own (the 404 page); `full` a page as wide as the window that brings
+ * its own stylesheet in `head` (the home page).
  */
 export function page({
   path,
@@ -352,6 +380,7 @@ export function page({
   head = '',
   nav = '',
   canonical = true,
+  full = false,
 }) {
   return `<!doctype html><html lang="en-AU"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -366,16 +395,29 @@ ${canonical ? `<link rel="canonical" href="${SITE}${path}">` : ''}
 <meta name="apple-itunes-app" content="app-id=6811057872">
 <meta name="theme-color" content="#e5372c">${VERIFY}
 <link rel="icon" href="/assets/favicon.png"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+${
+    full
+      ? `<style>${FRAME_CSS}</style>`
+      : `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
-<style>${CSS}</style>${jsonld.map(jsonLd).join('')}${head}</head><body><div class="wrap">
-<header class="top"><a class="brand" href="/"><img src="/assets/icon.png" alt="" width="34" height="34"><span class="bn">Emergencies Near Me</span></a>
-<nav class="main" aria-label="Main">${NAV.map(([label, href]) => `<a href="${href}"${nav === href ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav></header>
+<style>${CSS}${FRAME_CSS}</style>`
+  }${jsonld.map(jsonLd).join('')}${head}</head><body${full ? ' class="home"' : ''}>
+<a class="skip" href="#content">Skip to content</a>
+<header class="top"><div class="top-in"><a class="brand" href="/"><img src="/assets/icon.png" alt="" width="34" height="34"><span class="bn">Emergencies Near Me</span></a>
+<nav class="main" aria-label="Main">${NAV.map(([label, href]) => `<a href="${href}"${nav === href ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav><a class="get" href="/#download">Get the app</a></div></header>
+<main id="content"${full ? '' : ' class="wrap"'}>
 ${body}
-<footer>
-<a href="/map">Map</a><a href="/incidents">Incidents</a><a href="/news">News</a><a href="/support">Support</a><a href="/sources">Sources</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a>
+</main>
+<footer class="foot"><div class="foot-in">
+<div class="foot-cols">
+<div><strong>Emergencies Near Me</strong><p>Fires, crashes, storms and rescues reported by Australian emergency services, in your browser or as an app on iPhone and Android.</p></div>
+<div><h2>App</h2><ul><li><a href="${APP_STORE}">App Store</a></li><li><a href="${esc(PLAY_STORE)}">Google Play</a></li><li><a href="/support">Support</a></li></ul></div>
+<div><h2>Incidents</h2><ul><li><a href="/map">Live map</a></li><li><a href="/incidents">All incidents</a></li><li><a href="/news">News</a></li></ul></div>
+<div><h2>About</h2><ul><li><a href="/sources">Sources</a></li><li><a href="/privacy">Privacy</a></li><li><a href="/terms">Terms</a></li></ul></div>
+</div>
+<div class="foot-legal">
 <p>Emergencies Near Me is an independent app. It does not represent and is not affiliated with any government or emergency service; the information comes from the official <a href="/sources">sources</a> of the state emergency services. In an emergency, call <b>000</b>. Always follow the advice of official emergency services.</p>
 <p class="maker">Also by the maker: <a href="https://alarmeringenp2000.nl/" hreflang="nl">Alarmeringen P2000</a>, emergency alerts in the Netherlands</p>
 ${creditHtml(credits)}${attribution ? `<div class="attr">${esc(attribution)}</div>` : ''}
-</footer></div></body></html>`;
+</div></div></footer></body></html>`;
 }

@@ -24,7 +24,7 @@ import {
 } from "./aircraft.mjs";
 import { VesselService } from "./vessels.mjs";
 import { Articles } from "./articles.mjs";
-import { mapData } from "./site-map.mjs";
+import { mapAircraft, mapData } from "./site-map.mjs";
 import { places } from "./places.mjs";
 import { Dashboard } from "./dashboard.mjs";
 import { DASHBOARD_CSP, DASHBOARD_HTML } from "./dashboard-page.mjs";
@@ -416,6 +416,12 @@ export function createServer(
           return send(400, { error: "Invalid time window" });
         res.setHeader("Cache-Control", "public, max-age=30");
         return send(200, mapData(store, news, hours));
+      }
+      if (url.pathname === "/v1/map/aircraft") {
+        if (!aircraft)
+          return send(503, { error: "Aircraft layer unavailable" });
+        res.setHeader("Cache-Control", "public, max-age=10");
+        return send(200, mapAircraft(aircraft.snapshot()));
       }
       // One address per page: no trailing slash, lower case, no double
       // slashes. The last also keeps a path that normalises to "//host"

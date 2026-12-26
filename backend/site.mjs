@@ -1,4 +1,5 @@
 import { guides, guidePage } from './guides.mjs';
+import { home } from './site-home.mjs';
 // The Emergencies Near Me website, rendered on the server from the same
 // store the app reads. Pages are plain HTML with live incident data in them,
 // so search engines see the content without running scripts.
@@ -25,11 +26,9 @@ import {
   SITE,
   CONTACT,
   STATES,
-  ORG,
   esc,
   crumbs,
   page,
-  storeButtons,
   appCta,
 } from './site-layout.mjs';
 import {
@@ -38,15 +37,12 @@ import {
   placeIndexable,
   regionsLive,
   credits,
-  isPrivate,
   memo,
 } from './site-data.mjs';
 import {
   statePage,
   placesIndexPage,
   placePage,
-  incidentRow,
-  newsRow,
 } from './site-places.mjs';
 import { mapPage } from './site-map.mjs';
 import { newsIndex, newsArchive, articlePage } from './site-news.mjs';
@@ -55,124 +51,6 @@ import { ARTICLE_REGIONS } from './articles.mjs';
 export { STATES } from './site-layout.mjs';
 
 const ASSETS = join(dirname(fileURLToPath(import.meta.url)), 'site', 'assets');
-
-function home(store, articles) {
-  const per = regionsLive(STATES).map((r) => ({
-    r,
-    ...currentIncidents(store, r),
-  }));
-  const total = per.reduce((n, p) => n + p.incidents.length, 0);
-  const latest = per
-    .flatMap((p) =>
-      p.incidents.filter((i) => !isPrivate(i)).map((i) => ({ i, r: p.r })),
-    )
-    .sort(
-      (a, b) =>
-        Date.parse(b.i.created || b.i.updated || b.i.firstSeen) -
-        Date.parse(a.i.created || a.i.updated || a.i.firstSeen),
-    )
-    .slice(0, 8);
-  const warnings = per.flatMap((p) =>
-    p.warnings.filter((w) => w.level).map((w) => ({ w, r: p.r })),
-  );
-  const news = articles.latest(null, 5);
-  const shots = [
-    ['01-map', 'Live map with emergency incidents around Melbourne'],
-    ['02-nearby', 'List of incidents near you'],
-    ['03-detail', 'Incident details with agency, status and directions'],
-    ['04-settings', 'Alert settings with radius per service'],
-    ['05-alert', 'Push alert for a grass fire'],
-  ];
-  const features = [
-    [
-      'Live map',
-      'Explore public reports of fires, crashes, storms, floods and hazardous materials on one map.',
-    ],
-    [
-      'Near you',
-      'A list of what is happening within your radius, newest first, with distance and status.',
-    ],
-    [
-      'Alerts for your area',
-      'A push alert when something happens near you. Set a radius per service, for example bushfires 100 km and crashes 10 km.',
-    ],
-    [
-      'Warning levels',
-      'Advice, Watch and Act and Emergency Warning, as issued by the agencies, clearly marked.',
-    ],
-    [
-      'Multiple states in one app',
-      'Victoria, New South Wales, Queensland, South Australia and the ACT, without switching apps.',
-    ],
-    [
-      'Details and directions',
-      'Agency, status, resources and a route to the incident, plus a link to the official advice.',
-    ],
-  ];
-  const body = `
-<section class="finder">
-<div class="intro">
-<h1>Emergencies <span>near you</span></h1>
-<p>Find reported fires, crashes and floods across Australia. Check local updates or explore the map.</p>
-<div hidden><label for="town">Search by suburb or town</label>
-<input id="town" type="search" autocomplete="off" placeholder="Try Melbourne or Penrith" maxlength="80" aria-controls="town-list">
-<div role="status" id="town-status"></div><div id="town-list"></div></div>
-<script defer src="/assets/towns.js"></script>
-<div class="actions"><a class="btn primary" href="/map">Open live map →</a><a href="/sources">Official warnings</a></div>
-</div>
-<aside><h2>Browse by state or territory</h2>
-${per.map(p=>`<a href="/incidents/${p.r}"><span>${esc(STATES[p.r].name)}</span><b>${p.incidents.length}</b></a>`).join('')}
-<small>${total.toLocaleString('en-AU')} incidents listed by agencies. Reports may be delayed.</small></aside>
-</section>
-${
-  warnings.length
-    ? `<h2>Warnings now</h2><div class="list">${warnings
-        .slice(0, 10)
-        .map(({ w, r }) => incidentRow(w, r, { articles }))
-        .join('')}</div>`
-    : ''
-}
-<h2>Explore by topic</h2>
-<div class="topics">${Array.from(guides,([path,[title]])=>`<a href="${path}">${esc(title)} <span aria-hidden="true">↗</span></a>`).join('')}</div>
-<h2>Latest incidents</h2>
-<div class="list">${latest.map(({ i, r }) => incidentRow(i, r, { articles })).join('') || '<div class="row">No recent reports available.</div>'}</div>
-<p><a href="/incidents">Browse all reports →</a></p>
-<h2>Take the map with you</h2>
-<p>Track emergency aircraft, save places and follow incident updates in Emergencies Near Me.</p>
-${storeButtons()}
-<div class="shots">${shots.map(([f, alt]) => `<img src="/assets/${f}.jpg" alt="${esc(alt)}" loading="lazy" width="555" height="1200">`).join('')}</div>
-<h2>What you can do in the app</h2>
-<div class="grid">${features.map(([h, p]) => `<div class="card"><h3>${esc(h)}</h3><p>${esc(p)}</p></div>`).join('')}</div>
-${
-  news.length
-    ? `<h2>News</h2><div class="list">${news.map((a) => newsRow(a, a.region)).join('')}</div><p><a href="/news">All news →</a></p>`
-    : ''
-}
-<h2>Free and Premium</h2>
-<p>Explore the map and read public warnings for free. Premium adds personalised incident alerts, flight history and an ad-free experience. See the app for local pricing and trial eligibility.</p>
-${storeButtons()}
-<div class="note">Emergencies Near Me is not an official warning service. In an emergency call <b>000</b>, and follow the advice of your state emergency service.</div>`;
-  return page({
-    path: '/',
-    title:
-      'Emergencies Near Me: live bushfire, flood and crash alerts in Australia',
-    description: `Live emergency incidents across Australia on one map: bushfires, floods, road crashes and ambulance calls, with alerts for your area. ${total} incidents right now.`,
-    body,
-    credits: credits(store, regionsLive(STATES)),
-    jsonld: [
-      { '@context': 'https://schema.org', ...ORG },
-      {
-        '@context': 'https://schema.org',
-        '@type': 'WebSite',
-        '@id': `${SITE}/#website`,
-        name: 'Emergencies Near Me',
-        url: `${SITE}/`,
-        inLanguage: 'en-AU',
-        publisher: { '@id': ORG['@id'] },
-      },
-    ],
-  });
-}
 
 function overview(store) {
   const per = regionsLive(STATES).map((r) => ({
@@ -431,6 +309,9 @@ const TYPES = {
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml',
+  '.webp': 'image/webp',
+  '.woff2': 'font/woff2',
+  '.txt': 'text/plain; charset=utf-8',
 };
 
 /**
@@ -525,7 +406,7 @@ export function renderSite(pathname, store, articles) {
       body: `User-agent: *\nDisallow: /v1/\nSitemap: ${SITE}/sitemap.xml\n`,
       cache: 'public, max-age=3600',
     };
-  const a = pathname.match(/^\/assets\/([a-z0-9-]+\.(png|jpg|js|css|svg))$/);
+  const a = pathname.match(/^\/assets\/([a-z0-9-]+\.(png|jpg|js|css|svg|webp|woff2|txt))$/);
   if (a) {
     const file = join(ASSETS, a[1]);
     if (!existsSync(file)) return null;
