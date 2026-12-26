@@ -27,6 +27,7 @@ import { Articles } from "./articles.mjs";
 import { mapAircraft, mapData } from "./site-map.mjs";
 import { places } from "./places.mjs";
 import { Dashboard } from "./dashboard.mjs";
+import { AppClicks, appTarget } from "./app-link.mjs";
 import { DASHBOARD_CSP, DASHBOARD_HTML } from "./dashboard-page.mjs";
 import { FireDangerService, fireDangerOn, TICK_MS } from "./fire-danger.mjs";
 import { MediaNews, mediaNewsOn, REFRESH_MS } from "./media-news.mjs";
@@ -146,6 +147,7 @@ export function createServer(
   wind = null,
 ) {
   const news = articles ?? new Articles(store.db);
+  const appClicks = new AppClicks(store.db);
   const pageCache = new Map();
   const feedCache = new Map();
   return http.createServer((req, res) => {
@@ -234,7 +236,7 @@ export function createServer(
         }
         const stats = dashboard.stats();
         return stats
-          ? send(200, stats)
+          ? send(200, { ...stats, website: appClicks.stats() })
           : send(503, { error: "Statistics unavailable" });
       }
       // Firefighting, rescue, police and medical aircraft (aircraft.mjs).
@@ -438,6 +440,25 @@ export function createServer(
           res.writeHead(301);
           return res.end();
         }
+      }
+      // The app buttons of the website: to the right store (app-link.mjs).
+      if (url.pathname === "/app") {
+        const ua = req.headers["user-agent"];
+        const target = appTarget(ua, url.searchParams.get("from"));
+        if (req.method === "GET") {
+          try {
+            appClicks.add(target, ua);
+          } catch (error) {
+            // The visitor goes to the store, counted or not.
+            console.warn("App tap not counted", error.message);
+          }
+        }
+        res.setHeader("Location", target.url);
+        res.setHeader("Cache-Control", "no-store");
+        res.setHeader("Vary", "User-Agent");
+        res.setHeader("X-Robots-Tag", "noindex");
+        res.writeHead(302);
+        return res.end();
       }
       const cached = pageCache.get(url.pathname);
       const site =

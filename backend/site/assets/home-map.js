@@ -188,7 +188,7 @@
       if (!large()) return;
       new window.maplibregl.Popup({ offset: 10, closeButton: false, className: 'mk-popup' })
         .setLngLat(e.features[0].geometry.coordinates)
-        .setHTML(`<ul class="live-list">${e.features[0].properties.html}</ul>`) // escaped by home-feed.js
+        .setHTML(`<ul class="live-list">${e.features[0].properties.html}</ul><a class="mk-alert" href="/app?from=pin" rel="nofollow">Get alerts for this area</a>`) // escaped by home-feed.js
         .addTo(m);
     });
     for (const id of ['clusters', 'pins']) {
@@ -280,7 +280,10 @@
   }
   openButton.addEventListener('click', open);
   closeButton.addEventListener('click', close);
-  box.querySelector('.mk-app a').addEventListener('click', close);
+  // A phone goes straight to its store, a computer to both stores on this page.
+  const appLink = box.querySelector('.mk-app a');
+  if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) appLink.href = '/app?from=map';
+  appLink.addEventListener('click', close);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
   document.addEventListener('home:rows', (e) => draw(e.detail.moved));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) rebuild(); });

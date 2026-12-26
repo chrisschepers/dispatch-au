@@ -465,5 +465,6 @@ html.mk-open-pagina { overflow: hidden; }
 @media (max-width: 52rem) { .home .minikaart.is-groot .mk-app { bottom: 76px; } }
 /* The card at a pin is dark in both themes, like the map. */
 .home .mk-popup .live-list { --color-ink: #fff; --color-ink-2: #dbe3ed; --color-muted: #b4b9c4; --color-link: #ffca7d; --color-focus: #ffca7d; --color-rule: transparent; margin: 0; }
+.home .mk-popup .mk-alert { display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: 10px; padding: 0 14px; border-radius: 8px; background: #d42a1f; color: #fff; font-size: 15px; font-weight: 700; text-decoration: none; }
 .home .mk-popup .melding { --dienst: #dbe3ed; border-block: 0; }
 .home .mk-popup .melding-kop time { color: #fff; }
