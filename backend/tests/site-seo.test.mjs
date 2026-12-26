@@ -199,3 +199,24 @@ void test('review 09-11: encodings honour q=0, HEAD gets the headers, credits an
     assert.doesNotMatch(missing, /rel="canonical"/);
   });
 });
+
+await test('home page: list, filter and small map; aircraft for the map only firefighting and rescue in the air', async () => {
+  await withSite(async (base) => {
+    const body = await (await fetch(`${base}/`)).text();
+    assert.match(body, /id="live-list"[^>]*><li class="melding/);
+    assert.match(body, /id="minikaart"/);
+    assert.match(body, /play\.google\.com\/store\/apps\/details\?id=com\.chrisschepers\.dispatchau/);
+    assert.doesNotMatch(body, /Ambulance response|KAMBAH/i);
+  });
+  const { mapAircraft } = await import('../site-map.mjs');
+  const a = (role, state) => ({ hex: 'x', name: role, role, state, lat: 1, lon: 2, rotor: true });
+  const r = mapAircraft({ attribution: 'x', aircraft: [a('bomber', 'airborne'), a('medical', 'airborne'), a('police', 'airborne'), a('rescue', 'at_base')] });
+  assert.deepEqual(r.aircraft.map((x) => x.role), ['bomber']);
+  assert.equal(r.aircraft[0].hex, undefined);
+});
+
+await test('home list: values from a feed are escaped', async () => {
+  await import('../site/assets/home-feed.js');
+  const html = globalThis.HomeFeed.rowHtml(['a"b', 'vic', 1, 2, 'fire', '<img src=x>', '<b>', '"x', '<i>', '<u>', 1, new Date().toISOString(), '']);
+  assert.doesNotMatch(html, /<img|<b>|<i>|<u>/);
+});

@@ -25,11 +25,11 @@ import {
 import { statusOnly } from './articles.mjs';
 import { incidentRow } from './site-places.mjs';
 
-const MAPLIBRE = 'https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist';
+export const MAPLIBRE = 'https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist';
 // Subresource integrity: the browser refuses a changed file from the CDN.
-const MAPLIBRE_JS_SRI =
+export const MAPLIBRE_JS_SRI =
   'sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj';
-const MAPLIBRE_CSS_SRI =
+export const MAPLIBRE_CSS_SRI =
   'sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V';
 
 /** [west, south, east, north] per state, and for all of Australia. */
@@ -174,3 +174,27 @@ ${appCta('The app shows this map with your own radius and sends an alert when so
 
 export const mapHead = `<link rel="stylesheet" href="${MAPLIBRE}/maplibre-gl.css" integrity="${MAPLIBRE_CSS_SRI}" crossorigin="anonymous">`;
 export const mapScript = `<script src="${MAPLIBRE}/maplibre-gl.js" integrity="${MAPLIBRE_JS_SRI}" crossorigin="anonymous" defer></script>`;
+
+/** Aircraft on the small map: firefighting and rescue, in the air right now. */
+const MAP_ROLES = new Set(['bomber', 'helitak', 'scanner', 'transport', 'rescue']);
+
+/**
+ * /v1/map/aircraft, for the small map on the home page. Reads what is already
+ * known: unlike /v1/aircraft it does not count as someone looking, so visitors
+ * of the website do not make us ask the position sources more often.
+ */
+export function mapAircraft(snapshot) {
+  return {
+    attribution: snapshot.attribution,
+    aircraft: snapshot.aircraft
+      .filter((a) => a.state === 'airborne' && MAP_ROLES.has(a.role))
+      .map((a) => ({
+        name: a.name,
+        role: a.role,
+        rotor: !!a.rotor,
+        lat: a.lat,
+        lon: a.lon,
+        track: a.track ?? null,
+      })),
+  };
+}
