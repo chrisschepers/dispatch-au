@@ -224,7 +224,8 @@
         '</span>' +
         (p.article
           ? '<br><a href="' + esc(p.article) + '">Read the report →</a>'
-          : '');
+          : '') +
+        '<br><a href="/app?from=pin" rel="nofollow" style="display:block;margin-top:8px;padding:10px 12px;border-radius:8px;background:#d42a1f;color:#fff;font-weight:700;text-align:center;text-decoration:none">Get alerts for this area</a>';
       new maplibregl.Popup({ maxWidth: '260px' })
         .setLngLat(e.features[0].geometry.coordinates)
         .setHTML(html)

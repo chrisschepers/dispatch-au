@@ -99,6 +99,15 @@
   }, 30000);
   document.addEventListener('visibilitychange', () => void refresh());
 
+  // The app bar on phones waits until the store buttons are out of view.
+  const bar = document.querySelector('.app-bar');
+  const stores = new Set();
+  const inView = new IntersectionObserver((items) => {
+    for (const i of items) stores[i.isIntersecting ? 'add' : 'delete'](i.target);
+    bar.classList.toggle('is-hidden', stores.size > 0);
+  });
+  if (bar) document.querySelectorAll('.download-row').forEach((row) => inView.observe(row));
+
   const tabs = [...document.querySelectorAll('.feature-tabs [role=tab]')];
   function select(tab, focus) {
     tabs.forEach((t) => {

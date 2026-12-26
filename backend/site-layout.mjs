@@ -26,7 +26,7 @@ const VERIFY = [
   )
   .join('');
 /** Bumped when site/assets/site.js or site.css change, so browsers fetch the new file. */
-export const ASSET_VERSION = '2026-12-26';
+export const ASSET_VERSION = '2026-12-26b';
 
 export const STATES = {
   vic: {
@@ -223,6 +223,17 @@ footer.foot{margin-top:0;padding:48px 0 40px;border:0;background:#101b2b;color:#
 @media (max-width:1100px){.top-in,.foot-in{padding:0 32px}}
 @media (max-width:760px){.top-in,.foot-in{padding:0 16px}.top-in{gap:12px;min-height:56px}.top .get{display:none}.foot-cols{grid-template-columns:1fr 1fr;gap:24px}.foot-cols>div:first-child{grid-column:1/-1}nav.main a{padding:0 9px}}
 @media (max-width:520px){.brand .bn{display:none}}
+.app-bar{display:none}
+@media (max-width:760px){
+.app-bar{position:fixed;z-index:50;left:0;right:0;bottom:0;display:flex;align-items:center;gap:12px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:#1c2635;border-top:1px solid #ffffff24;color:#f6f7fa;font:14px/1.3 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;transition:transform .2s ease-out,visibility .2s}
+.app-bar.is-hidden{transform:translateY(100%);visibility:hidden}
+.app-bar img{width:38px;height:38px;border-radius:9px;flex:none}
+.app-bar p{margin:0;flex:1;min-width:0}.app-bar b{display:block;font-size:15px}.app-bar span{color:#c4cddb}
+.app-bar a{flex:none;display:flex;align-items:center;min-height:44px;padding:0 18px;border-radius:8px;background:#d42a1f;color:#fff;font-weight:700;font-size:15px;text-decoration:none}
+.app-bar a:focus-visible{outline:2px solid #ffbc5b;outline-offset:2px}
+footer.foot{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+}
+@media (prefers-reduced-motion:reduce){.app-bar{transition:none}}
 `;
 
 const CSS = `
@@ -419,5 +430,7 @@ ${body}
 <p>Emergencies Near Me is an independent app. It does not represent and is not affiliated with any government or emergency service; the information comes from the official <a href="/sources">sources</a> of the state emergency services. In an emergency, call <b>000</b>. Always follow the advice of official emergency services.</p>
 <p class="maker">Also by the maker: <a href="https://alarmeringenp2000.nl/" hreflang="nl">Alarmeringen P2000</a>, emergency alerts in the Netherlands</p>
 ${creditHtml(credits)}${attribution ? `<div class="attr">${esc(attribution)}</div>` : ''}
-</div></div></footer></body></html>`;
+</div></div></footer>
+<aside class="app-bar" aria-label="App"><img src="/assets/icon.png" alt="" width="38" height="38"><p><b>Alerts near you</b><span>In the app</span></p><a href="/app?from=bar" rel="nofollow">Get the app</a></aside>
+</body></html>`;
 }

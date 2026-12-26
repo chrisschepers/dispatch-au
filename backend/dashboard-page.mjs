@@ -284,6 +284,14 @@ const SCRIPT = `
       ['Alerts switched on', dev.notificationsEnabled],
       ['Location set', dev.withLocation]
     ]);
+    pairs($('website'), [
+      ['Today', d.website.today],
+      ['7 days', d.website.last7d],
+      ['Bar at the bottom, 7 days', d.website.bySource7d.bar],
+      ['Incident on the map, 7 days', d.website.bySource7d.pin],
+      ['Full screen map, 7 days', d.website.bySource7d.map],
+      ['Shared /app link, 7 days', d.website.bySource7d.link]
+    ]);
     pairs($('pushes'), [
       ['Sent today', d.pushes.today],
       ['Sent, 7 days', d.pushes.last7d],
@@ -373,6 +381,8 @@ const BODY = `<!doctype html>
 <section class="card"><h2>Devices</h2><div class="pairs" id="devices"></div></section>
 <section class="card"><h2>Alerts sent</h2><div class="pairs" id="pushes"></div>
 <p class="note">Incident alerts per device, by warning level. Large air tanker alerts are not in these numbers. Kept for 7 days.</p></section>
+<section class="card"><h2>Website to app</h2><div class="pairs" id="website"></div>
+<p class="note">Taps on the app buttons of the website and on emergenciesnearme.online/app. The App Store and Google Play badges on the pages are not in these numbers.</p></section>
 </div>
 
 <section class="card wide"><h2>Sources</h2><div class="src" id="sources"></div></section>
