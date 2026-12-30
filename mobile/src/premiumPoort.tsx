@@ -65,7 +65,7 @@ export function PremiumPoort({ children, vol }: { children: React.ReactNode; vol
       try {
         if (await revenueCatPaywallAan()) {
           setRcOpen(true);
-          uitkomst = await toonRevenueCatPaywall(r);
+          uitkomst = await toonRevenueCatPaywall(r, vol);
           if (uitkomst === 'niet') meetStap('paywall_fallback', r, 'rc');
         }
       } catch { uitkomst = 'niet'; }
@@ -73,7 +73,7 @@ export function PremiumPoort({ children, vol }: { children: React.ReactNode; vol
       setRcOpen(false);
       if (uitkomst === 'niet') setReden(r);
     })();
-  }, [premium, vereist]);
+  }, [premium, vereist, vol]);
 
   const sluit = () => {
     if (reden && !premium) meetStap('paywall_close', reden, 'native', product?.aanbod);

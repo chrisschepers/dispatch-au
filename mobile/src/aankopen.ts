@@ -64,7 +64,13 @@ export async function startAankopen(): Promise<void> {
  * 01-11-2026): with no paywall designed in the dashboard the SDK falls back to
  * its default template, which lacks Terms of Use and Privacy links (3.1.2).
  */
-export async function toonRevenueCatPaywall(bron: PremiumReden): Promise<RcUitkomst> {
+/**
+ * The offering with the wall for the full paywall (muurRegels.ts). The normal
+ * wall says the map and official warnings stay free, which is not true there.
+ */
+const AANBOD_VOL = 'premium_vol';
+
+export async function toonRevenueCatPaywall(bron: PremiumReden, vol = false): Promise<RcUitkomst> {
   if (!kopenMogelijk()) return 'niet';
   await startAankopen();
   if (!ingericht) return 'niet';
@@ -74,12 +80,15 @@ export async function toonRevenueCatPaywall(bron: PremiumReden): Promise<RcUitko
     const sdk = laadPurchases()?.default;
     if (!sdk) return 'niet';
     // Feature placements are opt-in. The local wall already highlights that feature.
-    const specifiek = bron !== 'intro' && bron !== 'verlopen';
+    const specifiek = !vol && bron !== 'intro' && bron !== 'verlopen';
     const kandidaat = specifiek ? await Promise.race([
       sdk.getCurrentOfferingForPlacement('au_' + bron).catch(() => null),
       new Promise<null>(resolve => setTimeout(() => resolve(null), 650)),
     ]) : null;
-    const offering = kandidaat?.identifier.startsWith('au_' + bron + '_') ? kandidaat : null;
+    const volAanbod = vol ? (await sdk.getOfferings()).all[AANBOD_VOL] ?? null : null;
+    // Not set up (yet): the own wall, which has the right words.
+    if (vol && !volAanbod) return 'niet';
+    const offering = volAanbod ?? (kandidaat?.identifier.startsWith('au_' + bron + '_') ? kandidaat : null);
     const id = offering?.identifier;
     meetStap('paywall_request', bron, 'rc', id);
     const r = await RevenueCatUI.presentPaywallIfNeeded({
