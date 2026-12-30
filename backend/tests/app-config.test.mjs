@@ -22,3 +22,9 @@ void test('RevenueCat paywall sheet stays off until switched on in Railway (01-1
   // A broken map override must not switch the paywall on.
   assert.equal(appConfig({ KAART_TERUGBLIK_UREN: 'kapot' }).revenueCatPaywall, false);
 });
+
+void test('full paywall for new installs stays off until switched on in Railway (31-12)', () => {
+  assert.equal(appConfig({}).volledigeMuur, false);
+  assert.equal(appConfig({ VOLLEDIGE_MUUR: 'uit' }).volledigeMuur, false);
+  assert.equal(appConfig({ VOLLEDIGE_MUUR: 'aan' }).volledigeMuur, true);
+});

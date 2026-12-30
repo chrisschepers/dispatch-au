@@ -169,7 +169,7 @@ function revenueCatWinkel(android: boolean): Winkel | null {
 }
 
 /**
- * Oefenwinkel voor de simulator: zonder abonnement, met een proef van 3 dagen;
+ * Oefenwinkel voor de simulator: zonder abonnement, met een proef van een week;
  * "kopen" zet Premium aan tot de app opnieuw start. Alleen in een
  * ontwikkelbuild met EXPO_PUBLIC_TEST_NEPWINKEL=1, om het Premium-scherm en de
  * sloten te bekijken zonder sandbox-account. In een release valt dit weg.
@@ -181,7 +181,7 @@ function nepWinkel(): Winkel {
   return {
     naam: 'the App Store', account: 'Apple Account', beheerUrl: '',
     toestand: async () => stand(),
-    product: async () => ({ prijs: '$9.99', periode: 'P1Y', proefPeriode: 'P3D' }),
+    product: async () => ({ prijs: '$9.99', periode: 'P1Y', proefPeriode: 'P1W' }),
     koop: async () => {
       actief = true;
       for (const cb of luisteraars) cb({ soort: 'uitkomst', u: stand(), volledig: true });

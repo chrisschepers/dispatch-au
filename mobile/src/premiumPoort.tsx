@@ -41,7 +41,7 @@ export function usePremium(): Ctx {
   return useContext(PoortContext);
 }
 
-export function PremiumPoort({ children }: { children: React.ReactNode }) {
+export function PremiumPoort({ children, vol }: { children: React.ReactNode; vol?: boolean }) {
   const { premium, vereist, product } = useAbonnement();
   const [reden, setReden] = useState<PremiumReden | null>(null);
   const [overzicht, setOverzicht] = useState(false);
@@ -65,7 +65,7 @@ export function PremiumPoort({ children }: { children: React.ReactNode }) {
       try {
         if (await revenueCatPaywallAan()) {
           setRcOpen(true);
-          uitkomst = await toonRevenueCatPaywall(r);
+          uitkomst = await toonRevenueCatPaywall(r, vol);
           if (uitkomst === 'niet') meetStap('paywall_fallback', r, 'rc');
         }
       } catch { uitkomst = 'niet'; }
@@ -73,7 +73,7 @@ export function PremiumPoort({ children }: { children: React.ReactNode }) {
       setRcOpen(false);
       if (uitkomst === 'niet') setReden(r);
     })();
-  }, [premium, vereist]);
+  }, [premium, vereist, vol]);
 
   const sluit = () => {
     if (reden && !premium) meetStap('paywall_close', reden, 'native', product?.aanbod);
@@ -92,7 +92,7 @@ export function PremiumPoort({ children }: { children: React.ReactNode }) {
         presentationStyle="pageSheet"
         onRequestClose={() => setOverzicht(false)}
       >
-        {overzicht ? <BetaalmuurScreen overzicht onSluit={() => setOverzicht(false)} /> : null}
+        {overzicht ? <BetaalmuurScreen overzicht vol={vol} onSluit={() => setOverzicht(false)} /> : null}
       </Modal>
       <Modal
         visible={reden !== null}
@@ -101,7 +101,7 @@ export function PremiumPoort({ children }: { children: React.ReactNode }) {
         onShow={() => { if (reden) meetStap('paywall_view', reden, 'native', product?.aanbod); }}
         onRequestClose={sluit}
       >
-        {reden !== null ? <BetaalmuurScreen reden={reden} onSluit={sluit} /> : null}
+        {reden !== null ? <BetaalmuurScreen reden={reden} vol={vol} onSluit={sluit} /> : null}
       </Modal>
     </PoortContext.Provider>
   );

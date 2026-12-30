@@ -22,6 +22,14 @@ export function revenueCatPaywallAan(env = process.env) {
   return ['aan', 'on', 'true', '1'].includes(String(env.REVENUECAT_PAYWALL ?? '').trim().toLowerCase());
 }
 
+// The full paywall for new installs (31-12, muurRegels.ts in the app): the
+// whole app behind the free trial, no free version. Off by default. Switching
+// it off again opens the free version for everyone, without an app release.
+// App versions from before 1.6.0 ignore it.
+export function volledigeMuurAan(env = process.env) {
+  return ['aan', 'on', 'true', '1'].includes(String(env.VOLLEDIGE_MUUR ?? '').trim().toLowerCase());
+}
+
 export function appConfig(env = process.env) {
   let kaart = KAART_TERUGBLIK_UREN;
   try {
@@ -30,5 +38,5 @@ export function appConfig(env = process.env) {
   } catch {
     // An invalid override keeps the defaults rather than breaking the app.
   }
-  return { region: 'au', kaartTerugblikUren: kaart, revenueCatPaywall: revenueCatPaywallAan(env) };
+  return { region: 'au', kaartTerugblikUren: kaart, revenueCatPaywall: revenueCatPaywallAan(env), volledigeMuur: volledigeMuurAan(env) };
 }
