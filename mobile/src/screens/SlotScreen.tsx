@@ -49,7 +49,7 @@ export default function SlotScreen() {
     <IntroSchil
       scherm={<SchermProef prijsZin={prijsZin} proefTekst={proef ?? 'The trial'} />}
       beeld={<PremiumBeeld />}
-      titel={wasActief ? 'Your subscription has ended' : proef ? `Try the whole app free for ${proef}` : 'Subscribe to use the app'}
+      titel={wasActief ? 'Your subscription has ended' : proef ? `Free for ${proef}` : 'Subscribe to use the app'}
       tekst={
         <View>
           {prijsZin ? <Text style={styles.prijs}>{proef ? `Then ${prijsZin}` : prijsZin}</Text> : null}

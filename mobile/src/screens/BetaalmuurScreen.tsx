@@ -76,7 +76,9 @@ export default function BetaalmuurScreen({ reden, onSluit, overzicht, vol }: {
     );
   }
 
-  const titel = titelVoor(verlopen ? 'verlopen' : reden, heeftProef);
+  const titel = vol && !verlopen && (reden ?? 'intro') === 'intro'
+    ? (heeftProef ? 'Try the app free' : 'Subscribe to use the app')
+    : titelVoor(verlopen ? 'verlopen' : reden, heeftProef);
 
   const knop = !productGeladen
     ? 'Loading…'
