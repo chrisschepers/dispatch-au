@@ -85,6 +85,12 @@ export function zetNotificatieGedrag(): void {
 let premiumNu: boolean | null = null;
 export function zetPremiumVoorPush(premium: boolean): void { premiumNu = premium; }
 
+// Behind the full paywall without a subscription (muurRegels.ts): no alerts at
+// all, since a tap would only open the paywall. The setting itself stays, so
+// everything is back with the subscription.
+let opSlot = false;
+export function zetSlotVoorPush(slot: boolean): void { opSlot = slot; }
+
 // Of iOS nu echte kritieke meldingen doorlaat (alleen met de entitlement in
 // de build). Ververst vlak voor elk filter dat naar de server gaat.
 let iosKritiekNu = false;
@@ -100,14 +106,14 @@ function filterVelden(inst: Instellingen) {
     priorityLevel: e.alleenGroot ? 'p1' as const : 'all' as const,
     geluid: geldigGeluid(e.geluid),
     geluidPerDienst: e.geluidPerDienst,
-    notificationsEnabled: e.notificaties,
+    notificationsEnabled: e.notificaties && !opSlot,
     gripOnly: e.gripAlarm,
     airTankers: e.blusvliegtuigen,
     roadCrashes: e.verkeersongevallen,
     fireDanger: e.brandgevaarMelding,
     warningsAllServices: e.waarschuwingenAltijd === true,
     warningEnds: e.waarschuwingVoorbij === true,
-    ...kritiekVelden(e.noodalarm === true && e.notificaties, Platform.OS, iosKritiekNu),
+    ...kritiekVelden(e.noodalarm === true && e.notificaties && !opSlot, Platform.OS, iosKritiekNu),
     places: e.extraPlekken.map((p) => ({ name: p.naam, lat: p.lat, lon: p.lon })),
     follows: (e.gevolgd ?? []).map((g) => g.id),
   };

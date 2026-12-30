@@ -19,6 +19,8 @@ import { API_BASE } from './api';
  * en het privacybeleid is gepubliceerd.
  */
 let revenueCatPaywall = false;
+/** The full paywall for new installs (muurRegels.ts); null = not heard from the server yet. */
+let muur: boolean | null = null;
 let laden: Promise<void> | null = null;
 
 export function laadAppConfig(): Promise<void> {
@@ -31,12 +33,17 @@ async function haalAppConfig(): Promise<void> {
   try {
     const res = await fetch(`${API_BASE}/v1/config?region=au`, { headers: { Accept: 'application/json' } });
     if (!res.ok) return;
-    const j = (await res.json()) as { revenueCatPaywall?: unknown };
+    const j = (await res.json()) as { revenueCatPaywall?: unknown; volledigeMuur?: unknown };
     // Alleen een echte true zet hem aan.
     revenueCatPaywall = j?.revenueCatPaywall === true;
+    muur = j?.volledigeMuur === true;
   } catch {
     // Geen verbinding: de ingebouwde waarden blijven gelden.
   }
+}
+
+export function volledigeMuur(): boolean | null {
+  return muur;
 }
 
 // Use the last response in this session. Never block a tap on the network

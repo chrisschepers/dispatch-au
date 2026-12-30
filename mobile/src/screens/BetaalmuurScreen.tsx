@@ -35,15 +35,17 @@ import { functiesVoor, titelVoor, type PremiumReden } from '../premium';
 
 const SITE = 'https://emergenciesnearme.online';
 /** iOS: Apple's standard licence agreement, which App Store Connect uses too. */
-const VOORWAARDEN = Platform.OS === 'ios'
+export const VOORWAARDEN = Platform.OS === 'ios'
   ? 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/'
   : `${SITE}/terms`;
-const PRIVACY = `${SITE}/privacy`;
+export const PRIVACY = `${SITE}/privacy`;
 
 import { meetStap } from '../meting';
 
-export default function BetaalmuurScreen({ reden, onSluit, overzicht }: {
+export default function BetaalmuurScreen({ reden, onSluit, overzicht, vol }: {
   reden?: PremiumReden; onSluit?: () => void; overzicht?: boolean;
+  /** Full paywall (muurRegels.ts): there is no free version, so don't promise one. */
+  vol?: boolean;
 }) {
   const {
     toegang, wasActief, product, productGeladen, fout, bezig, koop, herstel,
@@ -121,7 +123,7 @@ export default function BetaalmuurScreen({ reden, onSluit, overzicht }: {
         titel="You have Premium"
         tekst={
           <View>
-            <Text style={styles.tekst}>Everything below is yours, on top of the free map and official warnings.</Text>
+            <Text style={styles.tekst}>{vol ? 'The live map, official warnings and everything below is yours.' : 'Everything below is yours, on top of the free map and official warnings.'}</Text>
             {lijst}
           </View>
         }
@@ -152,10 +154,10 @@ export default function BetaalmuurScreen({ reden, onSluit, overzicht }: {
           {product ? <Text style={styles.abo}>Emergencies Near Me Premium · yearly subscription</Text> : null}
           <Text style={styles.tekst}>
             {verlopen
-              ? 'The map and official warnings stay free. Renew to get everything below back.'
+              ? (vol ? 'Renew to get the app and everything below back.' : 'The map and official warnings stay free. Renew to get everything below back.')
               : heeftProef
                 ? `Free trial${proef ? ' for ' + proef : ''}. Then ${prijsZin}, renewing automatically unless cancelled.`
-                : 'The map and official warnings stay free. Premium renews automatically. Cancel any time.'}
+                : `${vol ? 'The live map, official warnings and everything below.' : 'The map and official warnings stay free.'} Premium renews automatically. Cancel any time.`}
           </Text>
           {/* What you get, with the reason you came here for on top. */}
           {lijst}

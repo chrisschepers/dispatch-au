@@ -17,10 +17,13 @@ import { InstellingenProvider, useInstellingen } from './src/instellingen';
 import { ThemaProvider, useThema } from './src/thema';
 import { T, PALET_LICHT, PALET_DONKER, type Palet } from './src/theme';
 import { vraagLocatiePermissie } from './src/locatie';
-import { laadInstallToken, zetNotificatieGedrag, meldInstallatie, registreerVoorPushMetInstellingen, werkPushFilterBij, zetPremiumVoorPush } from './src/push';
-import { laadAppConfig } from './src/appConfig';
+import { laadInstallToken, zetNotificatieGedrag, meldInstallatie, registreerVoorPushMetInstellingen, werkPushFilterBij, zetPremiumVoorPush, zetSlotVoorPush } from './src/push';
+import { laadAppConfig, volledigeMuur } from './src/appConfig';
+import { bepaalGroep, leesGroep } from './src/muur';
+import { muurGeldt, muurStand, WINKEL_WACHT_MS, type Groep } from './src/muurRegels';
 import { startMeting } from './src/meting';
 import IntroScreen from './src/screens/IntroScreen';
+import SlotScreen from './src/screens/SlotScreen';
 import { PremiumPoort, usePremium } from './src/premiumPoort';
 import { AbonnementProvider, useAbonnement } from './src/abonnement';
 import { aanbodBesluit } from './src/abonnementRegels';
@@ -185,6 +188,20 @@ function Binnenkant() {
   const { inst, geladen, zet } = useInstellingen();
   const abonnement = useAbonnement();
   const [onboarded, setOnboarded] = useState<boolean | null>(null);
+  // The full paywall for new installs (muurRegels.ts).
+  const [groep, setGroep] = useState<Groep | null>(null);
+  const [server, setServer] = useState<boolean | null>(null);
+  const [opgegeven, setOpgegeven] = useState(false);
+  const vol = groep !== null && muurGeldt(groep, server);
+  const muur = muurStand({
+    geldt: vol, vereist: abonnement.vereist, premium: abonnement.premium, toegang: abonnement.toegang,
+    productGeladen: abonnement.productGeladen, heeftProduct: abonnement.product != null, opgegeven,
+  });
+  useEffect(() => {
+    if (!onboarded || muur !== 'wacht') return;
+    const t = setTimeout(() => setOpgegeven(true), WINKEL_WACHT_MS);
+    return () => clearTimeout(t);
+  }, [onboarded, muur]);
 
   useEffect(() => {
     laadInstallToken();
@@ -192,7 +209,8 @@ function Binnenkant() {
     // Firebase Analytics for Google Ads (iPhone; src/meting.ts decides when).
     startMeting();
     // Kaarttijden uit de backend; zonder verbinding de ingebouwde waarden.
-    laadAppConfig();
+    laadAppConfig().then(() => setServer(volledigeMuur()));
+    leesGroep().then((g) => setGroep((h) => h ?? g));
     // Installatie meteen aanmelden, ook zonder push. Anders telt het dashboard
     // alleen wie meldingen aanzet (zie meldInstallatie).
     meldInstallatie().catch(() => {});
@@ -228,11 +246,12 @@ function Binnenkant() {
   }, [premiumBekend, abonnement.premium]);
 
   useEffect(() => {
-    if (!onboarded || !premiumBekend) return;
+    if (!onboarded || !premiumBekend || groep === null || muur === 'wacht') return;
+    zetSlotVoorPush(muur === 'muur');
     const t = setTimeout(() => { werkPushFilterBij(inst).catch(() => {}); }, 400);
     return () => clearTimeout(t);
   }, [
-    onboarded, premiumBekend, abonnement.premium, inst.extraPlekken, inst.verkeersongevallen, inst.brandgevaarMelding, inst.waarschuwingenAltijd, inst.waarschuwingVoorbij,
+    onboarded, premiumBekend, groep, muur, abonnement.premium, inst.extraPlekken, inst.verkeersongevallen, inst.brandgevaarMelding, inst.waarschuwingenAltijd, inst.waarschuwingVoorbij,
     inst.straalKm, inst.straalPerDienst,
     inst.disciplines, inst.alleenGroot, inst.gripAlarm, inst.blusvliegtuigen, inst.notificaties,
     inst.volgLocatie, inst.handLat, inst.handLon,
@@ -243,9 +262,9 @@ function Binnenkant() {
   // startscherm, de eerste keer is geen "keer openen".
   useEffect(() => { if (onboarded) telOpening(); }, [onboarded]);
 
-  // De app is gratis (19-11-2026); Premium is een scherm dat je kunt sluiten
-  // (premiumPoort.tsx). Opstarten wacht dus niet meer op de winkel.
-  const opstarten = !geladen || onboarded === null;
+  // Voor de gratis versie wacht opstarten niet op de winkel; alleen achter de
+  // volledige muur (muurRegels.ts) wel, hooguit WINKEL_WACHT_MS.
+  const opstarten = !geladen || onboarded === null || groep === null || (onboarded && muur === 'wacht');
 
   // Klaar met opstarten: het opstartscherm weg, het eerste scherm staat er.
   useEffect(() => {
@@ -254,10 +273,17 @@ function Binnenkant() {
 
   if (opstarten) return <Laadscherm />;
   if (!onboarded) {
-    return <IntroScreen klaar={() => { AsyncStorage.setItem(ONBOARD_KEY, '1'); setOnboarded(true); }} />;
+    return <IntroScreen klaar={async () => {
+      // First the group, then the app: otherwise the free version flashes by.
+      setGroep(await bepaalGroep());
+      setServer(volledigeMuur());
+      AsyncStorage.setItem(ONBOARD_KEY, '1').catch(() => {});
+      setOnboarded(true);
+    }} />;
   }
+  if (muur === 'muur') return <PremiumPoort vol><SlotScreen /></PremiumPoort>;
   return (
-    <PremiumPoort>
+    <PremiumPoort vol={vol}>
       <PremiumAanbod />
       {/* Free version: one full-screen ad ready for going back from an
           incident (tussendoor.ts); nothing for Premium. */}
