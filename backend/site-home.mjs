@@ -65,19 +65,19 @@ const TOUR = [
     'aircraft', 'Aircraft', 'bomber', 'Water bomber circling a bushfire, with its track, altitude and speed',
     'That is why there is a plane over your house.', 'Water bombers<br>at work.',
     'Follow water bombers, firefighting helicopters and rescue helicopters on the map. Tap one to see its callsign, its role and where it has just been.',
-    ['Position, altitude and speed', 'The track of the flight in the air now', 'With Premium: an alert when water bombing starts near you'],
+    ['Position, altitude and speed', 'The track of the flight in the air now', 'An alert when water bombing starts near you'],
   ],
   [
     'news', 'News', 'news', 'News tab with emergency news linked to incidents',
     'The story behind the siren.', 'News that belongs<br>to the incident.',
     'Reports from Australian news sites, next to the incident they are about. Choose your own state or all of Australia.',
-    ['Fires, floods, storms, crashes and rescues', 'Linked to the incident on the map', 'Free in the app'],
+    ['Fires, floods, storms, crashes and rescues', 'Linked to the incident on the map', 'A tap opens the story at the source'],
   ],
   [
     'roads', 'Road closures', 'roads', 'Map with roads closed by fires, floods and crashes',
     'Know before you drive.', 'Closed roads<br>on the same map.',
-    'Roads closed by fire, flood or a crash, on the same map as the incidents. Roads closed at a warning are free, all other closures come with Premium.',
-    ['New South Wales, Victoria and Queensland', 'Next to the incident that causes it', 'All closures with Premium'],
+    'Roads closed by fire, flood or a crash, on the same map as the incidents. See it before you leave.',
+    ['New South Wales, Victoria and Queensland', 'Next to the incident that causes it', 'Fire, flood and crash closures'],
   ],
 ];
 
@@ -97,7 +97,7 @@ const FAQ = [
   ],
   [
     'Can I use the app for free?',
-    'Yes. The map, the list, the aircraft and alerts for official warnings near you are free, with ads. Premium is optional and adds an alert for every incident, extra places and an app without ads.',
+    'You can try the whole app free for a week with the yearly plan. After that you need a subscription, unless you cancel in time. The <a href="/map">live map</a> on this website stays free. Did you have the app before version 1.6? You keep the free version for as long as it stays on your phone.',
   ],
   [
     'Do I see every emergency?',
@@ -244,15 +244,15 @@ ${TOUR.map(
 <div class="beelden-strook" tabindex="0" aria-label="Six pictures of the app; swipe or scroll sideways">${SHOTS.map(([f, alt]) => `<img src="${asset(`shot-${f}.webp`)}" alt="${esc(alt)}" width="540" height="1174" loading="lazy" decoding="async">`).join('')}</div>
 </div></section>
 <section class="pro-section" id="premium" aria-labelledby="premium-title"><div class="container">
-<div class="sectie-kop"><h2 id="premium-title">You decide<br>how far you go.</h2><p>The safety part is free. Premium is for people who want to know more, sooner.</p></div>
-<div class="plans"><article class="plan free"><p class="plan-label">Emergencies Near Me</p><h3>What you need.<br>Free.</h3><ul class="check-list"><li>Live map and list of incidents</li><li>Alerts for official warnings near you</li><li>Water bombers and helicopters with their track</li><li>Emergency news per state</li></ul><a href="#download" class="button">Get the app</a><p class="plan-note">The free version has ads. No account needed.</p></article>
-<article class="plan premium"><p class="plan-label"><span class="pro-badge">Premium</span>Emergencies Near Me</p><h3>Know more.<br>Without ads.</h3><ul class="check-list"><li>An alert for every incident near you</li><li>Follow one incident until it is over</li><li>Watch 5 extra places, in any state</li><li>All road closures and satellite hotspots</li></ul><a href="#download" class="button secondary">See Premium in the app</a><p class="plan-note">See the app for the price and trial in your country. You subscribe through Apple or Google.</p></article></div>
+<div class="sectie-kop"><h2 id="premium-title">Try it for a week.<br>Then decide.</h2><p>The live map on this website is free. The app watches your places for you and tells you when something happens.</p></div>
+<div class="plans"><article class="plan free"><p class="plan-label">This website</p><h3>Look it up.<br>Free.</h3><ul class="check-list"><li>Live map of incidents and warnings</li><li>Incidents per town and state</li><li>Emergency news per state</li><li>No alerts</li></ul><a href="/map" class="button secondary">Open the live map</a><p class="plan-note">In your browser. No account needed.</p></article>
+<article class="plan premium"><p class="plan-label"><span class="pro-badge">The app</span>Emergencies Near Me</p><h3>Be told.<br>Without ads.</h3><ul class="check-list"><li>Alerts for official warnings and every incident near you</li><li>Follow one incident until it is over</li><li>Watch 5 extra places, in any state</li><li>Water bombers, road closures and satellite hotspots</li></ul><a href="#download" class="button">Try the app for a week</a><p class="plan-note">The yearly plan starts with a free trial for new subscribers. The app shows the price in your country. You subscribe through Apple or Google.</p></article></div>
 </div></section>
 <section class="faq-section" aria-labelledby="faq-title"><div class="container faq-grid"><div class="faq-kop"><h2 id="faq-title">Good to know</h2><p>In an emergency, always call <b>000</b>.</p><a class="text-link" href="/support">More questions and answers</a></div><div class="faq-list">
 ${FAQ.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${a}</p></details>`).join('\n')}
 <ul class="topics" aria-label="Explore by topic">${Array.from(guides, ([path, [title]]) => `<li><a href="${path}">${esc(title)}</a></li>`).join('')}</ul>
 </div></div></section>
-<section class="download-section" id="download" aria-labelledby="download-title"><div class="container download-grid"><div class="download-copy"><p class="app-lockup"><img class="download-icon" src="${asset('icon-app.webp')}" width="70" height="70" alt=""><span>Emergencies Near Me</span></p><h2 id="download-title">Know what is going on.<br>Wherever you are.</h2><p>Download the app, choose your area and see what is happening around you.</p><div class="download-row">${storeButtons()}</div><p class="download-note">Free to use, Premium is optional. For iPhone and Android.</p><a class="text-link" href="/map">Or open the live map in your browser</a></div><div class="download-art" aria-hidden="true"><div class="scherm download-capcodes">${screen('nearby', '')}</div><div class="scherm download-kaart">${screen('map', '')}</div></div></div></section>
+<section class="download-section" id="download" aria-labelledby="download-title"><div class="container download-grid"><div class="download-copy"><p class="app-lockup"><img class="download-icon" src="${asset('icon-app.webp')}" width="70" height="70" alt=""><span>Emergencies Near Me</span></p><h2 id="download-title">Know what is going on.<br>Wherever you are.</h2><p>Download the app, choose your area and see what is happening around you.</p><div class="download-row">${storeButtons()}</div><p class="download-note">A week free with the yearly plan, then a subscription. For iPhone and Android.</p><a class="text-link" href="/map">Or open the live map in your browser</a></div><div class="download-art" aria-hidden="true"><div class="scherm download-capcodes">${screen('nearby', '')}</div><div class="scherm download-kaart">${screen('map', '')}</div></div></div></section>
 <script defer src="${asset('home-feed.js')}"></script>
 <script defer src="${asset('home-map.js')}"></script>
 <script defer src="${asset('home.js')}"></script>
