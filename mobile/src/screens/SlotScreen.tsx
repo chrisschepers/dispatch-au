@@ -7,8 +7,8 @@
  * Nobody may think this app still watches over them while it is locked: no
  * alerts go out (push.ts), and the screen says where the official ones are.
  */
-import React, { useEffect, useRef } from 'react';
-import { Alert, Linking, Platform, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Alert, Linking, Modal, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useAbonnement } from '../abonnement';
 import { periodeTekst, perPeriode } from '../abonnementRegels';
 import { usePremium } from '../premiumPoort';
@@ -19,8 +19,9 @@ import { PremiumBeeld } from '../components/PremiumBeeld';
 import { PRIVACY, VOORWAARDEN } from './BetaalmuurScreen';
 
 export default function SlotScreen() {
-  const { product, wasActief, toegang, bezig, herstel, beheer, account } = useAbonnement();
+  const { product, wasActief, toegang, bezig, herstel, beheer, account, voerTestcodeIn } = useAbonnement();
   const { vraag, schermOpen } = usePremium();
+  const [codeOpen, setCodeOpen] = useState(false);
   const reden = wasActief ? 'verlopen' : 'intro';
 
   // Once per start: the paywall straight away.
@@ -83,9 +84,56 @@ export default function SlotScreen() {
               <Text style={styles.link}>Privacy</Text>
             </Drukbaar>
           </View>
+          {Platform.OS === 'android' ? (
+            <>
+              <Drukbaar style={styles.knop} onPress={() => setCodeOpen(true)} trillen={false}>
+                <Text style={styles.testcode}>Enter test code</Text>
+              </Drukbaar>
+              <TestcodeVenster open={codeOpen} sluit={() => setCodeOpen(false)} voerIn={voerTestcodeIn} />
+            </>
+          ) : null}
         </View>
       }
     />
+  );
+}
+
+/** For the Google Play review (testtoegang.ts). The right code opens the app by itself. */
+function TestcodeVenster({ open, sluit, voerIn }: {
+  open: boolean; sluit: () => void; voerIn: (code: string) => Promise<boolean>;
+}) {
+  const [code, setCode] = useState('');
+  const [fout, setFout] = useState(false);
+  async function controleer() {
+    if (await voerIn(code)) sluit();
+    else setFout(true);
+  }
+  return (
+    <Modal visible={open} transparent animationType="fade" onRequestClose={sluit}>
+      <View style={styles.vensterAchter}>
+        <View style={styles.venster}>
+          <Text style={styles.vensterTitel}>Test code</Text>
+          <Text style={styles.vensterTekst}>For app reviewers. A valid code opens the whole app on this phone for 30 days.</Text>
+          <TextInput
+            value={code}
+            onChangeText={(t) => { setCode(t); setFout(false); }}
+            accessibilityLabel="Test code"
+            placeholder="XXXX-XXXX-XXXX"
+            placeholderTextColor={INTRO.link}
+            autoCapitalize="characters"
+            autoCorrect={false}
+            autoFocus
+            onSubmitEditing={controleer}
+            style={styles.invoer}
+          />
+          {fout ? <Text style={styles.vensterFout}>This code is not valid.</Text> : null}
+          <View style={styles.vensterKnoppen}>
+            <Drukbaar style={styles.knop} onPress={sluit} trillen={false}><Text style={styles.herstel}>Cancel</Text></Drukbaar>
+            <Drukbaar style={styles.knop} onPress={controleer} trillen={false}><Text style={styles.vensterOk}>Unlock</Text></Drukbaar>
+          </View>
+        </View>
+      </View>
+    </Modal>
   );
 }
 
@@ -98,4 +146,13 @@ const styles = StyleSheet.create({
   herstel: { fontSize: 15, color: INTRO.tekst },
   links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', rowGap: 4, columnGap: 8 },
   link: { fontSize: 12.5, color: INTRO.link, textDecorationLine: 'underline' },
+  testcode: { fontSize: 12.5, color: INTRO.link },
+  vensterAchter: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 24 },
+  venster: { backgroundColor: '#1c1c1e', borderRadius: 16, padding: 20, gap: 10 },
+  vensterTitel: { fontSize: 18, fontWeight: '700', color: '#fff' },
+  vensterTekst: { fontSize: 14, lineHeight: 20, color: '#c7c7cc' },
+  invoer: { fontSize: 18, letterSpacing: 1.5, color: '#fff', backgroundColor: '#2c2c2e', borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10 },
+  vensterFout: { fontSize: 13.5, color: '#ff6961' },
+  vensterKnoppen: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
+  vensterOk: { fontSize: 15, fontWeight: '700', color: '#ffb340' },
 });
