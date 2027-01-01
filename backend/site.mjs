@@ -112,7 +112,7 @@ function support() {
     ],
     [
       'How do I cancel my subscription?',
-      'In iPhone Settings, tap your name, then Subscriptions, then Emergencies Near Me. Cancel at least 24 hours before the trial or year ends.',
+      'In iPhone Settings, tap your name, then Subscriptions, then Emergencies Near Me. Cancel at least 24 hours before the trial, month or year ends. On Android: Google Play, your profile picture, Payments & subscriptions.',
     ],
     [
       'I bought it on another iPhone.',
@@ -194,7 +194,7 @@ function terms() {
     ],
     [
       'Subscription',
-      'Emergencies Near Me Premium is a yearly auto-renewable subscription, sold through the App Store or Google Play. Eligible new subscribers get a free trial; after the trial the yearly price shown in the store is charged, unless you cancel at least 24 hours before the trial ends. The subscription renews every year until you cancel it in your Apple or Google account settings. Refunds follow the rules of the store you bought it in.',
+      'Emergencies Near Me Premium is a monthly or yearly auto-renewable subscription, sold through the App Store or Google Play. From version 1.6 new users need it to use the app; who had the app before keeps the free version for as long as it stays installed. Eligible new subscribers get a free trial with the yearly plan; after the trial the yearly price shown in the store is charged, unless you cancel at least 24 hours before the trial ends. The subscription renews every month or year until you cancel it in your Apple or Google account settings. Refunds follow the rules of the store you bought it in.',
     ],
     [
       'Your use',

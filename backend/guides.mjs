@@ -27,5 +27,5 @@ export function guidePage(store,path) {
     <h2>Emergency maps</h2><div class="chips">${regions.map(r=>`<a href="/map/${r}">${esc(STATES[r].name)}</a>`).join('')}</div>
     <p>Reports can be incomplete or delayed. Check <a href="/sources">official warnings</a> for your area.</p>
     <h2>Related topics</h2><div class="topics">${Array.from(guides).filter(([url])=>url!==path).map(([url,[label]])=>`<a href="${url}">${esc(label)} ↗</a>`).join('')}</div>
-    ${appCta('Open the map, check warning areas and see available aircraft tracks for free.')}`});
+    ${appCta('Get an alert when something happens near you. New subscribers try the yearly plan free for a week.')}`});
 }

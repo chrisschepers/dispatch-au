@@ -11,13 +11,13 @@ h1{font-size:28px;margin:0 0 4px}h2{font-size:19px;margin:28px 0 6px}p,li{color:
 @media (prefers-color-scheme:dark){body{background:#000;color:#f2f2f7}p,li{color:#c7c7cc}}
 </style></head><body>
 <h1>Privacy policy</h1>
-<p class="d">Emergencies Near Me · last updated 15 December 2026</p>
+<p class="d">Emergencies Near Me · last updated 1 January 2027</p>
 
 <p>Emergencies Near Me shows emergency incidents published by Australian
 emergency services and can alert you about incidents near you. We collect as
 little as possible: no account, no name and no email address. The free
-version shows ads from Google, personalised only if you allow it; Premium
-has none.</p>
+version, for people who had the app before version 1.6, shows ads from Google,
+personalised only if you allow it; Premium has none.</p>
 
 <h2>What we store</h2>
 <ul>
