@@ -21,7 +21,7 @@ jobs:
   android:
     runs-on: ubuntu-latest
     # Een normale build duurt een kwartier; op 22-11 hing er een zes uur.
-    timeout-minutes: 45
+    timeout-minutes: 35
     env:
       HAS_PLAY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
     defaults:
@@ -71,7 +71,9 @@ jobs:
           test -s android/app/release.keystore
 
       - name: Build the bundle
-        run: ./gradlew :app:bundleRelease --no-daemon
+        # More heap than the template's 2 GB: run 41 (01-01-2027) ran out of it
+        # while compiling and then hung until the time limit.
+        run: ./gradlew :app:bundleRelease --no-daemon -Dorg.gradle.jvmargs="-Xmx5g -XX:MaxMetaspaceSize=1g"
         working-directory: mobile/android
         env:
           DISPATCH_KEYSTORE_PASSWORD: ${{ secrets.DISPATCH_KEYSTORE_PASSWORD }}
