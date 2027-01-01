@@ -9,13 +9,16 @@
  * de laatst vastgestelde toegang nog een week (abonnementRegels.ts).
  */
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { bewaardGeldig, type Bewaard, type Toegang, type Uitkomst } from './abonnementRegels';
 import { kiesWinkel, type Gebeurtenis, type Product } from './winkels';
 import { isPremium, type PremiumReden } from './premium';
+import { codeKlopt, toegangTot } from './testtoegang';
 
 const SLEUTEL = 'dispatch.abonnement.v1';
+/** Test access for the review of Google Play (testtoegang.ts): until when. */
+const TEST_SLEUTEL = 'dispatch.testtoegang.v1';
 const TIJDSLIMIET_MS = 10_000;
 /** Na zo lang een melding over de winkel; het antwoord mag daarna nog komen. */
 const PRODUCT_WACHT_MS = 20_000;
@@ -49,6 +52,8 @@ interface Ctx {
   herstel: () => Promise<Toegang>;
   /** Abonnement beheren (opzeggen, wijzigen) in het scherm van de winkel. */
   beheer: () => Promise<void>;
+  /** Android, for the Google Play review: true = right code, 30 days of access. */
+  voerTestcodeIn: (code: string) => Promise<boolean>;
 }
 
 const AbonnementContext = createContext<Ctx>({
@@ -56,6 +61,7 @@ const AbonnementContext = createContext<Ctx>({
   product: null, productGeladen: false, fout: null, bezig: false,
   winkelNaam: '', account: '', beheerUrl: '',
   koop: async () => {}, herstel: async () => 'actief', beheer: async () => {},
+  voerTestcodeIn: async () => false,
 });
 
 export function useAbonnement() {
@@ -88,6 +94,9 @@ export function AbonnementProvider({ children }: { children: React.ReactNode }) 
   const [bezig, setBezig] = useState(false);
   const toegangRef = useRef<Toegang>(toegang);
   toegangRef.current = toegang;
+  // Test access counts as a running subscription for as long as it lasts.
+  const [testTot, setTestTot] = useState<number | null>(null);
+  const effectief: Toegang = testTot != null && Date.now() < testTot ? 'actief' : toegang;
 
   const pas = useCallback((u: Uitkomst) => {
     setToegang(u.toegang);
@@ -153,6 +162,12 @@ export function AbonnementProvider({ children }: { children: React.ReactNode }) 
 
   useEffect(() => {
     if (!winkel) return;
+    if (Platform.OS === 'android') {
+      AsyncStorage.getItem(TEST_SLEUTEL).then((v) => {
+        const tot = Number(v);
+        if (v && Number.isFinite(tot) && tot > Date.now()) setTestTot(tot);
+      }).catch(() => {});
+    }
     leesBewaard().then((b) => { if (b?.actief) setWasActief(true); });
     ververs();
     laadProduct();
@@ -177,6 +192,15 @@ export function AbonnementProvider({ children }: { children: React.ReactNode }) 
     });
     return () => { stop(); app.remove(); };
   }, [ververs, laadProduct, pas]);
+
+  const voerTestcodeIn = useCallback(async (code: string): Promise<boolean> => {
+    if (Platform.OS !== 'android' || !codeKlopt(code)) return false;
+    const tot = toegangTot();
+    await AsyncStorage.setItem(TEST_SLEUTEL, String(tot)).catch(() => {});
+    setTestTot(tot);
+    setFout(null);
+    return true;
+  }, []);
 
   const koop = useCallback(async (bron: PremiumReden = 'intro') => {
     if (!winkel) return;
@@ -216,11 +240,12 @@ export function AbonnementProvider({ children }: { children: React.ReactNode }) 
 
   return (
     <AbonnementContext.Provider value={{
-      vereist: !!winkel, premium: isPremium(!!winkel, toegang, wasActief), toegang, verlengt, wasActief,
+      vereist: !!winkel, premium: isPremium(!!winkel, effectief, wasActief), toegang: effectief, verlengt, wasActief,
       product, productGeladen, fout, bezig, koop, herstel,
       winkelNaam: winkel?.naam ?? '', account: winkel?.account ?? '',
       beheerUrl: winkel?.beheerUrl ?? '',
       beheer: async () => { await winkel?.beheer(); },
+      voerTestcodeIn,
     }}>
       {children}
     </AbonnementContext.Provider>
